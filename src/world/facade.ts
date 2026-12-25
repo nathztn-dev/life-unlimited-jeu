@@ -53,13 +53,13 @@ export function sign(text: string, w: number, h: number, bg: string, fg = '#ffff
 }
 
 /** Immeuble de décor. Repère courant = milieu, façade vers +z. */
-export function decor(b: Builder, w: number, d: number, floors: number, color: string, lits: THREE.Material[], base = 'brick') {
+export function decor(b: Builder, w: number, d: number, floors: number, color: string, lits: THREE.Material[], base = 'brick', /** Rez-de-chaussée construit à part (on peut y entrer). */ hollow = false) {
   const A = b.assets, wall = facadeMat(A, color), low = base === 'brick' ? A.mat('large_red_bricks', { size: 1.6, color: '#d8c4bb' }) : facadeMat(A, base), H = floors * 2.9 + 1, front = d / 2, trim = A.plain('#ecebe5', 0.5), iron = A.plain('#23272b', 0.5, 0.6);
-  b.box(low, 0, 1.4, 0, w, 3.1, d, { solid: true }); b.box(wall, 0, 2.95 + (H - 3) / 2, 0, w - 0.06, H - 3, d - 0.06, { solid: true }); b.box(trim, 0, 2.95, 0, w + 0.12, 0.14, d + 0.12); b.box(trim, 0, H, 0, w + 0.3, 0.22, d + 0.3); b.box(A.mat('concrete_floor_02', { size: 3, color: '#8b8f92' }), 0, H + 0.1, 0, w - 0.5, 0.08, d - 0.5);
+  if (!hollow) b.box(low, 0, 1.4, 0, w, 3.1, d, { solid: true }); b.box(wall, 0, 2.95 + (H - 3) / 2, 0, w - 0.06, H - 3, d - 0.06, { solid: true }); b.box(trim, 0, 2.95, 0, w + 0.12, 0.14, d + 0.12); b.box(trim, 0, H, 0, w + 0.3, 0.22, d + 0.3); b.box(A.mat('concrete_floor_02', { size: 3, color: '#8b8f92' }), 0, H + 0.1, 0, w - 0.5, 0.08, d - 0.5);
   const n = Math.floor(w / 2.6);
   for (let f = 0; f < floors; f++) for (let i = 0; i < n; i++) {
-    const wx = -w / 2 + (w / n) * (i + 0.5), y = f * 2.9 + 1.55, z = front + 0.02; if (f === 0 && i === Math.floor(n / 2)) { b.box(A.plain('#2b3a44', 0.4), wx, 1.0, z, 1.3, 2.3, 0.06); continue; }
+    const wx = -w / 2 + (w / n) * (i + 0.5), y = f * 2.9 + 1.55, z = front + 0.02; if (f === 0 && hollow) continue; if (f === 0 && i === Math.floor(n / 2)) { b.box(A.plain('#2b3a44', 0.4), wx, 1.0, z, 1.3, 2.3, 0.06); continue; }
     b.box(lits[(f * 7 + i * 3) % lits.length], wx, y, z, 1.25, 1.45, 0.03, { shadow: false }); for (const s of [-1, 1]) { b.box(trim, wx + s * 0.64, y, z + 0.02, 0.06, 1.55, 0.09); b.box(trim, wx, y + s * 0.75, z + 0.02, 1.34, 0.07, 0.12); } b.box(trim, wx, y, z + 0.02, 0.05, 1.45, 0.05);
-    if (f > 0 && i % 2) { b.box(trim, wx, y - 0.85, front + 0.45, 1.9, 0.1, 0.9); for (let k = 0; k <= 9; k++) b.box(iron, wx - 0.92 + k * 0.204, y - 0.38, front + 0.87, 0.02, 0.86, 0.02); b.box(iron, wx, y + 0.06, front + 0.87, 1.9, 0.04, 0.05); }
+    if (f > 0 && i % 2 && !hollow) { b.box(trim, wx, y - 0.85, front + 0.45, 1.9, 0.1, 0.9); for (let k = 0; k <= 9; k++) b.box(iron, wx - 0.92 + k * 0.204, y - 0.38, front + 0.87, 0.02, 0.86, 0.02); b.box(iron, wx, y + 0.06, front + 0.87, 1.9, 0.04, 0.05); }
   }
 }

@@ -26,7 +26,7 @@ export class Character {
   private actions = new Map<string, THREE.AnimationAction>();
   private current = ''; private g: 'm' | 'f' = 'm';
   private yaw = 0; private pitch = 0;
-  private uTop = { value: new THREE.Color() }; private uBot = { value: new THREE.Color() }; private uOn = { value: new THREE.Vector2() }; private uFlat = { value: 0 }; private uPuff = { value: 0 }; private uRobe = { value: 0 }; private gown: THREE.SkinnedMesh | null = null; private uSkin = { value: new THREE.Color('#c08a6a') };
+  private uTop = { value: new THREE.Color() }; private uBot = { value: new THREE.Color() }; private uOn = { value: new THREE.Vector2() }; private uFlat = { value: 0 }; private uPuff = { value: 0 }; private uRobe = { value: 0 }; private gown: THREE.SkinnedMesh | null = null; private uArms = { value: 0 }; private uFoam = { value: new THREE.Vector2() }; private uSkin = { value: new THREE.Color('#c08a6a') };
   onFinish: (() => void) | null = null;
 
   constructor(private assets: Assets, look: Look) { this.root.add(this.body); this.setLook(look); }
@@ -61,6 +61,8 @@ export class Character {
       const kind = m.skeleton.bones.map((b) => (/Thigh|Calf|Pelvis/.test(b.name) ? 2 : /Foot|Toe|Hand|Finger|Neck|Head/.test(b.name) ? 0 : 1)), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, a = new Float32Array(si.count * 2);
       for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) { const t = kind[si.getComponent(i, k)], w = sw.getComponent(i, k); if (t === 1) a[i * 2] += w; if (t === 2) a[i * 2 + 1] += w; }
       m.geometry.setAttribute('aCloth', new THREE.BufferAttribute(a, 2));
+      const arm = m.skeleton.bones.map((b) => (/Forearm|Hand|Finger/.test(b.name) ? (/_L_/.test(b.name) ? 0 : 1) : -1)), palm = m.skeleton.bones.map((b) => /Hand|Finger/.test(b.name)), q = new Float32Array(si.count * 3);
+      for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) { const j = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[j] >= 0) q[i * 3 + arm[j]] += w; if (palm[j]) q[i * 3 + 2] += w; } m.geometry.setAttribute('aArm', new THREE.BufferAttribute(q, 3));
       // Couleur de peau moyenne, lue sur les mains
       const hands = new Set(m.skeleton.bones.map((b, i) => (/Hand|Finger/.test(b.name) ? i : -1))), uv = m.geometry.attributes.uv, img = mat.map!.image as CanvasImageSource & { width: number; height: number };
       const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d', { willReadFrequently: true })!; cx.drawImage(img, 0, 0, 128, 128); const d = cx.getImageData(0, 0, 128, 128).data, s = [0, 0, 0]; let n = 0;
@@ -70,9 +72,9 @@ export class Character {
     this.uSkin.value = m.geometry.userData.skin;
     const own = OWN.test(this.look.avatar), cloth = { value: new THREE.Vector2(...(this.look.avatar.startsWith('Male') ? [0.62, 0.012] : [0.012, 0.012])) };
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uCloth: cloth, uTop: this.uTop, uBot: this.uBot, uOn: this.uOn, uSkin: this.uSkin, uFlat: this.uFlat, uRobe: this.uRobe, uPuff: this.uPuff });
-      s.vertexShader = 'attribute vec2 aCloth; varying vec2 vCloth; uniform float uPuff;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uPuff * smoothstep(.5,.9, aCloth.x + aCloth.y);');
-      s.fragmentShader = 'varying vec2 vCloth; uniform vec3 uTop, uBot, uSkin; uniform vec2 uOn; uniform float uFlat, uRobe; uniform vec2 uCloth;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      Object.assign(s.uniforms, { uCloth: cloth, uTop: this.uTop, uBot: this.uBot, uOn: this.uOn, uSkin: this.uSkin, uFlat: this.uFlat, uRobe: this.uRobe, uPuff: this.uPuff, uArms: this.uArms, uFoam: this.uFoam });
+      s.vertexShader = 'attribute vec3 aArm; varying vec3 vArm; attribute vec2 aCloth; varying vec2 vCloth; uniform float uPuff;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth; vArm = aArm;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uPuff * smoothstep(.5,.9, aCloth.x + aCloth.y);');
+      s.fragmentShader = 'varying vec3 vArm; uniform float uArms; uniform vec2 uFoam; varying vec2 vCloth; uniform vec3 uTop, uBot, uSkin; uniform vec2 uOn; uniform float uFlat, uRobe; uniform vec2 uCloth;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         ${own ? `if (uRobe > .5) { if (texture2D(roughnessMap, vMapUv).b > .5) discard; }
         else if (uOn.x + uOn.y > .5) {
           float code = texture2D(roughnessMap, vMapUv).r, t = smoothstep(.75,.85, code) * uOn.x, b = smoothstep(.25,.35, code) * (1.-smoothstep(.65,.75, code)) * uOn.y, l = dot(diffuseColor.rgb, vec3(.3,.59,.11));
@@ -84,7 +86,13 @@ export class Character {
           float t = smoothstep(.45,.55, vCloth.x) * uOn.x, b = smoothstep(.45,.55, vCloth.y) * uOn.y;
           float shade = mix(.35 + .9*pow(l, .55), 1., uFlat);
           diffuseColor.rgb = mix(c, uTop*shade, t*(1.-skin)); diffuseColor.rgb = mix(diffuseColor.rgb, uBot*shade, b*(1.-skin));
-        }`}`);
+        }`}
+        if (uArms > .5) {
+          if (max(vArm.x, vArm.y) - (uArms - 1.) * 1.1 < .55 + .4 * fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5)) discard;
+          diffuseColor.rgb = mix(uSkin, diffuseColor.rgb, smoothstep(.55,.95, vArm.z));
+          float f = vArm.x > vArm.y ? uFoam.x : uFoam.y; vec2 p = vMapUv * 150.; float n = 0.; for (int i = 0; i < 3; i++) { vec2 c = floor(p), d = fract(p) - .5; float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5); n = max(n, smoothstep(.52,.2, length(d)) * (.35 + .65*h)); p = p * 1.7 + 3.1; }
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93,.95,.96), clamp(smoothstep(1.02 - f * .9, 1.5 - f * .9, n + .1) + f * .3, 0., .94) * smoothstep(0., .08, f));
+        }`);
     };
     mat.customProgramCacheKey = () => (own ? 'habits-perso' : 'habits');
   }
@@ -136,13 +144,25 @@ export class Character {
     this.mixer.update(dt);
     this.lift = this.offset; b.position.y += this.lift;
     this.root.updateMatrixWorld(true);
-    this.gaze(dt);
+    this.gaze(dt); if (this.pedals) this.stretch();
     for (const s of ['r', 'l'] as const) {
       const t = this.reach[s]; this.reachW[s] += ((t ? 1 : 0) - this.reachW[s]) * (1 - Math.exp(-dt * 9)); if (t) this.reachP[s].copy(t);
       if (this.reachW[s] > 0.01) this.ik(s === 'r' ? 'R' : 'L', this.reachP[s], this.reachW[s]);
     }
   }
 
+  /** Première personne : on ne dessine que les mains et les avant-bras. */
+  armsOnly(on: boolean) { this.uArms.value = on ? 1 : 0; this.uFoam.value.set(0, 0); this.body.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.castShadow = !on; m.visible = m.geometry.getAttribute('aArm') ? true : m === this.gown ? !!this.look.robe && !on : !on; }); }
+  /** Regard vers le sol : les avant-bras s'effacent (0 à 1). */
+  armsFade(k: number) { this.uArms.value = 1 + k; }
+  /** Mousse sur les bras (0 à 1). */
+  foam(l: number, r: number) { this.uFoam.value.set(l, r); }
+  /** Au volant : jambes tendues vers les pédales. */
+  pedals = false;
+  private stretch() {
+    const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion())), turn = (a: number) => new THREE.Quaternion().setFromAxisAngle(right, a);
+    for (const s of ['L', 'R']) { const th = this.bones[`Bip01_${s}_Thigh`], ca = this.bones[`Bip01_${s}_Calf`]; this.spin(th, turn(-0.2)); this.spin(ca, turn(-0.72)); }
+  }
   private gaze(dt: number) {
     const head = this.bones['Bip01_Head'], neck = this.bones['Bip01_Neck']; let ty = 0, tp = 0;
     if (this.lookAt) {

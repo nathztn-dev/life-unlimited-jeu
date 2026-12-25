@@ -9,6 +9,10 @@ export class Hud {
   private time = el('time', this.root); private place = el('place', this.root); private needs = el('needs', this.root); private toasts = el('toasts', this.root); private keys = el('keys', this.root); private dot = el('dot', this.root); private fadeEl = el('fade', document.body);
   private bars: HTMLElement[] = []; private bubbles = new Map<object, { e: HTMLElement; t: number; who: { char: { headPos(): THREE.Vector3 }; hidden: boolean } }>(); private lastHint = 0; private keyText = '';
   constructor() { for (const [, label] of NEEDS) { const r = el('need', this.needs); el('lbl', r).textContent = label; this.bars.push(el('fill', el('bar', r))); } }
+  private meter = el('speed', this.root);
+  /** Compteur de vitesse (null = à pied). */
+  speed(v: number | null) { this.dial(v === null ? '' : v + ' km/h'); }
+  dial(t: string) { if (this.meter.textContent !== t) this.meter.textContent = t; }
   show(v: boolean) { this.root.classList.toggle('on', v); }
   toast(t: string) { const e = el('toast', this.toasts); e.textContent = t; setTimeout(() => e.classList.add('out'), 3600); setTimeout(() => e.remove(), 4200); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove(); }
   hint(t: string) { if (performance.now() - this.lastHint > 6000) { this.lastHint = performance.now(); this.toast(t); } }

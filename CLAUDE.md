@@ -8,19 +8,19 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | Version | Contenu | Où |
 |---|---|---|
 | 1.6.0 | 2 personnages refaits, 6 maisons ouvertes, douche en ombre chinoise, toilettes et portes corrigées | **en ligne** (`main`, commit 2aa9ffc) |
-| 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école (fermés), 6 nouveaux habitants | **pas en ligne**, branche `ville` |
+| 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 6 nouveaux habitants, 3 voitures, douche manuelle | **pas en ligne**, branche `ville` |
 
 La ville reste sur la branche `ville` : attendre l'accord avant de toucher à `main`.
 
-Testé sur la 1.7 (navigateur sans écran) : chaque coin de chaque logement est accessible ; une journée entière des 13 habitants sans blocage, étages compris ; le joueur monte et descend tous les escaliers ; reprise d'une sauvegarde 1.6.
+Testé sur la 1.7 (navigateur sans écran) : chaque coin de chaque logement est accessible ; une journée entière des 13 habitants sans blocage, étages, travail et voitures garées compris ; le joueur monte et descend tous les escaliers, entre et sort de chaque commerce et des 4 salles de l'école ; trajet en ville avec chaque voiture, arrêt devant un piéton, murs, objets poussés ; douche manuelle complète et douche automatique ; reprise d'une ancienne sauvegarde.
 
 ## À faire
 
-**Grand chantier**, par blocs. Bloc 1 validé par « vas-y », en cours. Blocs 2 et 3 : pas encore validés.
+**Grand chantier**, par blocs. Bloc 1 codé, à faire tester avant la mise en ligne. Blocs 2 et 3 : pas encore validés.
 
 1. **La ville**
-   - fait : carte, maisons, immeubles, place, façades des commerces et de l'école. Un aperçu doit être testé avant de continuer ;
-   - reste : intérieurs de l'école, des commerces (supérette, boulangerie, vêtements) et du restaurant, à visiter seulement ; 2 ou 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle.
+   - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant (visite seulement) ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
+   - reste : les retours de test, puis la mise en ligne.
 2. **La vie** : cours de maths et contrôles, planning à prendre en main sur le bureau, métiers, argent, vêtements à essayer et acheter, plus d'habitants.
 3. **Les vacances** : aéroport en ville, avion, petite île avec plage et hôtel de luxe. Des modèles 3D seront fournis pour la plage.
 
@@ -28,7 +28,7 @@ Testé sur la 1.7 (navigateur sans écran) : chaque coin de chaque logement est 
 
 Plus tard : besoins renforcés (faim, etc.), pouvoirs (l'invisibilité d'abord), relations, restrictions d'entrée dans les maisons (`FREE_ENTRY` dans `src/world/homes.ts`).
 
-**Douche manuelle** (validée) : première personne, seulement les mains et les avant-bras ; robinet chaud ou froid (chaud = vapeur, froid = frissons), savon, shampoing, rinçage, hygiène selon ce qui est lavé, sortie en peignoir. De l'extérieur, toujours l'ombre floue. La version automatique reste en option.
+**Douche manuelle** (faite, réglage dans Échap) : première personne, seulement les mains et les avant-bras ; robinet chaud ou froid (chaud = vapeur, froid = frissons), savon, shampoing, rinçage, hygiène selon ce qui est lavé, sortie en peignoir. De l'extérieur, toujours l'ombre floue. La version automatique reste en option.
 
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). `money` est sauvegardé mais ne sert à rien. Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
@@ -66,7 +66,10 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - `src/game.ts` : boucle, commandes, sauvegarde. Le jeu est accessible par `window.jeu` pour les tests.
 - `src/entities/player.ts` : déplacements, caméra, vue fixe (`eye`), gestes (`gestures`), `hurry()` pour écourter.
 - `src/entities/character.ts` : modèle, animations, mains guidées (`reach`), regard (`lookAt`), peignoir.
-- `src/entities/wash.ts` : gestes de la douche. `src/render/shadowplay.ts` : ombre sur la vitre. `src/world/house.ts` : `takeShower()`.
+- `src/world/bath.ts` : douche manuelle, à la première personne (`p.view`). Le corps n'est jamais dessiné : `armsOnly()` dans `character.ts`.
+- `src/entities/cars.ts` : voitures. Réglages dans `SPECS`. Modèles CC BY : garder les crédits dans `CREDITS.md`.
+- `src/world/places.ts` : intérieurs des commerces et de l'école, postes de travail (`posts`). `src/world/goods.ts` : articles des rayons.
+- `src/entities/wash.ts` : gestes de la douche automatique. `src/render/shadowplay.ts` : ombre sur la vitre. `src/world/house.ts` : `takeShower()`.
 - `src/data/plans.ts` : plans de tous les logements (pièces, portes, fenêtres, meubles, escaliers). C'est là qu'on ajoute ou modifie une maison.
 - `src/world/homes.ts` : construit les logements d'après les plans, et trouve les chemins à pied. `src/world/facade.ts` : extérieurs. `src/world/town.ts` : place, commerces, école, immeubles. `src/world/street.ts` : routes, ton jardin, parc.
 - `src/entities/npc.ts` : trottoirs et trajets dehors. `src/entities/life.ts` : vie des habitants. `src/data/people.ts` : habitants et horaires.

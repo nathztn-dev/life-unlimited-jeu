@@ -11,6 +11,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: 0.1em 0.45em; margin-rig
 .needs { position: absolute; left: 28px; bottom: 26px; display: grid; grid-template-columns: repeat(2, 118px); gap: 9px 20px; }
 .lbl { font-size: 13px; margin-bottom: 3px; } .bar { height: 5px; border-radius: 3px; background: rgba(12, 16, 17, 0.6); overflow: hidden; }
 .fill { height: 100%; border-radius: 3px; background: var(--ink); transition: width 0.6s; } .fill.low { background: #ef6a4b; }
+.speed { position: absolute; right: 28px; bottom: 58px; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .keys { position: absolute; right: 28px; bottom: 26px; display: flex; gap: 18px; font-size: 14px; } .keys kbd { text-shadow: none; }
 .dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 2px rgba(0, 0, 0, 0.7); transition: transform 0.1s, background 0.1s; } .dot.hit { transform: scale(2); background: #fff; }
 .toasts { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; }

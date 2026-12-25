@@ -4,6 +4,7 @@ export class Sound {
   private master!: GainNode;
   private noise!: AudioBuffer;
   private wind!: GainNode; private windFilter!: BiquadFilterNode;
+  private motor?: { o: OscillatorNode[]; f: BiquadFilterNode; g: GainNode }; private tyres?: GainNode;
   private shower!: GainNode; private water!: GainNode;
   private birdT = 2; private cricketT = 1; private songT = 0; private songI = 0;
   volume = 0.7;
@@ -48,6 +49,15 @@ export class Sound {
     else { this.burst(320, 0.8, 0.09, v); this.burst(3000, 0.8, 0.05, v * 0.25); }
   }
   door(open: boolean) { this.burst(1500, 4, 0.05, 0.3); this.tone(open ? 190 : 240, 0.35, 0.02, 'sawtooth', open ? 260 : 170); if (!open) this.burst(120, 1, 0.18, 0.8, 'bandpass', 0.38); }
+  /** Moteur : rev = régime (0 à 1,2), load = effort ; 0 = coupé. */
+  engine(rev: number, load: number) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
+    if (!this.motor) { if (!load) return; const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; g.gain.value = 0; f.connect(g).connect(this.master); const o = (['sawtooth', 'square', 'triangle'] as OscillatorType[]).map((k, i) => { const n = c.createOscillator(), v = c.createGain(); n.type = k; v.gain.value = [0.5, 0.18, 0.7][i]; n.connect(v).connect(f); n.start(); return n; }); this.motor = { o, f, g }; }
+    const m = this.motor, hz = 34 + rev * 92; m.o.forEach((n, i) => n.frequency.setTargetAtTime(hz * [1, 2.01, 0.5][i], t, 0.06)); m.f.frequency.setTargetAtTime(170 + rev * 620 + load * 180, t, 0.08); m.g.gain.setTargetAtTime(load ? 0.05 + load * 0.055 : 0, t, 0.09);
+  }
+  skid(v: number) { if (!this.ctx) return; if (!this.tyres) { if (!v) return; [this.tyres] = this.loop('bandpass', 1500, 0); } this.tyres.gain.setTargetAtTime(v * 0.1, this.ctx.currentTime, 0.07); }
+  horn(k = 1) { for (const f of [392, 494]) { this.tone(f * k, 0.5, 0.1, 'sawtooth'); this.tone(f * k * 2, 0.45, 0.02, 'square'); } }
+  bell() { this.tone(2093, 0.9, 0.06, 'sine', 2080, 0.05); this.tone(1568, 1.1, 0.05, 'sine', 1560, 0.22); }
   knock() { for (let i = 0; i < 3; i++) this.burst(240, 3, 0.09, 1, 'bandpass', i * 0.22); }
   click() { this.burst(2600, 2, 0.03, 0.35); }
   pick() { this.burst(900, 1, 0.06, 0.2); }

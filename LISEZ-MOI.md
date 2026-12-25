@@ -26,12 +26,18 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | F | manger, dormir |
 | Échap | pause et réglages |
 
+**En voiture** : clic sur la portière pour monter. Z avancer, S freiner ou reculer, Q et D tourner, Espace frein à main, H klaxon, E sortir, molette au plus près pour la vue du conducteur.
+
+**Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
+
 ## Nouveau dans la V1.7
 
 - La ville s'agrandit : un centre avec la place du Marché et sa fontaine, quatre commerces, une école, de nouvelles rues.
 - Chaque maison a maintenant son propre plan. Celles de Karim et Léna et d'Henri ont un étage.
 - Deux nouvelles maisons et deux résidences avec cage d'escalier. Six nouveaux habitants : Linh, Paul, Élise, Omar, Nora et Victor.
-- Les commerces et l'école sont encore fermés : on y entrera dans une prochaine version.
+- La supérette, la boulangerie, la boutique de vêtements, le restaurant et l'école se visitent. Certains habitants y travaillent. On ne peut pas encore acheter ni suivre un cours.
+- Trois voitures à conduire : une petite citadine près de chez toi, une fourgonnette et une berline au centre. Les habitants s'écartent.
+- La douche se fait à la main : eau chaude ou froide, savon, shampoing, rinçage. La douche automatique reste possible dans Échap.
 
 ## Nouveau dans la V1.6
 
@@ -58,6 +64,9 @@ La partie est sauvegardée dans ton navigateur.
 - `src/entities/life.ts` : la vie des habitants chez eux
 - `src/data/plans.ts` : les plans des maisons et des appartements
 - `src/world/town.ts` : la place, les commerces, l'école, les résidences
+- `src/world/places.ts` : l'intérieur des commerces et de l'école
+- `src/entities/cars.ts` : les voitures
+- `src/world/bath.ts` : la douche à la main
 - `src/world/homes.ts` : les maisons des voisins (`FREE_ENTRY` : entrée libre ou sur invitation)
 - `src/data/people.ts` : les habitants et leurs répliques
 - `src/systems/` : les besoins

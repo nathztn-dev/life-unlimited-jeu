@@ -9,8 +9,8 @@ import { Life } from './life';
 
 export type Memory = { relation: number; talks: number; bumped: number; stole: string[]; lastTalk: number };
 type Node = { p: THREE.Vector3; links: number[]; /** but de promenade possible */ walk: boolean };
-/** Étape d'un trajet. way = allée, hall ou escalier de chez soi : on suit la ligne exacte. */
-type Step = THREE.Vector3 & { way?: boolean };
+/** Étape d'un trajet. way = ligne exacte à suivre (allée, hall, escalier, intérieur d'un commerce), du dedans vers la rue. */
+type Step = THREE.Vector3 & { way?: THREE.Vector3[] };
 /** Où les amis se retrouvent pour parler : x, z, qui. */
 const MEET: [number, number, string[]][] = [[4.5, 40.2, ['henri', 'monique']], [9.5, 41.5, ['karim', 'jules', 'sofia']], [98.6, 38.6, ['linh', 'omar', 'nora', 'victor']]];
 
@@ -35,7 +35,7 @@ class Paths {
 
 export class Npc {
   char: Character; pos = new THREE.Vector3(); facing = 0; mem: Memory = { relation: 0, talks: 0, bumped: 0, stole: [], lastTalk: -999 };
-  place = ''; hidden = false; path: Step[] = []; act: 'walk' | 'stand' | 'sit' | 'chat' | 'home' = 'stand';
+  place = ''; hidden = false; path: Step[] = []; act: 'walk' | 'stand' | 'sit' | 'chat' | 'home' | 'work' = 'stand';
   private body: RAPIER.RigidBody; col: RAPIER.Collider; private want: THREE.Vector3 | null = null; private wantFace: number | null = null; pause = 0; anger = 0; life: Life | null = null; private speed: number; private lane: number; private stuck = 0; gestT = 0; private yaw0 = 0; private leaving = 0; greet = 0;
   /** Hauteur des pieds. */ private get y() { return this.pos.y; } private set y(v: number) { this.pos.y = v; }
   aim = new THREE.Vector3(); partner: Npc | null = null;
@@ -44,30 +44,33 @@ export class Npc {
     this.body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); this.col = g.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.6, 0.24).setCollisionGroups(groups(G.NPC, 0xffff)), this.body);
     g.things.add({ id: 'npc-' + p.id, pos: this.aim, reach: 2.3, label: () => (this.hidden || this.life?.asleep ? null : 'Parler à ' + (this.mem.talks ? p.name : "l'inconnu·e")), use: () => this.talk() });
   }
+  private side = new THREE.Vector3(); private sideT = 0; private detour = 0;
+  /** Une voiture arrive : il s'écarte. */
+  dodge(x: number, z: number) { if (this.act === 'sit' || this.act === 'work' || this.hidden) return; this.side.set(x, 0, z); this.sideT = 0.45; }
   anger0(dt: number) { this.anger = Math.max(0, this.anger - dt); this.gestT -= dt; this.greet -= dt; }
   moveBody(y: number) { this.body.setNextKinematicTranslation({ x: this.pos.x, y: y + 0.86, z: this.pos.z }); }
   /** Vient de franchir sa porte vers la rue. */
-  outside(place: string) { this.life!.stop(); this.hidden = false; this.char.root.visible = true; this.leaving = 1.6; this.onWay = true; this.go(place); }
+  outside(place: string) { this.life!.stop(); this.hidden = false; this.char.root.visible = true; this.leaving = 1.6; this.rail = this.home.way; this.go(place); }
   slot() { const h = this.g.clock.hour; let s = this.p.day[0]; for (const d of this.p.day) if (h >= d.from) s = d; return s.place; }
   private get home() { return this.g.homes.of(this.p.home); }
-  /** Vrai entre la porte de chez lui et le trottoir (hall et escalier compris). */
-  private onWay = false;
+  /** Ligne exacte qu'il est en train de suivre (chez lui ou à son travail), sinon null. */
+  private rail: THREE.Vector3[] | null = null; private desk: THREE.Vector3[] | null = null;
 
   /** Va vers son activité. teleport = true quand le temps a sauté (sommeil, chargement). */
   go(place: string, teleport = false) {
     if (this.life?.inside) this.life.stop(); const from = this.place; this.place = place; const h = this.home, W = h.way, s = this.g.street, spot = (x: number, z: number) => new THREE.Vector3(x, 0, z); let dest: THREE.Vector3; this.wantFace = null; this.partner = null;
-    if (place === 'maison') dest = W[0].clone(); else if (place === 'travail') { dest = this.g.town.works[this.p.work ?? 'dehors'].clone(); dest.x += this.lane * 0.4; }
+    if (place === 'maison') dest = W[0].clone(); else if (place === 'travail') { const post = this.g.town.places.posts[this.p.work ?? '']; if (post) { this.desk ??= [...post.way].reverse(); dest = this.desk[0].clone(); this.wantFace = post.face; } else { dest = this.g.town.works.dehors.clone(); dest.x += this.lane * 0.4; } }
     else if (place === 'jardin') { const n = h.gate.n; dest = h.gate.c.clone().addScaledVector(n, 4.6); dest.x += 2.4 * n.z; }
     else if (place.startsWith('banc')) { const b = s.benches[+place.slice(4)], c = Math.cos(b.face), sn = Math.sin(b.face); dest = b.pos.clone().add(new THREE.Vector3(0.42 * c, 0, -0.42 * sn)); this.wantFace = b.face; }
     else if (place === 'parler') { const [cx, cz, who] = MEET.find((m) => m[2].includes(this.p.id))!, k = (who.indexOf(this.p.id) / who.length) * Math.PI * 2; dest = spot(cx + Math.sin(k) * 0.62, cz + Math.cos(k) * 0.62); this.wantFace = k + Math.PI; }
     else { const n = this.paths.nodes.filter((k) => k.walk && Math.abs(k.p.x - this.pos.x) < 75); dest = pick(n).p.clone(); dest.z += this.lane * 0.6; }
     this.want = dest;
-    if (teleport) { this.show(); this.path = []; this.onWay = false; this.pos.copy(dest); if (place !== 'maison') this.snapY(); this.jump = true; this.arrive(); this.jump = false; return; }
-    this.show(); this.act = 'walk'; const way = (l: THREE.Vector3[]) => l.map((v) => { const k = v.clone() as Step; k.way = true; return k; });
-    if (this.onWay) { // encore dans l'allée, le hall ou l'escalier : on suit le chemin prévu
-      let i = 0, d = Infinity; W.forEach((v, k) => { const e = Math.hypot(v.x - this.pos.x, v.z - this.pos.z) + Math.abs(v.y - this.pos.y) * 3; if (e < d) { d = e; i = k; } });
-      this.path = place === 'maison' ? way(W.slice(0, i + 1).reverse()) : place === 'jardin' ? [...way([W[1]]), dest] : [...way(W.slice(i || 1)), ...this.paths.route(W[W.length - 1], dest)];
-    } else if (place === 'maison') this.path = from === 'jardin' && !h.o.flat ? way([W[1], W[0]]) : [...this.paths.route(this.pos, W[W.length - 1]), ...way([...W].reverse())];
+    if (teleport) { this.show(); this.path = []; this.rail = place === 'travail' ? this.desk : null; this.pos.copy(dest); if (place !== 'maison') this.snapY(); this.jump = true; this.arrive(); this.jump = false; return; }
+    this.show(); this.act = 'walk'; const R = this.rail, to = place === 'maison' ? W : place === 'travail' ? this.desk : null, way = (l: THREE.Vector3[], r: THREE.Vector3[]) => l.map((v) => { const k = v.clone() as Step; k.way = r; return k; }), end = (r: THREE.Vector3[]) => r[r.length - 1];
+    if (R) { // encore dans l'allée, le hall, l'escalier ou le commerce : on suit le chemin prévu
+      let i = 0, d = Infinity; R.forEach((v, k) => { const e = Math.hypot(v.x - this.pos.x, v.z - this.pos.z) + Math.abs(v.y - this.pos.y) * 3; if (e < d) { d = e; i = k; } });
+      this.path = to === R ? way(R.slice(0, i + 1).reverse(), R) : place === 'jardin' && R === W ? [...way([W[1]], W), dest] : [...way(R.slice(i || 1), R), ...this.paths.route(end(R), to ? end(to) : dest), ...(to ? way([...to].reverse(), to) : [])];
+    } else if (to) this.path = from === 'jardin' && to === W && !h.o.flat ? way([W[1], W[0]], W) : [...this.paths.route(this.pos, end(to)), ...way([...to].reverse(), to)];
     else this.path = this.paths.route(this.pos, dest);
   }
   private jump = false;
@@ -75,8 +78,8 @@ export class Npc {
   private hide() { this.hidden = true; this.char.root.visible = false; this.col.setEnabled(false); this.act = 'home'; }
 
   private arrive() {
-    if (this.place === 'maison') { this.onWay = false; this.show(); this.life!.enter(this.jump); return; }
-    if (this.place === 'travail') return this.hide();
+    if (this.place === 'maison') { this.rail = null; this.show(); this.life!.enter(this.jump); return; }
+    if (this.place === 'travail' && !this.desk) return this.hide(); if (this.place === 'travail') { this.act = 'work'; this.char.play('idle_breathe_01', 0.4); return; }
     if (this.wantFace !== null) this.facing = this.wantFace;
     if (this.place.startsWith('banc')) { this.act = 'sit'; this.pos.x = this.want!.x; this.pos.z = this.want!.z; this.y = this.want!.y - 0.47; this.char.play('sit_chair_idle_neutral_01', 0.4); this.col.setEnabled(false); }
     else if (this.place === 'parler') this.act = 'chat';
@@ -87,7 +90,7 @@ export class Npc {
   say(t: string) { if (this.life?.inside && !this.g.homes.of(this.p.home).inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
 
   talk() {
-    const m = this.mem, t = reply({ hour: this.g.clock.hour, relation: m.relation, talks: m.talks, bumped: m.bumped, stole: m.stole.length > 0, mood: this.p.mood, name: this.p.name, place: this.place, you: '' });
+    const m = this.mem, t = reply({ hour: this.g.clock.hour, relation: m.relation, talks: m.talks, bumped: m.bumped, stole: m.stole.length > 0, mood: this.p.mood, name: this.p.name, place: this.act === 'work' ? 'travail-' + this.p.work : this.place, you: '' });
     this.say(t); if (this.act !== 'sit') { this.pause = Math.max(this.pause, 5); this.gestT = 3.5; } this.greet = 5;
     if (this.g.clock.minutes - m.lastTalk > 45) { m.lastTalk = this.g.clock.minutes; if (!m.stole.length) this.feel(m.relation < -25 ? 2 : 7); this.g.needs.add('social', 14); } m.talks++; m.bumped = Math.max(0, m.bumped - 1);
   }
@@ -115,26 +118,29 @@ export class Npc {
     if (this.hidden) return;
     const pl = this.g.player.pos, d = Math.hypot(pl.x - this.pos.x, pl.z - this.pos.z) + (Math.abs(pl.y - this.pos.y) > 1.6 ? 6 : 0); this.anger = Math.max(0, this.anger - dt); this.gestT -= dt; this.greet -= dt;
     let v = 0; if (this.pause > 0) this.pause -= dt;
-    if (this.act === 'walk' && this.pause <= 0) {
+    if (this.sideT > 0) { // un pas de côté rapide, sauf contre un mur
+      this.sideT -= dt; const wall = this.g.physics.ray(this.pos.clone().setY(this.y + 0.7), this.side, 0.5); if (wall === null) { v = 2.4; this.pos.addScaledVector(this.side, v * dt); this.facing += wrap(Math.atan2(this.side.x, this.side.z) - this.facing) * (1 - Math.exp(-dt * 9)); } if (this.sideT <= 0 && this.act === 'chat') this.go(this.place);
+    } else if (this.act === 'walk' && this.pause <= 0) {
       const t = this.path[0]; if (!t) this.arrive(); else {
-        this.onWay = !!t.way; const last = this.path.length === 1, lane = last || t.way || this.path[1]?.way ? 0 : this.lane * 0.7, dx = t.x - this.pos.x, dz = t.z + (Math.abs(dx) > 2 ? lane : 0) - this.pos.z, l = Math.hypot(dx, dz);
+        this.rail = t.way ?? null; const last = this.path.length === 1, lane = last || t.way || this.path[1]?.way ? 0 : this.lane * 0.7, dx = t.x - this.pos.x, dz = t.z + (Math.abs(dx) > 2 ? lane : 0) - this.pos.z, l = Math.hypot(dx, dz);
         if (l < (last ? 0.12 : t.way ? 0.22 : 0.6)) { this.path.shift(); if (!this.path.length) this.arrive(); }
         else {
           const h = Math.atan2(dx, dz); let steer = h;
           for (const o of [...this.g.npcs.list.filter((n) => n !== this && !n.hidden && n.act !== 'sit').map((n) => n.pos), pl]) { // évite les autres piétons
             const ox = o.x - this.pos.x, oz = o.z - this.pos.z, od = Math.hypot(ox, oz); if (od > 1.7 || l < 1.2 || t.way || Math.abs(o.y - this.pos.y) > 1.6) continue; const a = wrap(Math.atan2(ox, oz) - h); if (Math.abs(a) < 0.9) steer += (a > 0 ? -1 : 1) * (1.7 - od) * 0.75;
           }
+          if (this.detour >= 0) { const a = this.g.cars.around(this.pos, h, l); if (a !== null) { steer = a; this.detour += dt; if (this.detour > 14) this.detour = -5; } else this.detour = Math.max(0, this.detour - dt * 0.5); } else this.detour = Math.min(0, this.detour + dt); // contourne les voitures garées
           this.facing += wrap(steer - this.facing) * (1 - Math.exp(-dt * (t.way ? 11 : 6))); v = this.speed * (t.way && Math.abs(wrap(h - this.facing)) > 0.7 ? 0.3 : 1) * (last ? Math.min(1, 0.35 + l) : 1);
           if (this.stuck < 0) this.stuck = Math.min(0, this.stuck + dt); else if (d < 0.62 && Math.abs(wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing)) < 1) { v = 0; this.stuck += dt; if (this.stuck > 2) { this.stuck = -4; this.say('Pardon, je voudrais passer.'); } }
           const dir = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)); this.pos.addScaledVector(dir, v * dt);
-          if (this.place === 'maison' && t.way && this.pos.distanceTo(this.home.gate.c) < 1.7) { const door = this.home.front; if (!door.open) door.toggle(); if (Math.abs(door.angle) < 1 && this.path.length <= 1) { this.pos.addScaledVector(dir, -v * dt); v = 0; } }
+          if (this.place === 'maison' && t.way === this.home.way && this.pos.distanceTo(this.home.gate.c) < 1.7) { const door = this.home.front; if (!door.open) door.toggle(); if (Math.abs(door.angle) < 1 && this.path.length <= 1) { this.pos.addScaledVector(dir, -v * dt); v = 0; } }
         }
       }
     } else if (this.act === 'stand' && this.pause <= 0) { if (this.place === 'balade') this.go('balade'); else { this.pause = 5 + Math.random() * 6; if (this.char.playing !== 'cell_phone_textmessage') this.yaw0 = Math.random() * 6; } }
     // Hauteur du sol
     if (this.act !== 'sit') { const gy = this.g.physics.groundY(this.pos.x, this.pos.z, this.y + 1.2); if (gy !== null) this.y += (gy - this.y) * (1 - Math.exp(-dt * 12)); }
     // Se tourne vers toi quand il te parle
-    const facingYou = this.act !== 'sit' && this.act !== 'walk' && (this.greet > 0 || this.anger > 0) || (this.act === 'walk' && this.pause > 0 && this.greet > 0); if (facingYou) this.facing += wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing) * (1 - Math.exp(-dt * 5)); else if (this.act === 'chat' && this.wantFace !== null) this.facing += wrap(this.wantFace - this.facing) * (1 - Math.exp(-dt * 4));
+    const facingYou = this.act !== 'sit' && this.act !== 'walk' && (this.greet > 0 || this.anger > 0) || (this.act === 'walk' && this.pause > 0 && this.greet > 0); if (facingYou) this.facing += wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing) * (1 - Math.exp(-dt * 5)); else if ((this.act === 'chat' || this.act === 'work') && this.wantFace !== null) this.facing += wrap(this.wantFace - this.facing) * (1 - Math.exp(-dt * 4));
     const C = this.char, friends = this.act === 'chat' ? this.g.npcs.list.filter((n) => n !== this && n.act === 'chat' && n.pos.distanceTo(this.pos) < 2.5) : [];
     C.lookAt = d < (this.greet > 0 ? 8 : 3.4) ? this.g.player.char.headPos() : friends.length ? friends[Math.floor(this.g.clock.minutes / 7) % friends.length].char.headPos() : null;
     if (this.act !== 'sit') {

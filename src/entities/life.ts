@@ -5,7 +5,7 @@ import { wrap } from './character';
 import type { Npc } from './npc';
 import type { Game } from '../game';
 import type { HomeLife, Task } from '../data/people';
-import type { Homes, PrivateRoom, Spot } from '../world/homes';
+import { FREE_ENTRY, type Home, type PrivateRoom, type Spot } from '../world/homes';
 
 type Step<T = void> = Generator<void, T, void>;
 type Pose = (t: number, dt: number) => void;
@@ -17,9 +17,9 @@ export class Life {
   /** Quelqu'un a toqué : c'est à moi d'ouvrir. */
   door = 0; private gen: Step | null = null; private dt = 0; private instant = false; private breakT = 12; private outfit = ''; private pose: Pose | null = null; private poseT = 0; private look: THREE.Vector3 | null = null; private done = ''; private recent: string[] = [];
   private props = new Map<string, THREE.Object3D>(); private held = new Set<string>(); private room = ''; private wasDark = false; private anim = 'idle_breathe_01'; private stuck = 0; private warnT = 0; private hello = false; private leaving = ''; private gone = ''; private lastWc = -999; private moving = 0; private y = 0; private priv: PrivateRoom | null = null; private shut: PrivateRoom | null = null; private chatWith: Life | null = null; private chatLead = false;
-  constructor(private g: Game, private n: Npc, private h: Homes, private hl: HomeLife) {}
+  constructor(private g: Game, private n: Npc, private h: Home, private hl: HomeLife) {}
   private get id() { return this.n.p.id; }
-  private get mates() { return this.g.npcs.list.filter((k) => k !== this.n && k.life?.inside).map((k) => k.life!); }
+  private get mates() { return this.g.npcs.list.filter((k) => k !== this.n && k.p.home === this.n.p.home && k.life?.inside).map((k) => k.life!); }
 
   // ---------- Entrer, sortir ----------
   enter(teleport: boolean) {
@@ -50,7 +50,7 @@ export class Life {
         if (task === 'douche' && first) { if (yield* this.shower()) this.done = key; }
         else if ((task === 'repas' || task === 'petit-dej') && first) { this.done = key; if (task === 'petit-dej') yield* this.fridge(); yield* this.eat(rnd(24, 32)); }
         else if (task === 'cuisine') { if (!(yield* this.cook(key))) yield* this.phone(8); }
-        else if (this.breakT <= 0) { this.breakT = this.g.homes.inside(this.g.player.pos) ? rnd(9, 17) : rnd(35, 85); yield* this.pause(); }
+        else if (this.breakT <= 0) { this.breakT = this.h.inside(this.g.player.pos) ? rnd(9, 17) : rnd(35, 85); yield* this.pause(); }
         else if (task === 'tele') yield* this.watch(rnd(25, 55));
         else yield* this.free();
       }
@@ -213,7 +213,7 @@ export class Life {
     if (!F.open) F.toggle(); yield* this.hold(0.8); const angry = m.relation < -25 || m.stole.length > 0, late = this.g.clock.hour > 22.5 || this.g.clock.hour < 6.5, sleeper = this.mates.find((k) => k.asleep), met = m.talks > 0;
     if (angry) { this.n.say(m.stole.length ? 'Toi ? Tu me rends mes affaires, et après on verra.' : 'Non. Pas aujourd’hui.'); yield* this.hold(3, null, { anim: 'gestic_talk_angry_02' }); if (F.open) F.toggle(); this.door = 0; return; }
     this.n.say((met ? '' : `Salut ! Moi, c’est ${this.n.p.name}. `) + (late && sleeper ? `Entre, mais doucement : ${sleeper.n.p.name} dort.` : pick(['Entre, fais comme chez toi !', 'Oh, de la visite ! Entre.', 'Entre, entre, il fait bon.']))); m.talks++; this.h.invited = true; this.hello = true; this.n.feel(2);
-    yield* this.hold(1.4, null, { anim: 'gestic_talk_neutral_01' }); yield* this.go(new THREE.Vector3(25.5, 0, 8.3), Math.atan2(F.pivot.position.x - 25.5, F.pivot.position.z - 8.3)); yield* this.hold(9, () => { this.look = this.g.player.char.headPos(); }, { until: () => this.h.inside(pl()) || gone() }); this.door = 0; if (gone() && F.open) F.toggle();
+    yield* this.hold(1.4, null, { anim: 'gestic_talk_neutral_01' }); const W = this.h.hall; yield* this.go(W, Math.atan2(F.pivot.position.x - W.x, F.pivot.position.z - W.z)); yield* this.hold(9, () => { this.look = this.g.player.char.headPos(); }, { until: () => this.h.inside(pl()) || gone() }); this.door = 0; if (gone() && F.open) F.toggle();
   }
   private *exit(): Step {
     yield* this.dress('jour'); this.doing = 'sort'; const F = this.h.front, D = F.pivot.position; yield* this.go(new THREE.Vector3(D.x + 0.5, 0, D.z - 1.1), 0); if (!F.open) F.toggle(); while (Math.abs(F.angle) < 1.1) yield; const n = this.n; this.moving = 1.2; n.facing = 0; while (n.pos.z < D.z + 1.5) { n.pos.z += 1.2 * this.dt; n.pos.x += (D.x + 0.5 - n.pos.x) * Math.min(1, this.dt * 4); this.y = n.pos.z > D.z + 0.2 ? -0.1 : 0; yield; } this.gone = this.leaving; this.leaving = '';
@@ -235,7 +235,7 @@ export class Life {
     if (room !== this.room || dark !== this.wasDark) { const old = this.room; this.room = room; if (dark && !this.asleep) this.lights(true, room); for (const r of dark ? [old] : [old, room]) if (r && (r !== room || !dark) && !this.mates.some((k) => k.room === r && !k.asleep) && this.h.roomOf(pl)?.name !== r) this.lights(false, r); this.wasDark = dark; }
     // Visite surprise ou nouvel invité
     this.warnT -= dt; if (!here) this.hello = false; if (here && !this.hidden && !this.asleep && this.warnT <= 0 && d < 7 && n.sees(this.g.player.pos.clone().setY(1.3), 7)) {
-      if (!this.h.invited) { this.warnT = 9; n.pause = 2.5; n.greet = 3; n.feel(-7); n.say(pick(['Hé ! Qu’est-ce que tu fais chez moi ?!', 'On ne rentre pas chez les gens comme ça ! Sors !', 'Tu n’as même pas toqué…'])); }
+      if (!this.h.invited && !FREE_ENTRY) { this.warnT = 9; n.pause = 2.5; n.greet = 3; n.feel(-7); n.say(pick(['Hé ! Qu’est-ce que tu fais chez moi ?!', 'On ne rentre pas chez les gens comme ça ! Sors !', 'Tu n’as même pas toqué…'])); }
       else if (!this.hello) { this.hello = true; this.warnT = 20; n.greet = 3; n.say(pick(['Oh, salut !', 'Tiens, on a de la visite !', 'Coucou ! Fais pas attention au bazar.'])); }
     }
     // Attitude

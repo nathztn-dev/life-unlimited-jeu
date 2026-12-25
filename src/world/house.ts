@@ -36,8 +36,8 @@ export class House {
     this.org(); b.flush();
   }
   /** Déplace le repère : tout ce qui est placé ensuite est décalé de (x, z). Sert à bouger un coin meublé d'un bloc. */
-  org(x = 0, z = 0) { this.t.physics.o = { x, z }; }
-  at(x: number, y: number, z: number) { const o = this.t.physics.o; return new THREE.Vector3(x + o.x, y, z + o.z); }
+  org(x = 0, z = 0, f = false) { this.t.physics.o = { x, z, f }; }
+  at(x: number, y: number, z: number) { const o = this.t.physics.o, s = this.t.physics.s; return new THREE.Vector3(o.x + s * x, y, o.z + s * z); }
   /** Meuble fabriqué ici (pas un modèle importé), que l'on peut soulever comme les autres. */
   kit(id: string, label: string, mass: number, x: number, y: number, z: number, rot: number, make: (b: Builder) => void, boxes?: Box[], o: { fragile?: boolean; onBreak?: () => void } = {}) {
     const g = new THREE.Group(), was = this.t.physics.o, k = new Builder(g, this.t.assets, this.t.physics); this.org(); this.into = g; make(k); k.flush(); this.into = this.t.scene; this.t.physics.o = was;
@@ -184,7 +184,7 @@ export class House {
 
   private curtains: Curtain[] = [];
   mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) {
-    const m = new THREE.Mesh(geo, mat); m.position.copy(this.at(x, y, z)); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; this.into.add(m); return m;
+    const m = new THREE.Mesh(geo, mat); m.position.copy(this.at(x, y, z)); m.rotation.set(rx, ry, rz); if (this.t.physics.o.f) m.quaternion.premultiply(new THREE.Quaternion(0, 1, 0, 0)); m.castShadow = m.receiveShadow = true; this.into.add(m); return m;
   }
   /** Forme molle (matelas, couette, coussin). */
   soft(sx: number, sy: number, sz: number, puff: number, seed = 0, folds = 1) {
@@ -202,8 +202,8 @@ export class House {
   }
   /** Place assise attachée à un meuble : si tu déplaces la chaise, tu peux t'asseoir là où elle est. */
   seat(id: string, on: Item, x: number, y: number, z: number, face: number) {
-    const p = this.at(x, y, z), aim = this.at(x, y + 0.12, z); this.t.link(on, p, aim);
-    this.t.add({ id: 'assise-' + id, pos: aim, on, label: () => (this.g.player.free && on.upright && !on.held && p.y < 1.1 ? "S'asseoir" : null), use: () => this.g.player.sit(p.clone(), face + on.turned, id), reach: 1.7, sight: false });
+    const p = this.at(x, y, z), aim = this.at(x, y + 0.12, z), turned = face + this.t.physics.turn; this.t.link(on, p, aim);
+    this.t.add({ id: 'assise-' + id, pos: aim, on, label: () => (this.g.player.free && on.upright && !on.held && p.y < 1.1 ? "S'asseoir" : null), use: () => this.g.player.sit(p.clone(), turned + on.turned, id), reach: 1.7, sight: false });
   }
 
   sheet() { return this.t.assets.mat('rough_linen', { size: 0.5, flat: true, color: '#f4f1ea', inside: true }); }
@@ -412,7 +412,7 @@ export class House {
     const c = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.2, 0], [0, 0.27, 0.05], [0, 0.26, 0.13], [0, 0.2, 0.15]].map((p) => new THREE.Vector3(...(p as [number, number, number]))));
     const pipe = new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.012, 10), m), lever = new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.07, 4, 8), m); lever.position.set(0.05, 0.07, 0); lever.rotation.z = -1.1; g.add(pipe, lever); g.traverse((o) => (o.castShadow = true));
     const top = y + 0.2, len = top - drain, water = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.006, len, 10), this.t.assets.plain('#dff1fb', 0.05, 0, true, { transparent: true, opacity: 0.55, depthWrite: false })); water.position.set(0, 0.2 - len / 2, 0.15); water.visible = false; g.add(water);
-    g.position.copy(this.at(x, y, z)); g.rotation.y = r; this.t.scene.add(g); const T = { on: false, water, far: !!this.t.owner }; this.taps.push(T);
+    r += this.t.physics.turn; g.position.copy(this.at(x, y, z)); g.rotation.y = r; this.t.scene.add(g); const T = { on: false, water, far: !!this.t.owner }; this.taps.push(T);
     this.t.add({ id: 'robinet-' + id, pos: g.position.clone().add(new THREE.Vector3(Math.sin(r) * 0.07, 0.17, Math.cos(r) * 0.07)), label: () => (T.on ? 'Fermer' : 'Ouvrir') + ' le robinet', use: () => { T.on = water.visible = !T.on; lever.rotation.z = T.on ? -0.3 : -1.1; this.waterSound(); if (T.on) onOpen?.(); } });
     return T;
   }

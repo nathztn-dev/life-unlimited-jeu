@@ -224,14 +224,14 @@ export class Things {
   /** Meuble ou décor fixe. solid : 'box' = collision simple, 'mesh' = collision exacte. */
   prop(name: string, x: number, y: number, z: number, rot = 0, o: { scale?: number; solid?: 'box' | 'mesh'; noItems?: boolean; inside?: boolean; only?: RegExp; hide?: RegExp } = {}) {
     const obj = this.assets.prop(name, o.inside ?? true, o.only, o.hide);
-    const w = new THREE.Group(); w.add(obj); w.position.set(x + this.physics.o.x, y, z + this.physics.o.z); w.rotation.y = rot; w.scale.setScalar(o.scale ?? 1);
+    const w = new THREE.Group(); w.add(obj); const P = this.physics; rot += P.turn; w.position.set(P.o.x + P.s * x, y, P.o.z + P.s * z); w.rotation.y = rot; w.scale.setScalar(o.scale ?? 1);
     this.scene.add(w); w.updateMatrixWorld(true);
     if (o.solid === 'mesh') { const c = this.physics.staticMesh(w); if (o.noItems) c.setCollisionGroups(groups(G.STATIC, 0xffff & ~G.ITEM)); }
     if (o.solid === 'box') {
       w.rotation.y = 0; w.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(w), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()).sub(w.position).applyAxisAngle(new THREE.Vector3(0, 1, 0), rot).add(w.position);
       w.rotation.y = rot; w.updateMatrixWorld(true);
-      this.physics.staticBox(c.x - this.physics.o.x, c.y, c.z - this.physics.o.z, s.x, s.y, s.z, rot);
+      this.physics.staticBox((c.x - P.o.x) * P.s, c.y, (c.z - P.o.z) * P.s, s.x, s.y, s.z, rot);
     }
     return w;
   }
@@ -248,7 +248,7 @@ export class Things {
       }
     }
     const g = new THREE.Group(); const s = new THREE.Group(); s.scale.setScalar(o.scale ?? 1); s.add(inner); g.add(s);
-    g.position.set(x + this.physics.o.x, y, z + this.physics.o.z); g.rotation.y = rot; this.scene.add(g);
+    const P = this.physics; g.position.set(P.o.x + P.s * x, y, P.o.z + P.s * z); g.rotation.y = rot + P.turn; this.scene.add(g);
     if (this.owner) kind = { owner: this.owner, ...kind };
     const it = new Item(id, kind, g, this, o.obj ? id : [model, o.scale, o.only, o.hide].join()); it.sync();
     this.items.push(it); for (const c of it.cols) this.handles.set(c.handle, it);

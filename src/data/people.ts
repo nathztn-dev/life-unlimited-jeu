@@ -12,20 +12,30 @@ export type HomeLife = { plan: { from: number; do: Task }[]; /** Tenues de jour 
 const KARIM: HomeLife = { plan: [{ from: 0, do: 'dormir' }, { from: 7, do: 'douche' }, { from: 7.6, do: 'petit-dej' }, { from: 8.6, do: 'libre' }, { from: 19, do: 'cuisine' }, { from: 20, do: 'repas' }, { from: 20.9, do: 'douche' }, { from: 21.6, do: 'tele' }, { from: 23, do: 'dormir' }], days: [['#35506b', '#5d7590'], ['#7a2f2a', '#2c3138'], ['#d8d2c2', '#3b4552'], ['#3f5a48', '#6a5a45']], night: '#4a5a78', robe: '#e2ddd0' };
 const LENA: HomeLife = { plan: [{ from: 0, do: 'libre' }, { from: 9, do: 'dormir' }, { from: 12, do: 'cuisine' }, { from: 12.7, do: 'repas' }, { from: 13.5, do: 'libre' }], days: [['#1b1c1f', '#1b1c1f'], ['#8a3f52', '#1f2126'], ['#dcd6ca', '#3a4a5e'], ['#4d6b5c', '#26282c']], night: '#a88a9c', robe: '#d9b9bf' };
 
+/** Journée type de quelqu'un qui vit seul (ce qu'il fait quand il est chez lui). */
+const solo = (wake: number, bed: number, days: [string, string][], night: string, robe: string): HomeLife => ({ plan: [{ from: 0, do: 'dormir' }, { from: wake, do: 'douche' }, { from: wake + 0.5, do: 'petit-dej' }, { from: wake + 1.2, do: 'libre' }, { from: 12.4, do: 'cuisine' }, { from: 13, do: 'repas' }, { from: 13.7, do: 'libre' }, { from: 19.3, do: 'cuisine' }, { from: 20, do: 'repas' }, { from: 20.8, do: 'tele' }, { from: bed, do: 'dormir' }], days, night, robe });
+const LIVES: Record<string, HomeLife> = {
+  monique: solo(6.3, 22, [['#8a5a6a', '#4a4450'], ['#5f7a6c', '#3a3d45'], ['#b98a4e', '#4c4038']], '#c9b6c4', '#d8c6cf'),
+  jules: solo(6.6, 23.6, [['#2f6f7a', '#2a2e36'], ['#c9632f', '#2f3a4a'], ['#6a6f78', '#22252b']], '#5a6472', '#cfd6dc'),
+  claire: solo(6.2, 22.6, [['#e4dfd3', '#3c4450'], ['#7f9488', '#2e3036'], ['#31404f', '#8b8173']], '#c6cfd2', '#eceae4'),
+  henri: solo(6.0, 21.8, [['#6b5b45', '#3b3a38'], ['#4a5a6d', '#4a4035'], ['#7c3f3a', '#35373c']], '#7a8594', '#b9ab93'),
+  sofia: solo(6.1, 22.8, [['#d8743f', '#2f3b4c'], ['#e2b84a', '#3a3a44'], ['#3f7f78', '#d8d0c2']], '#e0c3a4', '#f0dcc2'),
+};
+
 export const PEOPLE: Person[] = [
-  { id: 'monique', name: 'Monique', home: 'martin', look: L('Female_Adult_09', 0.98), pitch: 210, mood: 'bougon', friends: ['henri'], bio: 'Retraitée, adore son nain de jardin.',
+  { id: 'monique', life: LIVES.monique, name: 'Monique', home: 'martin', look: L('Female_Adult_09', 0.98), pitch: 210, mood: 'bougon', friends: ['henri'], bio: 'Retraitée, adore son nain de jardin.',
     day: [{ from: 0, place: 'maison' }, { from: 7.6, place: 'jardin' }, { from: 9.5, place: 'balade' }, { from: 11, place: 'banc0' }, { from: 12.2, place: 'maison' }, { from: 15, place: 'parler' }, { from: 17.5, place: 'jardin' }, { from: 19.5, place: 'maison' }] },
   { id: 'karim', name: 'Karim', home: 'diallo', look: L('Male_Adult_12', 1.02), pitch: 120, mood: 'chaleureux', friends: ['jules', 'claire', 'lena'], life: KARIM, bio: 'Mécanicien, toujours partant pour discuter.',
     day: [{ from: 0, place: 'maison' }, { from: 9.6, place: 'travail' }, { from: 12, place: 'banc2' }, { from: 13.5, place: 'travail' }, { from: 16.2, place: 'parler' }, { from: 17.3, place: 'maison' }] },
   { id: 'lena', name: 'Léna', home: 'diallo', look: L('Female_Adult_12', 1), pitch: 235, mood: 'energique', friends: ['karim'], life: LENA, bio: 'Colocataire de Karim, vit la nuit et ne sort jamais.',
     day: [{ from: 0, place: 'maison' }] },
-  { id: 'jules', name: 'Jules', home: 'petit', look: L('Male_Adult_04', 1), pitch: 135, mood: 'energique', friends: ['karim', 'sofia'], bio: 'Étudiant en musique.',
+  { id: 'jules', life: LIVES.jules, name: 'Jules', home: 'petit', look: L('Male_Adult_04', 1), pitch: 135, mood: 'energique', friends: ['karim', 'sofia'], bio: 'Étudiant en musique.',
     day: [{ from: 0, place: 'maison' }, { from: 7.8, place: 'balade' }, { from: 9.5, place: 'travail' }, { from: 14, place: 'banc3' }, { from: 16, place: 'balade' }, { from: 17, place: 'parler' }, { from: 19.5, place: 'banc1' }, { from: 22, place: 'maison' }] },
-  { id: 'claire', name: 'Claire', home: 'roche', look: L('Female_Adult_14', 1), pitch: 225, mood: 'timide', friends: ['sofia', 'karim'], bio: 'Architecte, dessine au parc le midi.',
+  { id: 'claire', life: LIVES.claire, name: 'Claire', home: 'roche', look: L('Female_Adult_14', 1), pitch: 225, mood: 'timide', friends: ['sofia', 'karim'], bio: 'Architecte, dessine au parc le midi.',
     day: [{ from: 0, place: 'maison' }, { from: 7.5, place: 'banc4' }, { from: 8.4, place: 'travail' }, { from: 12, place: 'banc1' }, { from: 13.2, place: 'travail' }, { from: 18, place: 'balade' }, { from: 19.7, place: 'maison' }] },
-  { id: 'henri', name: 'Henri', home: 'moreau', look: L('Male_Adult_03', 0.99), pitch: 100, mood: 'bougon', friends: ['monique'], bio: 'Ancien prof de maths.',
+  { id: 'henri', life: LIVES.henri, name: 'Henri', home: 'moreau', look: L('Male_Adult_03', 0.99), pitch: 100, mood: 'bougon', friends: ['monique'], bio: 'Ancien prof de maths.',
     day: [{ from: 0, place: 'maison' }, { from: 7.3, place: 'balade' }, { from: 10, place: 'banc3' }, { from: 12.3, place: 'maison' }, { from: 15, place: 'parler' }, { from: 17.3, place: 'banc5' }, { from: 18.6, place: 'maison' }] },
-  { id: 'sofia', name: 'Sofia', home: 'lopez', look: L('Female_Adult_04', 1), pitch: 240, mood: 'energique', friends: ['jules', 'claire'], bio: 'Photographe, connaît tout le monde.',
+  { id: 'sofia', life: LIVES.sofia, name: 'Sofia', home: 'lopez', look: L('Female_Adult_04', 1), pitch: 240, mood: 'energique', friends: ['jules', 'claire'], bio: 'Photographe, connaît tout le monde.',
     day: [{ from: 0, place: 'maison' }, { from: 7.4, place: 'balade' }, { from: 9, place: 'jardin' }, { from: 10.5, place: 'balade' }, { from: 12.5, place: 'maison' }, { from: 14.5, place: 'balade' }, { from: 17, place: 'parler' }, { from: 19, place: 'balade' }, { from: 21, place: 'maison' }] },
 ];
 

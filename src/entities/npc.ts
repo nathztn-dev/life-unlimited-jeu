@@ -78,7 +78,7 @@ export class Npc {
     if (night) this.feel(-6); return true;
   }
   feel(n: number) { this.mem.relation = THREE.MathUtils.clamp(this.mem.relation + n, -100, 100); }
-  say(t: string) { if (this.life?.inside && !this.g.homes.inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
+  say(t: string) { if (this.life?.inside && !this.g.homes.of(this.p.home).inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
 
   talk() {
     const m = this.mem, t = reply({ hour: this.g.clock.hour, relation: m.relation, talks: m.talks, bumped: m.bumped, stole: m.stole.length > 0, mood: this.p.mood, name: this.p.name, place: this.place, you: '' });
@@ -153,7 +153,7 @@ export class Npcs {
     const en = P.add(57.5, 20.5), es = P.add(57.5, 31); P.link(n[6], en); P.link(s[6], es);
     const a = P.add(4.5, 31), a2 = P.add(4.5, 36), a3 = P.add(4.5, 41.5), l = P.add(0.5, 41.6), r = P.add(8.2, 41.6); P.link(a, s[4]); P.link(a, s[3]); P.link(a, a2); P.link(a2, a3); P.link(a3, l); P.link(a3, r);
     for (const h of g.street.homes.values()) { const g1 = P.add(h.path.x, h.path.z), side = h.path.z < 25 ? n : s; let k = 0; while (k < xs.length - 2 && xs[k + 1] < h.path.x) k++; P.link(g1, side[k]); P.link(g1, side[k + 1]); const g2 = P.add(h.door.x, h.facing ? h.door.z - 2 : h.door.z + 2); P.link(g1, g2); }
-    PEOPLE.forEach((p, i) => { const n = new Npc(g, p, P, i); if (p.life) n.life = new Life(g, n, g.homes, p.life); this.list.push(n); });
+    PEOPLE.forEach((p, i) => { const n = new Npc(g, p, P, i); if (p.life) n.life = new Life(g, n, g.homes.of(p.home), p.life); this.list.push(n); });
   }
   byCollider(h: number) { return this.list.find((n) => n.col.handle === h) ?? null; }
   isHome(homeId: string) { return this.list.some((n) => n.p.home === homeId && n.place === 'maison' && (n.life ? n.life.inside && !n.life.asleep : n.hidden)); }

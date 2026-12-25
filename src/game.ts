@@ -21,7 +21,7 @@ import { AVATARS, Menu, type Settings } from './ui/menu';
 import { PEOPLE } from './data/people';
 import type { Look } from './entities/character';
 
-const PROPS = 'alarm_clock_01 bananas binder_notebook book_encyclopedia_set_01 boombox brass_pan_01 brass_pot_01 bush cardboard_box_01 carrot_cake ceramic_vase_02 ceramic_vase_04 classic_laptop concrete_cat_statue concrete_road_barrier covered_car croissant desk_lamp_arm_01 dining_chair_02 dining_table drawer_cabinet electric_stove exterior_aircon_unit fancy_picture_frame_01 fire_hydrant food_apple_01 food_avocado_01 football gamepad gaming_console garden_gnome hanging_picture_frame_01 hanging_picture_frame_02 jacaranda jug_01 lemon metal_trash_can mid_century_lounge_chair modern_arm_chair_01 modern_ceiling_lamp_01 modern_coffee_table_01 modern_wooden_cabinet multi_cleaner_bottle outdoor_table_chair_set_01 painted_wooden_chair_01 planter_box_01 planter_pot_clay plastic_thermos potted_plant_01 potted_plant_02 potted_plant_04 rubber_duck_toy side_table_01 small_wooden_table_01 sofa_02 standing_picture_frame_01 steel_frame_shelves_01 steel_frame_shelves_03 street_lamp_01 throw_pillows_01 trashbag utility_box_01 vintage_electric_kettle vintage_microwave wall_clock water_manhole_cover wicker_basket_01 wicker_basket_02 wooden_bowl_01 wooden_crate_01 wooden_cutting_board wooden_display_shelves_01 wooden_picnic_table wooden_table_02 Ukulele_01'.split(' ');
+const PROPS = 'alarm_clock_01 bananas binder_notebook book_encyclopedia_set_01 boombox brass_pan_01 brass_pot_01 bush cardboard_box_01 carrot_cake ceramic_vase_02 ceramic_vase_04 classic_laptop concrete_cat_statue concrete_road_barrier covered_car croissant desk_lamp_arm_01 dining_chair_02 dining_table drawer_cabinet electric_stove exterior_aircon_unit fancy_picture_frame_01 fire_hydrant food_apple_01 food_avocado_01 football gamepad gaming_console garden_gnome hanging_picture_frame_01 hanging_picture_frame_02 jacaranda jug_01 lemon metal_trash_can mid_century_lounge_chair modern_arm_chair_01 modern_ceiling_lamp_01 modern_coffee_table_01 modern_wooden_cabinet multi_cleaner_bottle outdoor_table_chair_set_01 painted_wooden_chair_01 planter_box_01 planter_pot_clay plastic_thermos potted_plant_01 potted_plant_02 potted_plant_04 rubber_duck_toy side_table_01 small_wooden_table_01 sofa_02 standing_picture_frame_01 steel_frame_shelves_01 steel_frame_shelves_03 street_lamp_01 throw_pillows_01 trashbag utility_box_01 vintage_electric_kettle vintage_microwave wall_clock water_manhole_cover wicker_basket_01 wicker_basket_02 wooden_bowl_01 wooden_crate_01 wooden_cutting_board wooden_display_shelves_01 wooden_picnic_table wooden_stool_01 wooden_table_02 Ukulele_01'.split(' ');
 
 export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
@@ -88,7 +88,7 @@ export class Game {
   /** Chaque matin, la nourriture revient. */
   private restock() { if (this.clock.day !== this.foodDay && this.clock.hour >= 5) { this.foodDay = this.clock.day; for (const i of this.things.items) if (i.kind.food && i.eaten && !i.broken) i.restore(); } }
 
-  knock(homeId: string) { this.sound.knock(); if (homeId === this.homes.id) { setTimeout(() => this.homes.knock(), 1100); return; } const n = this.npcs.list.find((x) => x.p.home === homeId)!; setTimeout(() => { if (!n.knock()) this.hud.toast('Personne ne répond.'); }, 1100); }
+  knock(homeId: string) { this.sound.knock(); setTimeout(() => this.homes.of(homeId).knock(), 1100); }
 
   onTake(i: Item) { if (i.kind.owner) { this.pendingTheft = i; if (!this.npcs.list.some((n) => n.sees(i.aim.clone().setY(1), 18) && n.witness(i))) this.hud.toast("Ce n'est pas à toi… personne ne t'a vu, pour l'instant."); } }
   /** Lancer quelque chose devant des habitants ne passe pas inaperçu. */
@@ -184,7 +184,7 @@ export class Game {
     this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
     for (const l of this.light.lamps) if (l.id in s.lamps) l.on = s.lamps[l.id]; this.house.tv.on = !!s.lamps.tv; for (const d of this.things.doors) if (d.id in s.doors) d.set(s.doors[d.id]);
     for (const i of this.things.items) { const k = s.items[i.id]; if (!k) continue; if (i.fixed) i.free(); i.place(new THREE.Vector3(...(k.p as [number, number, number])), new THREE.Quaternion(...(k.q as [number, number, number, number]))); if (k.eaten) { i.broken = !!k.broken; if (i.broken) i.kind.onBreak?.(); i.consume(); } } for (const n of this.npcs.list) if (s.people[n.p.id]) n.mem = s.people[n.p.id];
-    this.homes.invited = this.homes.inside(this.player.pos);
+    this.homes.welcome();
     this.pendingTheft = this.things.items.find((i) => i.kind.owner && i.obj.position.distanceTo(i.spawn) > 1.6) ?? null;
   }
 }

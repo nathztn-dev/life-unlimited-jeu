@@ -26,12 +26,12 @@ export class Street {
   constructor(private g: Game, private t: Things, private light: Lighting) {
     const b = new Builder(g.view.scene, t.assets, t.physics);
     this.ground(b); this.myGarden(b);
-    this.neighbour(b, { id: 'martin', owner: 'monique', x: -19.5, w: 11, side: 'N', wall: 'brick', roof: 'grey_roof_tiles', door: '#7a2f2a' });
+    this.neighbour(b, { id: 'martin', owner: 'monique', x: -19.5, w: 12, side: 'N', wall: 'brick', roof: 'grey_roof_tiles', door: '#7a2f2a', open: true });
     this.neighbour(b, { id: 'diallo', owner: 'karim', x: 24.6, w: 12, side: 'N', wall: '#e9c9a0', roof: 'clay_roof_tiles_02', door: '#2f4a66', open: true });
-    this.neighbour(b, { id: 'petit', owner: 'jules', x: 38, w: 11, side: 'N', wall: '#dfe3e0', roof: 'grey_roof_tiles', door: '#3f5a48' });
-    this.neighbour(b, { id: 'roche', owner: 'claire', x: -14, w: 12, side: 'S', wall: '#f2e6d3', roof: 'clay_roof_tiles_02', door: '#5b4a37' });
-    this.neighbour(b, { id: 'moreau', owner: 'henri', x: 23, w: 11.5, side: 'S', wall: 'brick', roof: 'grey_roof_tiles', door: '#28384a' });
-    this.neighbour(b, { id: 'lopez', owner: 'sofia', x: 40.5, w: 12, side: 'S', wall: '#d9b8a0', roof: 'clay_roof_tiles_02', door: '#6d5a2f' });
+    this.neighbour(b, { id: 'petit', owner: 'jules', x: 38, w: 12, side: 'N', wall: '#dfe3e0', roof: 'grey_roof_tiles', door: '#3f5a48', open: true });
+    this.neighbour(b, { id: 'roche', owner: 'claire', x: -14, w: 12, side: 'S', wall: '#f2e6d3', roof: 'clay_roof_tiles_02', door: '#5b4a37', open: true });
+    this.neighbour(b, { id: 'moreau', owner: 'henri', x: 23, w: 12, side: 'S', wall: 'brick', roof: 'grey_roof_tiles', door: '#28384a', open: true });
+    this.neighbour(b, { id: 'lopez', owner: 'sofia', x: 40.5, w: 12, side: 'S', wall: '#d9b8a0', roof: 'clay_roof_tiles_02', door: '#6d5a2f', open: true });
     this.park(b); this.furniture(b); this.skyline(); b.flush();
     this.greenery();
   }
@@ -105,17 +105,19 @@ export class Street {
     const wall = o.wall === 'brick' ? A.mat('brick_wall_006', { size: 2.4, color: '#e9ddd6' }) : A.mat('painted_plaster_wall', { size: 3, color: o.wall, normal: 0.8 });
     const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, H = 5.3, trim = A.plain('#ecebe5', 0.5), base = GROUND - 0.02, dx = o.x - 0.5, stone = A.mat('brushed_concrete', { size: 1.6, color: '#f0ece6' });
     const lit = new THREE.MeshStandardMaterial({ color: '#1b2126', roughness: 0.06, metalness: 0, emissive: '#ffc47a', emissiveIntensity: 0, envMapIntensity: 1.6 }); lit.userData.home = o.id; this.windowMats.push(lit);
-    const wins: Hole[] = [{ a: x0 + 1.1, b: x0 + 3.0, y0: 0.75, y1: 2.05 }, { a: x1 - 3.2, b: x1 - 1.1, y0: 0.75, y1: 2.05 }, { a: x0 + 1.3, b: x0 + 2.8, y0: 3.4, y1: 4.6 }, { a: o.x - 0.7, b: o.x + 0.7, y0: 3.4, y1: 4.6 }, { a: x1 - 2.9, b: x1 - 1.4, y0: 3.4, y1: 4.6 }];
+    const turn = (a: number, c: number) => (N ? { a: x0 + a, b: x0 + c } : { a: x1 - c, b: x1 - a }), order = (l: Hole[]) => l.sort((p, r) => p.a - r.a);
+    const wins: Hole[] = [...order([{ ...turn(1.1, 3.0), y0: 0.75, y1: 2.05 }, { ...turn(8.8, 10.9), y0: 0.75, y1: 2.05 }]), { a: x0 + 1.3, b: x0 + 2.8, y0: 3.4, y1: 4.6 }, { a: o.x - 0.7, b: o.x + 0.7, y0: 3.4, y1: 4.6 }, { a: x1 - 2.9, b: x1 - 1.4, y0: 3.4, y1: 4.6 }];
+    const rear = N ? z0 + 0.13 : z1 - 0.13;
     // Façade avec retraits réels pour les fenêtres et la porte
     const low = [...wins.slice(0, 2), { a: dx, b: dx + 1, y0: base, y1: 2.1 }], t = 0.26, fz = front - dir * t / 2;
     b.wall('x', x0, x1, base, 2.7, low, [{ mat: wall, at: fz, t }]); b.wall('x', x0, x1, 2.7, H, wins.slice(2), [{ mat: wall, at: fz, t }]);
     b.box(wall, x0 + t / 2, (base + H) / 2, (z0 + z1) / 2, t, H - base, d - 0.01); b.box(wall, x1 - t / 2, (base + H) / 2, (z0 + z1) / 2, t, H - base, d - 0.01);
-    if (o.open) { b.wall('x', x0, x1, base, 2.7, BACK.map((w) => ({ a: x0 + w[0], b: x0 + w[1], y0: w[2], y1: w[3] })), [{ mat: wall, at: z0 + t / 2, t }]); b.box(wall, o.x, (2.7 + H) / 2, z0 + t / 2, o.w, H - 2.7, t); }
+    if (o.open) { b.wall('x', x0, x1, base, 2.7, order(BACK.map((w) => ({ ...turn(w[0], w[1]), y0: w[2], y1: w[3] }))), [{ mat: wall, at: rear, t }]); b.box(wall, o.x, (2.7 + H) / 2, rear, o.w, H - 2.7, t); }
     else b.box(wall, o.x, (base + H) / 2, (N ? z0 : z1) + dir * t / 2, o.w, H - base, t);
     b.box(stone, o.x, GROUND + 0.16, front + dir * 0.02, o.w + 0.08, 0.36, 0.06); // soubassement
     if (o.open) { // on peut entrer : murs fins, et seul l'étage est plein
-      P.staticBox(o.x, 2.6 + (H + 0.3 - 2.6) / 2, (z0 + z1) / 2, o.w, H + 0.3 - 2.6, d); for (const x of [x0 + t / 2, x1 - t / 2]) P.staticBox(x, 1.2, (z0 + z1) / 2, t, 2.9, d); P.staticBox(o.x, 1.2, z0 + t / 2, o.w, 2.9, t);
-      P.staticBox((x0 + dx) / 2, 1.2, front - t / 2, dx - x0, 2.9, t); P.staticBox((dx + 1 + x1) / 2, 1.2, front - t / 2, x1 - dx - 1, 2.9, t); P.staticBox(dx + 0.5, 2.38, front - t / 2, 1, 0.5, t);
+      P.staticBox(o.x, 2.6 + (H + 0.3 - 2.6) / 2, (z0 + z1) / 2, o.w, H + 0.3 - 2.6, d); for (const x of [x0 + t / 2, x1 - t / 2]) P.staticBox(x, 1.2, (z0 + z1) / 2, t, 2.9, d); P.staticBox(o.x, 1.2, rear, o.w, 2.9, t);
+      P.staticBox((x0 + dx) / 2, 1.2, fz, dx - x0, 2.9, t); P.staticBox((dx + 1 + x1) / 2, 1.2, fz, x1 - dx - 1, 2.9, t); P.staticBox(dx + 0.5, 2.38, fz, 1, 0.5, t);
     } else {
       P.staticBox(o.x, H / 2, (z0 + z1) / 2 - dir * 0.75, o.w, H + 0.6, d - 1.5); P.staticBox((x0 + dx) / 2, H / 2, front - dir * 0.75, dx - x0, H + 0.6, 1.5); P.staticBox((dx + 1 + x1) / 2, H / 2, front - dir * 0.75, x1 - dx - 1, H + 0.6, 1.5);
     }
@@ -131,7 +133,7 @@ export class Street {
     const kn = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), A.plain('#c9b27a', 0.25, 1)); kn.position.set(0.88, 1.02, 0.06); const kn2 = kn.clone(); kn2.position.z = -0.06; leaf.add(kn, kn2); leaf.traverse((c) => { c.castShadow = c.receiveShadow = true; });
     const door = this.t.door(new Door('voisin-' + o.id, P, this.t.sound, new THREE.Vector3(N ? dx + 0.015 : dx + 0.985, o.open ? -0.05 : GROUND + 0.075, front - dir * 0.16), N ? 0 : Math.PI, new THREE.Vector3(0.97, 2.14, 0.05), leaf, 1.5, 1)); door.locked = true;
     b.box(stone, dx + 0.5, GROUND + 0.03, front + dir * 0.4, 1.7, 0.09, 0.8, { solid: true }); if (!o.open) P.staticBox(dx + 0.5, 1, front - dir * 0.25, 1, 2.4, 0.1, 0, G.PLAYER_WALL);
-    this.t.add({ id: 'toquer-' + o.id, pos: new THREE.Vector3(dx + 0.5, 1.1, front), reach: 2, label: () => (door.open || (o.open && this.g.homes?.welcome) ? null : 'Toquer à la porte'), use: () => this.g.knock(o.id) });
+    this.t.add({ id: 'toquer-' + o.id, pos: new THREE.Vector3(dx + 0.5, 1.1, front), reach: 2, label: () => (door.open || (o.open && this.g.homes?.of(o.id).welcome) ? null : 'Toquer à la porte'), use: () => this.g.knock(o.id) });
     b.gable(A.mat(o.roof, { size: 3, normal: 1.4 }), wall, x0, x1, z0, z1, H, 2.6, 0.5); b.box(A.mat('brick_wall_006', { size: 2 }), o.x + 2.5, 7.6, (z0 + z1) / 2 + 1, 0.7, 2, 0.6);
     // Allée, muret, gouttière
     const swz = N ? 19.1 : 32.5; b.box(A.mat('concrete_pavers_02', { size: 2, color: '#e8dfd6' }), dx + 0.5, GROUND - 0.035, (front + swz) / 2, 1.3, 0.1, Math.abs(front - swz), { shadow: false });

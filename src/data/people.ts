@@ -1,9 +1,9 @@
 // Les habitants du quartier. Pour en ajouter un : copie un bloc et change ses informations !
 import type { Look } from '../entities/character';
 
-/** place : 'maison' | 'travail' (voir « work ») | 'balade' | 'bancN' | 'jardin' | 'parler' (retrouve un ami au parc) */
+/** place : 'maison' | 'travail' (voir « work ») | 'poste:xxx' (endroit précis d'un lieu public, voir places.ts) | 'balade' | 'bancN' | 'jardin' | 'parler' (retrouve un ami au parc) */
 export type Slot = { from: number; place: string };
-export type Person = { id: string; name: string; home: string; look: Look; pitch: number; mood: 'chaleureux' | 'timide' | 'bougon' | 'energique'; friends: string[]; bio: string; day: Slot[]; life: HomeLife; /** Lieu de travail (voir works dans town.ts). Vide = hors de la ville. */ work?: string };
+export type Person = { id: string; name: string; home: string; look: Look; pitch: number; mood: 'chaleureux' | 'timide' | 'bougon' | 'energique'; friends: string[]; bio: string; day: Slot[]; /** Vie à la maison (absente : n'habite pas dans la ville). */ life?: HomeLife; /** Lieu de travail (voir works dans town.ts). Vide = hors de la ville. */ work?: string };
 const L = (avatar: string, height = 1): Look => ({ avatar, top: null, bottom: null, height });
 
 /** Ce que l'on fait chez soi, heure par heure. */
@@ -25,11 +25,16 @@ const LIVES: Record<string, HomeLife> = {
   omar: solo(6.4, 23, [['#2f6b45', '#2b2e35'], ['#c9a14a', '#3a3d46'], ['#5b6f86', '#2e3138']], '#5f6f62', '#d6d0bf'),
   nora: solo(7.2, 23.4, [['#c4693f', '#2d3038'], ['#24434f', '#c9bfae'], ['#e6d5b0', '#4a3b34']], '#d9b48a', '#efdcc0'),
   victor: solo(7, 22.2, [['#4c5c6c', '#5a544a'], ['#8b7a5c', '#3a3d42'], ['#6c7f8c', '#44474c']], '#7f8c99', '#c0c6ca'),
+  helene: solo(6.2, 22.8, [['#7a4a63', '#33363d'], ['#e6dccb', '#3d4a58'], ['#5d7a6c', '#2f3238']], '#cdb6c6', '#e6d8dd'),
+  marc: solo(6.1, 23, [['#6b4f38', '#3a3c40'], ['#4a5f73', '#4c4438'], ['#8c7a5a', '#2f3237']], '#7f8894', '#c9bda9'),
+  ines: solo(6.0, 22.7, [['#d08a5a', '#2f4a4a'], ['#e9e2d2', '#5a6b52'], ['#3f6f63', '#34363c']], '#e3c7a8', '#f0e0c8'),
+  theo: solo(6.6, 23.7, [['#3c4a6b', '#26282d'], ['#b9402f', '#3a3f48'], ['#d9d4c6', '#33475c']], '#56617a', '#cdd3dc'),
+  adam: solo(5.7, 22.4, [['#2f5f73', '#2b2e35'], ['#c25a3c', '#39414d'], ['#8b939c', '#23262b']], '#4f5f72', '#d3d8da'),
   sofia: solo(6.1, 22.8, [['#d8743f', '#2f3b4c'], ['#e2b84a', '#3a3a44'], ['#3f7f78', '#d8d0c2']], '#e0c3a4', '#f0dcc2'),
 };
 
 export const PEOPLE: Person[] = [
-  { id: 'monique', life: LIVES.monique, name: 'Monique', home: 'martin', look: L('Female_Adult_09', 0.98), pitch: 210, mood: 'bougon', friends: ['henri'], bio: 'Retraitée, adore son nain de jardin.',
+  { id: 'monique', life: LIVES.monique, name: 'Monique', home: 'martin', look: L('Female_Adult_09', 0.98), pitch: 210, mood: 'bougon', friends: ['henri', 'adam'], bio: 'Retraitée, adore son nain de jardin. Son petit-fils Adam vit chez elle.',
     day: [{ from: 0, place: 'maison' }, { from: 7.6, place: 'jardin' }, { from: 9.5, place: 'balade' }, { from: 11, place: 'banc0' }, { from: 12.2, place: 'maison' }, { from: 15, place: 'parler' }, { from: 17.5, place: 'jardin' }, { from: 19.5, place: 'maison' }] },
   { id: 'karim', name: 'Karim', home: 'diallo', look: L('Male_Adult_12', 1.02), pitch: 120, mood: 'chaleureux', friends: ['jules', 'claire', 'lena'], life: KARIM, bio: 'Mécanicien, toujours partant pour discuter.',
     day: [{ from: 0, place: 'maison' }, { from: 9.6, place: 'travail' }, { from: 12, place: 'banc2' }, { from: 13.5, place: 'travail' }, { from: 16.2, place: 'parler' }, { from: 17.3, place: 'maison' }] },
@@ -46,7 +51,7 @@ export const PEOPLE: Person[] = [
   { id: 'linh', life: LIVES.linh, work: 'boulangerie', name: 'Linh', home: 'nguyen', look: L('Female_Adult_05', 0.97), pitch: 230, mood: 'chaleureux', friends: ['nora', 'omar'], bio: 'Boulangère, debout avant tout le monde.',
     day: [{ from: 0, place: 'maison' }, { from: 6, place: 'travail' }, { from: 13.2, place: 'banc7' }, { from: 14, place: 'maison' }, { from: 17, place: 'parler' }, { from: 18.4, place: 'balade' }, { from: 19.3, place: 'maison' }] },
   { id: 'paul', life: LIVES.paul, work: 'ecole', name: 'Paul', home: 'bernard', look: L('Male_Adult_14', 1.01), pitch: 115, mood: 'timide', friends: ['henri', 'claire'], bio: 'Prof de maths à l’École des Tilleuls.',
-    day: [{ from: 0, place: 'maison' }, { from: 7.6, place: 'travail' }, { from: 12.1, place: 'banc8' }, { from: 13.2, place: 'travail' }, { from: 17, place: 'balade' }, { from: 18.2, place: 'maison' }] },
+    day: [{ from: 0, place: 'maison' }, { from: 7.3, place: 'poste:cantine0' }, { from: 12.1, place: 'banc8' }, { from: 13.2, place: 'poste:cantine0' }, { from: 17, place: 'balade' }, { from: 18.2, place: 'maison' }] },
   { id: 'elise', life: LIVES.elise, work: 'restaurant', name: 'Élise', home: 'a0', look: L('Female_Adult_17', 1), pitch: 220, mood: 'energique', friends: ['nora'], bio: 'Tient le restaurant de la place.',
     day: [{ from: 0, place: 'maison' }, { from: 10, place: 'travail' }, { from: 15, place: 'banc6' }, { from: 16, place: 'balade' }, { from: 17.5, place: 'travail' }, { from: 23, place: 'maison' }] },
   { id: 'omar', life: LIVES.omar, work: 'superette', name: 'Omar', home: 'a1', look: L('Male_Adult_16', 1.01), pitch: 112, mood: 'chaleureux', friends: ['linh', 'victor'], bio: 'Tient la supérette, connaît tous les prix par cœur.',
@@ -55,6 +60,26 @@ export const PEOPLE: Person[] = [
     day: [{ from: 0, place: 'maison' }, { from: 9.2, place: 'travail' }, { from: 12.5, place: 'banc9' }, { from: 13.6, place: 'travail' }, { from: 17.1, place: 'parler' }, { from: 18.6, place: 'balade' }, { from: 19.6, place: 'maison' }] },
   { id: 'victor', life: LIVES.victor, name: 'Victor', home: 'b0', look: L('Male_Adult_10', 1), pitch: 104, mood: 'bougon', friends: ['omar', 'monique'], bio: 'Retraité, passe ses journées sur la place.',
     day: [{ from: 0, place: 'maison' }, { from: 8.6, place: 'balade' }, { from: 10, place: 'banc6' }, { from: 12, place: 'maison' }, { from: 14.6, place: 'banc10' }, { from: 16.8, place: 'parler' }, { from: 18.5, place: 'maison' }] },
+  // L'école
+  { id: 'helene', life: LIVES.helene, work: 'ecole', name: 'Hélène', home: 'a2', look: L('Female_Adult_15', 1), pitch: 218, mood: 'chaleureux', friends: ['paul', 'ines'], bio: 'Prof de français et d’anglais, tient la bibliothèque.',
+    day: [{ from: 0, place: 'maison' }, { from: 7.4, place: 'poste:biblio' }, { from: 12.2, place: 'maison' }, { from: 13, place: 'poste:biblio' }, { from: 17, place: 'balade' }, { from: 18.6, place: 'maison' }] },
+  { id: 'marc', life: LIVES.marc, work: 'ecole', name: 'Marc', home: 'a3', look: L('Male_Adult_13', 1.01), pitch: 98, mood: 'bougon', friends: ['paul', 'henri'], bio: 'Prof d’histoire et de SES. Incollable sur les dates.',
+    day: [{ from: 0, place: 'maison' }, { from: 7.5, place: 'poste:cantine1' }, { from: 16.6, place: 'banc7' }, { from: 18, place: 'maison' }] },
+  { id: 'ines', life: LIVES.ines, work: 'ecole', name: 'Inès', home: 'b2', look: L('Female_Adult_11', 0.99), pitch: 236, mood: 'energique', friends: ['helene', 'sofia'], bio: 'Prof de SVT, élève des phasmes en classe.',
+    day: [{ from: 0, place: 'maison' }, { from: 7.5, place: 'poste:sciences' }, { from: 12.1, place: 'maison' }, { from: 13.1, place: 'poste:sciences' }, { from: 16.8, place: 'balade' }, { from: 18.8, place: 'maison' }] },
+  { id: 'adam', life: LIVES.adam, name: 'Adam', home: 'martin', look: L('Male_Adult_17', 0.99), pitch: 140, mood: 'energique', friends: ['chloe', 'monique'], bio: 'En seconde B, vit chez sa grand-mère Monique.',
+    day: [{ from: 0, place: 'maison' }, { from: 9.4, place: 'balade' }, { from: 12.4, place: 'maison' }, { from: 15.2, place: 'parler' }, { from: 18.2, place: 'maison' }] },
+  { id: 'chloe', name: 'Chloé', home: '', look: L('Female_Adult_08', 0.98), pitch: 238, mood: 'timide', friends: ['adam'], bio: 'En seconde B, vient en car du village voisin.',
+    day: [{ from: 0, place: 'travail' }, { from: 15.2, place: 'parler' }, { from: 18, place: 'travail' }] },
+  // Le reste de la classe : en ville seulement pendant les heures de cours
+  { id: 'fig1', name: 'Lou', home: '', look: L('Female_Adult_03', 0.98), pitch: 229, mood: 'chaleureux', friends: [], bio: 'En seconde B.', day: [{ from: 0, place: 'travail' }] },
+  { id: 'fig2', name: 'Rayan', home: '', look: L('Male_Adult_06', 1), pitch: 128, mood: 'energique', friends: [], bio: 'En seconde B.', day: [{ from: 0, place: 'travail' }] },
+  { id: 'fig3', name: 'Maya', home: '', look: L('Female_Adult_13', 0.99), pitch: 233, mood: 'timide', friends: [], bio: 'En seconde B.', day: [{ from: 0, place: 'travail' }] },
+  { id: 'fig4', name: 'Enzo', home: '', look: L('Male_Adult_18', 1), pitch: 122, mood: 'timide', friends: [], bio: 'En seconde B.', day: [{ from: 0, place: 'travail' }] },
+  { id: 'fig5', name: 'Tom', home: '', look: L('Male_Adult_09', 1), pitch: 131, mood: 'bougon', friends: [], bio: 'En seconde B.', day: [{ from: 0, place: 'travail' }] },
+  // Les commerces
+  { id: 'theo', life: LIVES.theo, work: 'superette', name: 'Théo', home: 'b3', look: L('Male_Adult_08', 1), pitch: 126, mood: 'chaleureux', friends: ['omar', 'nora'], bio: 'Vendeur à la supérette, remplit les rayons et tient la caisse quand Omar est en pause.',
+    day: [{ from: 0, place: 'maison' }, { from: 7.4, place: 'poste:rayon' }, { from: 12.5, place: 'travail' }, { from: 14.4, place: 'maison' }, { from: 15.6, place: 'poste:rayon' }, { from: 17.2, place: 'travail' }, { from: 18.1, place: 'poste:rayon' }, { from: 19.9, place: 'travail' }, { from: 21, place: 'maison' }] },
 ];
 
 type Ctx = { hour: number; relation: number; talks: number; bumped: number; stole: boolean; mood: Person['mood']; name: string; place: string; you: string };
@@ -70,7 +95,7 @@ export function reply(c: Ctx): string {
   if (c.place === 'maison') return pick(['Fais comme chez toi.', 'Tu veux boire quelque chose ? Sers-toi.', 'C’est petit, mais on y est bien.', 'Assieds-toi, si tu veux.', 'Fais attention au bazar !', c.relation > 30 ? 'Tu peux passer quand tu veux, tu sais.' : 'Alors, le quartier te plaît ?']);
   if (c.place === 'parler') return pick(['On discutait justement du quartier.', 'Tu te joins à nous ?', 'Attends, je finis mon histoire !']);
   if (c.place.startsWith('banc')) return pick(["On est bien ici, à l'ombre.", 'Assieds-toi, il y a de la place.', 'Je regarde les gens passer.']);
-  const job = { 'travail-superette': ['Les pommes viennent d’arriver, regarde-moi ça.', 'Rayon boissons au fond à droite !', 'Tu cherches quelque chose ?'], 'travail-boulangerie': ['Ça sent bon, hein ? La fournée sort du four.', 'Les croissants partent vite, le matin.', 'La tarte aux fraises, c’est ma recette.'], 'travail-mode': ['Regarde, touche, c’est du lin.', 'Les cabines sont au fond.', 'Je couds presque tout moi-même.'], 'travail-restaurant': ['Installe-toi où tu veux.', 'Aujourd’hui, c’est poulet rôti.', 'Le soir, c’est plein à craquer !'], 'travail-ecole': ['Entre, on parle des fonctions affines.', 'Assieds-toi, il reste des places.', 'Tu as fait les exercices 12 et 14 ?'] }[c.place];
+  const job = { 'travail-superette': ['Les pommes viennent d’arriver, regarde-moi ça.', 'Rayon boissons au fond à droite !', 'Tu cherches quelque chose ?'], 'travail-boulangerie': ['Ça sent bon, hein ? La fournée sort du four.', 'Les croissants partent vite, le matin.', 'La tarte aux fraises, c’est ma recette.'], 'travail-mode': ['Regarde, touche, c’est du lin.', 'Les cabines sont au fond.', 'Je couds presque tout moi-même.'], 'travail-restaurant': ['Installe-toi où tu veux.', 'Aujourd’hui, c’est poulet rôti.', 'Le soir, c’est plein à craquer !'], 'travail-ecole': ['Le prochain cours est affiché au tableau.', 'Assieds-toi au premier rang, tu verras mieux.', 'Un contrôle, ça se prépare la veille.'] }[c.place];
   if (job && Math.random() < 0.75) return pick(job);
   const time = c.hour < 11 ? ['Bien dormi ?', 'Bonjour ! Belle matinée.', "J'ai pas encore pris mon café…"] : c.hour < 14 ? ['Tu as mangé ?', 'Bientôt la sieste !', 'Il fait bon, non ?'] : c.hour < 19 ? ['Quelle journée !', 'Tu fais quoi de beau ?', 'Le quartier est calme, j’aime bien.'] : ['Bonsoir !', 'La lumière est belle à cette heure-ci.', 'Je profite de la soirée.'];
   const own = { chaleureux: ['Si tu as besoin d’un coup de main, je suis là.', 'On devrait organiser un barbecue !'], timide: ['Je… je dois y aller.', 'J’aime bien quand c’est calme.'], bougon: ['Touche pas à mes affaires et on s’entendra.', 'De mon temps, la rue était plus propre.'], energique: ['Faut que je te raconte un truc, un jour !', 'Je file, j’ai mille choses à faire !'] }[c.mood];

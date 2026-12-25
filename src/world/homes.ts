@@ -65,7 +65,7 @@ class Grid {
 }
 
 export const de = (n: string) => (/^[AEIOUYÉH]/i.test(n) ? 'd’' : 'de ') + n;
-const NAMES: Record<string, string> = { monique: 'Monique', karim: 'Karim', lena: 'Léna', jules: 'Jules', claire: 'Claire', henri: 'Henri', sofia: 'Sofia', linh: 'Linh', paul: 'Paul', elise: 'Élise', omar: 'Omar', victor: 'Victor', nora: 'Nora' };
+const NAMES: Record<string, string> = { monique: 'Monique', karim: 'Karim', lena: 'Léna', jules: 'Jules', claire: 'Claire', henri: 'Henri', sofia: 'Sofia', linh: 'Linh', paul: 'Paul', elise: 'Élise', omar: 'Omar', victor: 'Victor', nora: 'Nora', helene: 'Hélène', marc: 'Marc', ines: 'Inès', theo: 'Théo', adam: 'Adam' };
 
 /** Marches et garde-corps. Repère courant = celui du logement ou de l'immeuble, au niveau du bas. Renvoie le trajet à pied (du bas vers le haut). */
 export function buildStairs(b: Builder, house: House, s: StairPlan, step: THREE.Material, side: THREE.Material, sides: { near: (axis: Axis, at: number) => boolean; /** Volée au-dessus d'une autre : dessous ouvert. */ over?: boolean; /** Une autre volée part juste au-dessus : pas de garde-corps à son départ. */ more?: boolean }) {

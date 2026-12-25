@@ -73,6 +73,9 @@ export class Sound {
   /** Petit air siffloté (toilettes, douche). */
   whistle(v: number, k: number) { if (v < 0.02) return; const a = [[784, 880, 988, 784], [988, 1047, 1175, 988], [1175, 1319, 1175, 1047], [988, 880, 784, 587]][k % 4]; a.forEach((f, i) => this.tone(f, 0.26, 0.035 * v, 'sine', f * 1.01, i * 0.3)); }
   pluck(i: number) { const n = [392, 440, 523, 587, 659, 784]; this.tone(n[i % 6], 0.9, 0.14, 'triangle'); this.tone(n[i % 6] * 2, 0.4, 0.04, 'triangle'); }
+  /** Craie sur le tableau, stylo sur le papier. */
+  chalk() { this.burst(2600 + Math.random() * 900, 1.6, 0.05, 0.045); }
+  scratch() { this.burst(3800, 1.2, 0.09, 0.06); this.burst(4300, 1.2, 0.08, 0.05, 'bandpass', 0.11); }
   voice(pitch: number, syllables: number) { for (let i = 0; i < syllables; i++) this.tone(pitch * (0.9 + Math.random() * 0.25), 0.09, 0.035, 'sawtooth', pitch * (0.85 + Math.random() * 0.2), i * 0.13); }
   setShower(on: number) { if (this.ctx) { this.shower.gain.setTargetAtTime(on * 0.12, this.ctx.currentTime, 0.2); this.water.gain.setTargetAtTime(on * 0.09, this.ctx.currentTime, 0.2); } }
   /** Eau qui éclabousse quand on se frotte. */

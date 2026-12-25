@@ -29,7 +29,7 @@ const T = 'tiles';
 const MARTIN: LevelPlan = { // plain-pied : entrée centrale, chambres au fond
   rooms: [
     { n: 'Salon', b: [0, 3.6, 4.7, 8], f: 'wood', c: '#d9c9a3', power: 26 }, { n: 'Entrée', b: [4.7, 3.6, 7, 8], f: 'wood', c: '#f2ead8', power: 16 }, { n: 'Cuisine', b: [7, 3.6, 12, 8], f: 'tile', c: '#f2ead8', power: 26 },
-    { n: 'Chambre', b: [0, 0, 3.7, 3.6], f: 'wood', c: '#d8b9b4', power: 18 }, { n: 'Salle de bain', b: [3.7, 0, 5.75, 3.6], f: 'tile', c: T, power: 16, lock: 'douche' }, { n: 'Toilettes', b: [5.75, 0, 7, 3.6], f: 'tile', c: '#f2ead8', power: 9, lock: 'wc' }, { n: 'Chambre d’amis', b: [7, 0, 12, 3.6], f: 'wood', c: '#c7d0b4', power: 18 },
+    { n: 'Chambre', b: [0, 0, 3.7, 3.6], f: 'wood', c: '#d8b9b4', power: 18 }, { n: 'Salle de bain', b: [3.7, 0, 5.75, 3.6], f: 'tile', c: T, power: 16, lock: 'douche' }, { n: 'Toilettes', b: [5.75, 0, 7, 3.6], f: 'tile', c: '#f2ead8', power: 9, lock: 'wc' }, { n: 'Chambre d’Adam', b: [7, 0, 12, 3.6], f: 'wood', c: '#c7d0b4', power: 18 },
   ],
   doors: [['chambre', 'x', 3.6, 2.55, -1], ['sdb', 'x', 3.6, 4.75, -1], ['wc', 'x', 3.6, 5.95, -1], ['chambre2', 'x', 3.6, 7.25, -1]],
   open: [['z', 4.7, 4.7, 6.1, 2.25], ['z', 7, 4.7, 6.1, 2.25]],
@@ -40,7 +40,7 @@ const MARTIN: LevelPlan = { // plain-pied : entrée centrale, chambres au fond
     ['patere', 6.6, 7.4], ['libre', 5.85, 5.4], ['cadre', 9.6, 3.66, 0, { model: 'hanging_picture_frame_01' }],
     ['lit', 1.2, 0.3, 0, { who: 'monique' }], ['armoire', 3.64, 1.45, 3, { who: 'monique' }], ['bureau', 0.3, 2.9, 1, { who: 'monique', s: 1 }],
     ['douche', 4.3, 0.3], ['lavabo', 5.69, 2.0, 3], ['lave-linge', 3.76, 2.9, 1], ['toilettes', 6.38, 0.3],
-    ['lit', 10.4, 0.3, 0, { m: true }], ['commode', 11.7, 2.7, 3], ['plante', 7.5, 0.7, 0, { model: 'potted_plant_02' }],
+    ['lit', 9.6, 0.3, 0, { who: 'adam', m: true }], ['armoire', 11.94, 2.4, 3, { who: 'adam' }], ['plante', 7.5, 0.7, 0, { model: 'potted_plant_02' }],
   ],
 };
 
@@ -190,7 +190,7 @@ export const BLOCKS = [
 const inBlock = (i: 0 | 1, right: boolean, level: number) => ({ x: BLOCKS[i].x + (right ? 14 : 0), z: BLOCKS[i].z + (right ? 12 : 0), r: (right ? 2 : 0) as 0 | 2, y: level * LEVEL, w: 5.4, d: 12, front: ['E', 5.5] as [Side, number], flat: { building: BLOCKS[i].id, level } });
 
 export const HOMES: HomePlan[] = [
-  { id: 'martin', k: 'mo-', name: 'Chez Monique', owner: 'monique', who: ['monique'], x: -25.5, z: 2.5, r: 0, w: 12, d: 8, front: ['S', 5.3], levels: [MARTIN], pets: true, style: { wall: 'brick', roof: 'grey_roof_tiles', door: '#7a2f2a', shutter: '#e9e2d2', kitchen: '#e6dcc4', fridge: '#e9e2cf', bed: { monique: '#a4545c', '': '#7d8f6a' }, rug: '#8e3f3c', floor: 'herringbone_parquet', sofa: 'fauteuils' } },
+  { id: 'martin', k: 'mo-', name: 'Chez Monique', owner: 'monique', who: ['monique', 'adam'], x: -25.5, z: 2.5, r: 0, w: 12, d: 8, front: ['S', 5.3], levels: [MARTIN], pets: true, style: { wall: 'brick', roof: 'grey_roof_tiles', door: '#7a2f2a', shutter: '#e9e2d2', kitchen: '#e6dcc4', fridge: '#e9e2cf', bed: { monique: '#a4545c', adam: '#3f6f7d' }, rug: '#8e3f3c', floor: 'herringbone_parquet', sofa: 'fauteuils' } },
   { id: 'diallo', k: 'k-', name: 'Chez Karim et Léna', owner: 'karim', who: ['karim', 'lena'], x: 20.3, z: 2.5, r: 0, w: 8.6, d: 8, front: ['S', 1.2], levels: DIALLO, style: { wall: '#e9c9a0', roof: 'clay_roof_tiles_02', door: '#2f4a66', shutter: '#4f6f8c', kitchen: '#c9b79a', fridge: '#a9b7b4', bed: { karim: '#4d5d49', lena: '#9a6a72' }, rug: '#b98f73', floor: 'rectangular_parquet', sofa: 'cuir' } },
   { id: 'petit', k: 'ju-', name: 'Chez Jules', owner: 'jules', who: ['jules'], x: 33, z: 3, r: 0, w: 10, d: 7.5, front: ['S', 4.7], levels: [PETIT], style: { wall: '#dfe3e0', roof: 'grey_roof_tiles', door: '#c98a2e', shutter: '#3f5a48', kitchen: '#4a5a66', fridge: '#c6483c', bed: { jules: '#d08a3a' }, rug: '#3d5a73', floor: 'laminate_floor_02', sofa: 'cuir' } },
   { id: 'nguyen', k: 'li-', name: 'Chez Linh', owner: 'linh', who: ['linh'], x: 47.6, z: 2.1, r: 0, w: 10, d: 8.4, front: ['S', 4.45], levels: [NGUYEN], style: { wall: '#d5dccb', roof: 'clay_roof_tiles_02', door: '#6b3f52', shutter: '#6b3f52', kitchen: '#8fa58b', fridge: '#eceae2', bed: { linh: '#7f6a93' }, rug: '#9aa885', floor: 'rectangular_parquet', sofa: 'fauteuils' } },
@@ -202,4 +202,8 @@ export const HOMES: HomePlan[] = [
   { id: 'a1', k: 'om-', name: 'Chez Omar', owner: 'omar', who: ['omar'], ...inBlock(0, true, 1), levels: [flat('omar', ['#cdd5d0', '#eceeea', '#a9b7a6'])], style: { wall: '', roof: 'plat', door: '#5a3c2c', shutter: null, kitchen: '#5b6b5e', fridge: '#c9ccc8', bed: { omar: '#8a5a34' }, rug: '#a4703f', floor: 'rectangular_parquet', sofa: 'cuir' } },
   { id: 'b0', k: 'vi-', name: 'Chez Victor', owner: 'victor', who: ['victor'], ...inBlock(1, true, 0), levels: [flat('victor', ['#d6d9df', '#f0f1f2', '#9fb0c0'])], style: { wall: '', roof: 'plat', door: '#39424a', shutter: null, kitchen: '#e4e6e6', fridge: '#5d7f8c', bed: { victor: '#41586b' }, rug: '#6f7f8c', floor: 'laminate_floor_02', sofa: 'cuir' } },
   { id: 'b1', k: 'no-', name: 'Chez Nora', owner: 'nora', who: ['nora'], ...inBlock(1, false, 1), levels: [flat('nora', ['#efe0b9', '#f6f1e4', '#e0b9a2'])], style: { wall: '', roof: 'plat', door: '#39424a', shutter: null, kitchen: '#b9574a', fridge: '#efe2c4', bed: { nora: '#d39a3a' }, rug: '#c4693f', floor: 'herringbone_parquet', sofa: 'fauteuils' } },
+  { id: 'a2', k: 'he-', name: 'Chez Hélène', owner: 'helene', who: ['helene'], ...inBlock(0, true, 0), levels: [flat('helene', ['#e6dfd2', '#f4f1ea', '#b9c4b8'])], style: { wall: '', roof: 'plat', door: '#5a3c2c', shutter: null, kitchen: '#7d8f7a', fridge: '#eeece4', bed: { helene: '#7a4a63' }, rug: '#8f5f74', floor: 'herringbone_parquet', sofa: 'fauteuils' } },
+  { id: 'a3', k: 'ma-', name: 'Chez Marc', owner: 'marc', who: ['marc'], ...inBlock(0, false, 1), levels: [flat('marc', ['#d9cfbd', '#eeeae0', '#a8927a'])], style: { wall: '', roof: 'plat', door: '#5a3c2c', shutter: null, kitchen: '#4a3f38', fridge: '#cfccc4', bed: { marc: '#7c5a3a' }, rug: '#6e4a35', floor: 'rectangular_parquet', sofa: 'cuir' } },
+  { id: 'b2', k: 'in-', name: 'Chez Inès', owner: 'ines', who: ['ines'], ...inBlock(1, false, 0), levels: [flat('ines', ['#cfe0d8', '#f2f6f3', '#e3c9a6'])], style: { wall: '', roof: 'plat', door: '#39424a', shutter: null, kitchen: '#3f7a6a', fridge: '#f0ede2', bed: { ines: '#d08a5a' }, rug: '#5f8f7f', floor: 'laminate_floor_02', sofa: 'fauteuils' } },
+  { id: 'b3', k: 'th-', name: 'Chez Théo', owner: 'theo', who: ['theo'], ...inBlock(1, true, 1), levels: [flat('theo', ['#c9d2dc', '#eef0f2', '#8f9db0'])], style: { wall: '', roof: 'plat', door: '#39424a', shutter: null, kitchen: '#d8b04a', fridge: '#b9402f', bed: { theo: '#3c4a6b' }, rug: '#4a5a78', floor: 'laminate_floor_02', sofa: 'cuir' } },
 ];

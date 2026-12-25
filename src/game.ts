@@ -18,6 +18,7 @@ import { Player } from './entities/player';
 import { Npcs } from './entities/npc';
 import { Cars } from './entities/cars';
 import { Needs } from './systems/needs';
+import { School } from './systems/school';
 import { Hud } from './ui/hud';
 import { AVATARS, Menu, type Settings } from './ui/menu';
 import { PEOPLE } from './data/people';
@@ -34,6 +35,7 @@ function placeName(x: number, z: number) {
 export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
+  school!: School; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
   settings: Settings = { shower: 'manuelle', quality: 'moyenne', volume: 0.7, sens: 1 };
@@ -52,13 +54,13 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.player = new Player(this); this.npcs = new Npcs(this); this.cars = new Cars(this);
+    this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
     this.things.onNoise = (p, i) => this.npcs?.noise(p, i);
     for (const i of this.things.items) if (!i.heavy) this.things.add({ id: 'objet-' + i.id, pos: i.aim, reach: 1.75, label: () => (i.eaten || i.held || !this.player.free || this.player.held ? null : 'Prendre ' + i.kind.label), use: () => this.player.take(i) });
-    await this.assets.ready(); this.light.bind(); this.bindChar(this.player.char.mats, true); this.player.char.onWear = () => { this.assets.insideMats.forEach((m) => { if (m.userData.fini) this.assets.insideMats.delete(m); }); this.bindChar(this.player.char.mats, this.inside); for (const m of this.player.char.mats) m.needsUpdate = true; };
+    await Promise.all([this.assets.ready(), ...['50px "Patrick Hand"', '50px Caveat'].map((f) => document.fonts.load(f).catch(() => null))]); this.light.bind(); this.bindChar(this.player.char.mats, true); this.player.char.onWear = () => { this.assets.insideMats.forEach((m) => { if (m.userData.fini) this.assets.insideMats.delete(m); }); this.bindChar(this.player.char.mats, this.inside); for (const m of this.player.char.mats) m.needsUpdate = true; };
     this.applySettings(this.settings);
     if (save) this.load(save); else this.wakeInBed();
     this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
@@ -125,7 +127,7 @@ export class Game {
 
   tick(dt: number, force = false) {
     this.frame++; const live = this.mode === 'play' || force, p = this.player;
-    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, p.running ? { energie: 3 } : {}); this.restock(); this.controls(); }
+    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, p.running ? { energie: 3 } : {}); this.restock(); this.school.update(dt); this.controls(); }
     if (this.mode === 'title') { this.yaw += dt; }
     if (live || this.mode === 'wardrobe') { if (live) this.cars.update(dt); p.update(dt); for (const d of this.things.doors) d.update(dt); if (live) this.npcs.update(dt); this.physics.step(dt); this.things.update(dt, p.pos); }
     p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, this.house.bath.on ? 0.09 : p.pos.y);
@@ -141,6 +143,7 @@ export class Game {
 
   private controls() {
     const I = this.input, p = this.player; if (this.house.bath.on) { this.target = null; this.press = null; this.house.bath.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
+    this.hud.root.classList.toggle('calme', !!this.focus); if (this.focus) { this.target = null; this.press = null; this.focus.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
     this.target = p.ride ? null : this.findTarget();
     const heavy = p.held || !p.free ? null : this.aimFurniture(); this.hud.setAim(!!this.target || !!heavy);
     if (!this.tipped && p.free && (heavy || this.target?.on)) { this.tipped = true; this.hud.toast('Garde le clic appuyé sur un meuble pour le soulever.'); }
@@ -193,11 +196,11 @@ export class Game {
   // ---------- Sauvegarde ----------
   save() {
     if (this.noSave || this.mode === 'title') return; const p = this.player, out = p.safePos;
-    Save.write({ v: 3, minutes: this.clock.minutes, money: this.money, look: this.look, needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
+    Save.write({ v: 3, minutes: this.clock.minutes, money: this.money, look: this.look, needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
   }
   private load(s: SaveData) {
     const at = s.pos && roomAt(s.pos[0], s.pos[2], s.pos[1]); if (s.old && !(at && at.name !== '' && !GUEST_ROOMS.includes(at))) s.pos = null;
-    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
+    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; if (s.ecole) Object.assign(this.school.data, s.ecole); Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
     for (const l of this.light.lamps) if (l.id in s.lamps) l.on = s.lamps[l.id]; this.house.tv.on = !!s.lamps.tv; for (const d of this.things.doors) if (d.id in s.doors && !s.old) d.set(s.doors[d.id]);
     for (const i of this.things.items) { const k = s.items[i.id]; if (!k || (s.old && (i.kind.owner || this.homes.inside(new THREE.Vector3(...(k.p as [number, number, number])))))) continue; if (i.fixed) i.free(); i.place(new THREE.Vector3(...(k.p as [number, number, number])), new THREE.Quaternion(...(k.q as [number, number, number, number]))); if (k.eaten) { i.broken = !!k.broken; if (i.broken) i.kind.onBreak?.(); i.consume(); } } for (const n of this.npcs.list) if (s.people[n.p.id]) n.mem = s.people[n.p.id];
     this.cars.load(s.cars); this.homes.welcome();

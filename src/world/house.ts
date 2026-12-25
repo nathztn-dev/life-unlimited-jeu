@@ -215,7 +215,7 @@ export class House {
   /** Place assise attachée à un meuble : si tu déplaces la chaise, tu peux t'asseoir là où elle est. */
   seat(id: string, on: Item, x: number, y: number, z: number, face: number) {
     const p = this.at(x, y, z), aim = this.at(x, y + 0.12, z), turned = face + this.t.physics.turn, base = this.t.physics.o.y; this.t.link(on, p, aim);
-    this.t.add({ id: 'assise-' + id, pos: aim, on, label: () => (this.g.player.free && on.upright && !on.held && p.y < base + 1.1 ? "S'asseoir" : null), use: () => this.g.player.sit(p.clone(), turned + on.turned, id), reach: 1.7, sight: false });
+    this.t.add({ id: 'assise-' + id, pos: aim, on, label: () => (this.g.player.free && on.upright && !on.held && p.y < base + 1.1 && !this.g.town?.places.taken.has(id) ? "S'asseoir" : null), use: () => this.g.player.sit(p.clone(), turned + on.turned, id), reach: 1.7, sight: false });
   }
 
   sheet() { return this.t.assets.mat('rough_linen', { size: 0.5, flat: true, color: '#f4f1ea', inside: true }); }

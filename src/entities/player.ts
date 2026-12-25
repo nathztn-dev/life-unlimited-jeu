@@ -116,7 +116,7 @@ export class Player {
     if (!this.eye) { this.camYaw -= I.mouseX * sens; this.camPitch = THREE.MathUtils.clamp(this.camPitch + I.mouseY * sens, -1.1, 1.25); this.zoom = THREE.MathUtils.clamp(this.zoom + I.wheel * 0.12, 0.55, 1.9); }
     if (this.state === 'busy') { this.busyT -= dt; if (this.busyT <= 0) { const d = this.busyDone; this.busyDone = null; this.state = 'free'; d?.(); this.col.setEnabled(true); if (this.state === 'free') this.char.play('idle_breathe_01', 0.25); } }
     const wantMove = I.is('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight');
-    if ((this.state === 'sit' && this.char.playing === 'sit_chair_idle_neutral_01' || this.state === 'lie') && wantMove) this.getUp();
+    if ((this.state === 'sit' && this.char.playing === 'sit_chair_idle_neutral_01' || this.state === 'lie') && wantMove && !this.g.focus) this.getUp();
     if (this.state === 'free') this.walk(dt);
     // Position lissée en hauteur (marches)
     this.y += (this.pos.y - this.y) * (this.state === 'free' && this.grounded ? 1 - Math.exp(-dt * 16) : 1);

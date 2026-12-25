@@ -23,9 +23,13 @@ export class Hud {
   bubble(who: { char: { headPos(): THREE.Vector3 }; hidden: boolean; p: { name: string }; mem: { talks: number } }, t: string) {
     let b = this.bubbles.get(who); if (!b) this.bubbles.set(who, (b = { e: el('bubble', this.root), t: 0, who })); b.t = 2.6 + t.length * 0.055; b.e.innerHTML = ''; const n = el('who', b.e); n.textContent = who.p.name; el('txt', b.e).textContent = t;
   }
+  private subs = el('sub', this.root); private subT = 0;
+  /** Sous-titre : ce que dit le prof (null = effacer). */
+  sub(who: string | null, text = '') { this.subs.innerHTML = ''; this.subs.classList.toggle('on', !!who); if (!who) return; el('who', this.subs).textContent = who; el('txt', this.subs).textContent = text; this.subT = 5 + text.length * 0.09; }
   fade(v: boolean, text = '') { this.fadeEl.textContent = text; this.fadeEl.classList.toggle('on', v); }
   update(dt: number, clock: Clock, needs: Needs, cam: THREE.Camera, player: THREE.Vector3) {
     const t = `${clock.dayName}  ${clock.label}`; if (this.time.textContent !== t) this.time.textContent = t;
+    if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub(null);
     NEEDS.forEach(([n], i) => { const v = Math.round(needs.get(n)); if (this.bars[i].dataset.v !== String(v)) { this.bars[i].dataset.v = String(v); this.bars[i].style.width = v + '%'; this.bars[i].classList.toggle('low', v < 22); } });
     for (const [k, b] of this.bubbles) { b.t -= dt; const h = b.who.char.headPos(), d = h.distanceTo(player); if (b.t < 0 || b.who.hidden) { b.e.remove(); this.bubbles.delete(k); continue; } h.y += 0.36; const s = h.project(cam), vis = s.z < 1 && d < 16; b.e.style.opacity = vis ? String(Math.min(1, b.t * 3)) : '0'; b.e.style.transform = `translate(${((s.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-s.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${THREE.MathUtils.clamp(1.15 - d * 0.035, 0.65, 1).toFixed(2)})`; }
   }

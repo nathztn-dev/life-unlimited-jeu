@@ -258,7 +258,7 @@ export class House {
     t.furniture('bureau-ecole', 'wooden_table_02', 'le bureau', 16, 0.42, 0, 3.05, Math.PI / 2);
     this.seat('chaise-chambre', t.furniture('chaise-chambre', 'painted_wooden_chair_01', 'la chaise', 4, 1.12, 0, 3.05, -Math.PI / 2), 1.1, 0.45, 3.05, -Math.PI / 2);
     t.item('manette', 'gamepad', { label: 'la manette', mass: 0.2 }, 0.4, 0.82, 3.42, 1);
-    t.item('classeur', 'binder_notebook', { label: 'le classeur de cours', mass: 0.5 }, 0.42, 0.82, 2.95, 1.5, { only: /closed/ });
+    t.item('classeur', 'binder_notebook', { label: 'l’agenda', mass: 0.5 }, 0.42, 0.82, 2.95, 1.5, { only: /closed/ });
     // Étagère à cases
     this.org(-3.1, -1.6);
     t.furniture('etagere', 'wooden_display_shelves_01', "l'étagère", 22, 2.35, 0, 3.72, Math.PI / 2);

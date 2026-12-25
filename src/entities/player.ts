@@ -60,6 +60,8 @@ export class Player {
     } else if (this.state === 'lie') this.leave(this.exit);
   }
   /** Remet le personnage debout tout de suite, quoi qu'il fasse. */
+  /** Immobile, sans lâcher ce qu'on tient (lire l'agenda). */
+  freeze(on: boolean) { if (on) { this.state = 'busy'; this.busyT = 1e9; this.busyDone = () => {}; this.vel.set(0, 0, 0); this.char.play('idle_breathe_01', 0.3); } else if (this.state === 'busy') { this.state = 'free'; this.busyT = 0; } }
   stand() { if (this.state === 'drive') this.g.cars.leave(); this.drop(); this.state = 'free'; this.busyT = 0; this.col.setEnabled(true); }
   private leave(p: THREE.Vector3) { const gy = this.g.physics.groundY(p.x, p.z, 0.6 + Math.max(0, p.y)) ?? 0; this.col.setEnabled(true); this.state = 'free'; this.warp(new THREE.Vector3(p.x, gy + 0.02, p.z)); this.char.play('idle_breathe_01', 0.12); }
   private fits(p: THREE.Vector3) {

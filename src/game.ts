@@ -22,6 +22,7 @@ import { School } from './systems/school';
 import { Shops } from './systems/shops';
 import { Resto } from './systems/resto';
 import { Jobs } from './systems/jobs';
+import { Agenda } from './systems/agenda';
 import type { Tenue } from './entities/habits';
 import { Hud } from './ui/hud';
 import { AVATARS, Menu, type Settings } from './ui/menu';
@@ -39,7 +40,7 @@ function placeName(x: number, z: number) {
 export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
-  school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
+  school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
   settings: Settings = { shower: 'manuelle', quality: 'moyenne', volume: 0.7, sens: 1 };
@@ -58,7 +59,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this);
+    this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -119,7 +120,7 @@ export class Game {
   }
 
   useHeld() {
-    const i = this.player.held; if (!i || this.shops.use(i) || this.jobs.useHeld(i)) return; const k = i.kind;
+    const i = this.player.held; if (!i || this.shops.use(i) || this.jobs.useHeld(i) || this.agenda.use(i)) return; const k = i.kind;
     if (k.food) { this.player.drop(); i.consume(); this.needs.add('faim', k.food); if (k.drink) this.needs.add('vessie', -14); this.sound.eat(); this.hud.toast(k.drink ? 'Ça désaltère.' : 'Miam !'); if (k.drink) setTimeout(() => i.restore(), 60000); }
     else if (k.play === 'ukulele') { this.sound.pluck(Math.floor(Math.random() * 6)); this.needs.add('plaisir', 1.5); } else if (k.play === 'duck') { this.sound.tone(900, 0.18, 0.12, 'square', 1500); this.needs.add('plaisir', 0.5); }
   }
@@ -135,7 +136,7 @@ export class Game {
 
   tick(dt: number, force = false) {
     this.frame++; const live = this.mode === 'play' || force, p = this.player;
-    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, p.running ? { energie: 3 } : {}); this.restock(); this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.controls(); }
+    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, p.running ? { energie: 3 } : {}); this.restock(); this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.agenda.update(dt); this.controls(); }
     if (this.mode === 'title') { this.yaw += dt; }
     if (live || this.mode === 'wardrobe') { if (live) this.cars.update(dt); p.update(dt); if (live) this.jobs.drape(); for (const d of this.things.doors) d.update(dt); if (live) this.npcs.update(dt); this.physics.step(dt); this.things.update(dt, p.pos); }
     p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, this.house.bath.on ? 0.09 : p.pos.y);
@@ -173,7 +174,7 @@ export class Game {
     const k: [string, string][] = []; const h = p.held;
     if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') k.push(['E', 'Se lever']); else if (p.ride) k.push(['Espace', 'Frein à main'], ['H', 'Klaxon'], ['E', 'Sortir']);
     else if (this.house.washing) k.push(['E', 'Sortir de la douche']);
-    else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.id.startsWith('colis-')) k.push(['F', 'Lire l’étiquette']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
+    else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.id === 'classeur') k.push(['F', 'Ouvrir l’agenda']); if (h.id.startsWith('colis-')) k.push(['F', 'Lire l’étiquette']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
   }
 
   private tipped = false;

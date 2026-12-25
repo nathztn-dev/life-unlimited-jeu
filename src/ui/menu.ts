@@ -1,7 +1,7 @@
 // Écran titre, pause et armoire (personnalisation).
 import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
-import { depart, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
+import { enfile, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
 import { Home } from './home';
 export const VERSION = '1.7.0';
 export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number };
@@ -13,7 +13,7 @@ const seg = (k: string, list: string[]) => `<div class="seg">${list.map((q) => `
 
 export class Menu {
   private el: HTMLElement; private ward: HTMLElement; private sheet: HTMLElement; private home = new Home();
-  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void }, private s: Settings, private look: Look) {
+  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
     this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-tidy>Tout ranger et réparer</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
     this.sheet = html(`<div class="sheet" role="dialog" aria-label="Réglages"><div class="page"><header><h2 class="script">Réglages</h2><button data-back>Retour</button></header>
       <div class="set"><label>Qualité graphique</label>${seg('q', ['basse', 'moyenne', 'haute'])}<label>Douche</label>${seg('s', ['manuelle', 'automatique'])}
@@ -47,18 +47,19 @@ export class Menu {
   /** Penderie : une rangée de vêtements par emplacement, en photos. */
   private rail() {
     const R = this.ward.querySelector('[data-rail]') as HTMLElement, a = this.look.avatar, g = garde(a); this.ward.classList.toggle('perso', !!g.length); if (!g.length) { this.racks = ''; return; }
-    if (this.racks !== a) {
-      this.racks = a; R.replaceChildren(); const tile = (label: string, img: string | null, data: string) => { const b = document.createElement('button'); b.className = 'piece'; b.dataset.p = data; b.title = label; b.setAttribute('aria-label', label); if (img) { const i = new Image(96, 96); i.src = `models/habits/${img}.webp`; i.alt = ''; i.draggable = false; b.append(i); } else b.textContent = label; return b; };
+    const mine = g.filter((h) => this.cb.owns(h.id)), key = a + mine.length; if (this.racks !== key) {
+      this.racks = key; R.replaceChildren(); const tile = (label: string, img: string | null, data: string) => { const b = document.createElement('button'); b.className = 'piece'; b.dataset.p = data; b.title = label; b.setAttribute('aria-label', label); if (img) { const i = new Image(96, 96); i.src = `models/habits/${img}.webp`; i.alt = ''; i.draggable = false; b.append(i); } else b.textContent = label; return b; };
       const all = tile("Tenue d'origine", null, ''); all.className = 'origine'; all.onclick = () => { this.look.tenue = null; this.change(); }; R.append(all);
       for (const [slot, titre] of [['haut', 'Haut'], ['veste', 'Par-dessus'], ['bas', 'Bas'], ['pieds', 'Chaussures']] as [Slot, string][]) {
-        const L = g.filter((h) => h.slot === slot); if (!L.length) continue; const row = html(`<section data-s="${slot}"><h3>${titre}<span></span></h3><div></div></section>`), box = row.lastElementChild!;
+        const L = mine.filter((h) => h.slot === slot); if (!L.length) continue; const row = html(`<section data-s="${slot}"><h3>${titre}<span></span></h3><div></div></section>`), box = row.lastElementChild!;
         for (const h of L) { const b = tile(h.nom, h.id, h.id); b.onclick = () => this.put(h); box.append(b); } R.append(row);
       }
+      if (mine.length < g.length) R.append(html('<p class="boutique">D’autres vêtements t’attendent chez Fil & Coton, place du Marché.</p>'));
     }
     const t = this.look.tenue ?? null, on = t ? [t.haut, t.bas, t.pieds, t.veste] : ['']; R.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => { const s = on.includes(b.dataset.p!); b.classList.toggle('sel', s); b.setAttribute('aria-pressed', String(s)); });
     R.querySelectorAll<HTMLElement>('section').forEach((r) => { const off = r.dataset.s === 'bas' && !!habit(t?.haut)?.entier && !t?.veste; r.querySelector('span')!.textContent = off ? '' : habit(t?.[r.dataset.s as Slot])?.nom ?? ''; r.classList.toggle('off', off); });
   }
-  private put(h: Habit) { const t = { ...(this.look.tenue ?? depart(this.look.avatar)) }; if (h.slot === 'veste') t.veste = t.veste === h.id ? null : h.id; else { t[h.slot] = h.id; if (h.slot === 'haut') t.veste = null; if (h.slot === 'bas' && habit(t.haut)?.entier) t.haut = depart(this.look.avatar).haut; } this.look.tenue = t; this.change(); }
+  private put(h: Habit) { this.look.tenue = enfile(this.look.avatar, this.look.tenue, h); this.change(); }
   private change(send = true) { const W = this.ward; this.look.tenue = valide(this.look.avatar, this.look.tenue); this.rail(); (W.querySelector('[data-n]') as HTMLElement).textContent = `${AVATARS.indexOf(this.look.avatar) + 1} / ${AVATARS.length}`; (W.querySelector('#hgt') as HTMLInputElement).value = String(this.look.height); W.querySelectorAll<HTMLElement>('.sw').forEach((r) => r.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('sel', (this.look[r.dataset.k as 'top'] ?? '') === b.dataset.c))); if (send) this.cb.look(this.look); }
   /** Avancement du chargement (0 à 1), ou message d'erreur. */
   progress(t: string, k?: number) { this.home.$('[data-load]').textContent = t; if (k !== undefined) this.home.$('.load i').style.setProperty('--k', String(k)); }

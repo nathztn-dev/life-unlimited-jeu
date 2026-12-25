@@ -13,6 +13,9 @@ export class Hud {
   /** Compteur de vitesse (null = à pied). */
   speed(v: number | null) { this.dial(v === null ? '' : v + ' km/h'); }
   dial(t: string) { if (this.meter.textContent !== t) this.meter.textContent = t; }
+  private purse = el('argent', this.root);
+  /** Argent en poche, montré seulement quand il sert. */
+  money(t: string, on: boolean) { if (this.purse.textContent !== t) this.purse.textContent = t; this.purse.classList.toggle('on', on); }
   show(v: boolean) { this.root.classList.toggle('on', v); }
   toast(t: string) { const e = el('toast', this.toasts); e.textContent = t; setTimeout(() => e.classList.add('out'), 3600); setTimeout(() => e.remove(), 4200); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove(); }
   hint(t: string) { if (performance.now() - this.lastHint > 6000) { this.lastHint = performance.now(); this.toast(t); } }

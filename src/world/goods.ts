@@ -1,6 +1,5 @@
 // Marchandises des commerces : boîtes, conserves, bouteilles, livres... regroupées en un seul objet, avec des étiquettes dessinées ici.
 import * as THREE from 'three';
-import type { House } from './house';
 import type { Assets } from '../core/assets';
 
 type Art = 'rond' | 'epi' | 'tasse' | 'goutte' | 'feuille' | 'carre' | 'poisson' | 'coeur';
@@ -40,10 +39,21 @@ function atlas() {
 /** Numéro d'une étiquette d'après son nom. */
 const LIST = new Map(LABELS.map((l, i) => [l[0], i]));
 
+/** Aspect d'un article : de quoi le refaire à l'identique une fois sorti du rayon. */
+export type Forme = { k: 'box' | 'can' | 'bottle' | 'jar'; w: number; h: number; d?: number; color?: string } | { k: 'modele'; m: string; only?: string; s?: number } | { k: 'baguette' | 'pain' | 'tartelette'; c?: string; s?: [number, number, number] };
+/** Un article précis, sur son étagère. n = vers où il regarde (absent : visible de partout). */
+export type Stock = { art: string; shop: string; pos: THREE.Vector3; n?: THREE.Vector3; f: Forme; gone: boolean; show(on: boolean): void };
+
 export class Goods {
+  /** Rayons où l'on peut se servir (rempli seulement si un magasin est donné). */ shop = ''; stock: Stock[] = []; private fresh: { from: number; to: number; s: Stock }[] = [];
+  /** Un article seul, posé à l'origine. */
+  static one(assets: Assets, name: string, f: Extract<Forme, { w: number }>) { const g = new Goods({ at: (x, y, z) => new THREE.Vector3(x, y, z) }, assets, () => 0), o = new THREE.Group(); if (f.k === 'box') g.box(name, 0, 0, 0, f.w, f.h, f.d!); else if (f.k === 'can') g.can(name, 0, 0, 0, f.w, f.h); else if (f.k === 'jar') g.jar(name, 0, 0, 0, f.color!, f.w, f.h); else g.bottle(name, 0, 0, 0, f.color!, f.w, f.h); g.flush(o); return o; }
+  private keep(name: string, x: number, y: number, z: number, ry: number, f: Extract<Forme, { w: number }>, make: () => void) {
+    const from = this.p.length; make(); if (!this.shop) return; const a = ry + this.turn(), s: Stock = { art: name, shop: this.shop, pos: this.house.at(x, y + f.h / 2, z), n: new THREE.Vector3(Math.sin(a), 0, Math.cos(a)), f, gone: false, show: () => {} }; this.fresh.push({ from, to: this.p.length, s }); this.stock.push(s);
+  }
   private p: number[] = []; private n: number[] = []; private u: number[] = []; private c: number[] = []; private i: number[] = [];
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private col = new THREE.Color();
-  constructor(private house: House, private assets: Assets, private turn: () => number) {}
+  constructor(private house: { at(x: number, y: number, z: number): THREE.Vector3 }, private assets: Assets, private turn: () => number) {}
 
   /** Repère d'un article : posé en (x, y, z), tourné de ry (0 = étiquette vers +z). */
   private at(x: number, y: number, z: number, ry: number) { this.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry + this.turn()); this.m.compose(this.house.at(x, y, z), this.q, new THREE.Vector3(1, 1, 1)); }
@@ -78,7 +88,9 @@ export class Goods {
     const w = o.w ?? { box: 0.15, can: 0.084, bottle: 0.092, jar: 0.09 }[kind], h = o.h ?? { box: 0.23, can: 0.11, bottle: 0.29, jar: 0.11 }[kind], d = o.d ?? (kind === 'box' ? 0.26 : w), n = Math.floor(len / (w * 1.06)), c = Math.cos(ry), s = Math.sin(ry), per = Math.max(3, Math.round(n / names.length));
     for (let i = 0; i < n; i++) {
       if (rnd() < 0.05) continue; const name = names[Math.min(names.length - 1, Math.floor(i / per))], u = -len / 2 + (len / n) * (i + 0.5), back = rnd() < 0.15 ? 0.05 : 0;
-      for (let k = 0; k < (kind === 'box' ? 1 : 2); k++) { const v = -back - k * w * 1.05, X = x + u * c + v * s, Z = z - u * s + v * c, t = ry + (rnd() - 0.5) * 0.12; if (kind === 'box') this.box(name, X - (d / 2) * s, y, Z - (d / 2) * c, w * 0.97, h * (0.96 + rnd() * 0.04), d, ry + (rnd() - 0.5) * 0.03); else if (kind === 'can') this.can(name, X - (w / 2) * s, y, Z - (w / 2) * c, w * 0.46, h, t); else if (kind === 'jar') this.jar(name, X - (w / 2) * s, y, Z - (w / 2) * c, o.color ?? '#d8d2c4', w * 0.46, h, t); else this.bottle(name, X - (w / 2) * s, y, Z - (w / 2) * c, o.color ?? '#5e7a4a', w * 0.45, h, t); }
+      for (let k = 0; k < (kind === 'box' ? 1 : 2); k++) { const v = -back - k * w * 1.05, X = x + u * c + v * s, Z = z - u * s + v * c, t = ry + (rnd() - 0.5) * 0.12; const e = kind === 'box' ? d : w, px = X - (e / 2) * s, pz = Z - (e / 2) * c, col = o.color ?? (kind === 'jar' ? '#d8d2c4' : '#5e7a4a');
+        if (kind === 'box') { const H = h * (0.96 + rnd() * 0.04), T = ry + (rnd() - 0.5) * 0.03; this.keep(name, px, y, pz, ry, { k: 'box', w: w * 0.97, h: H, d }, () => this.box(name, px, y, pz, w * 0.97, H, d, T)); }
+        else { const r = w * (kind === 'bottle' ? 0.45 : 0.46); this.keep(name, px, y, pz, ry, { k: kind, w: r, h, color: col }, () => (kind === 'can' ? this.can(name, px, y, pz, r, h, t) : kind === 'jar' ? this.jar(name, px, y, pz, col, r, h, t) : this.bottle(name, px, y, pz, col, r, h, t))); } }
     }
   }
   /** Livres debout sur une étagère, le long de x (ou z). */
@@ -89,7 +101,9 @@ export class Goods {
 
   flush(into: THREE.Object3D, rough = 0.55) {
     if (!this.p.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i);
-    const mat = new THREE.MeshStandardMaterial({ map: atlas(), vertexColors: true, roughness: rough }); this.assets.insideMats.add(mat); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; into.add(m); this.p = []; this.n = []; this.u = []; this.c = []; this.i = [];
+    const mat = new THREE.MeshStandardMaterial({ map: atlas(), vertexColors: true, roughness: rough }); this.assets.insideMats.add(mat); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; into.add(m); const at = g.attributes.position as THREE.BufferAttribute;
+    for (const { from, to, s } of this.fresh) { const home = (at.array as Float32Array).slice(from, to); s.show = (on) => { s.gone = !on; const a = at.array as Float32Array; if (on) a.set(home, from); else for (let i = from; i < to; i += 3) { a[i] = s.pos.x; a[i + 1] = -9; a[i + 2] = s.pos.z; } at.addUpdateRange(from, to - from); at.needsUpdate = true; }; } this.fresh = [];
+    this.p = []; this.n = []; this.u = []; this.c = []; this.i = [];
   }
 }
 /** Hasard qui donne toujours la même chose (même magasin à chaque partie). */

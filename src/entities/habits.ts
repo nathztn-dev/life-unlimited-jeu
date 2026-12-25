@@ -36,6 +36,10 @@ export const habit = (id: string | null | undefined) => HABITS.find((h) => h.id 
 export const garde = (avatar: string) => (avatar === 'Male_Perso' ? HABITS.filter((h) => h.id[0] === 'h') : avatar === 'Female_Perso' ? HABITS.filter((h) => h.id[0] === 'f') : []);
 /** Première tenue proposée quand on quitte la tenue d'origine. */
 export const depart = (avatar: string): Tenue => (avatar === 'Male_Perso' ? { haut: 'h_tee_blanc', bas: 'h_jogging', pieds: 'h_baskets', veste: null } : { haut: 'f_tee_blanc', bas: 'f_jean', pieds: 'f_baskets', veste: null });
+/** Enfile une pièce : ce qu'elle remplace s'enlève (une veste déjà mise se retire). */
+export function enfile(avatar: string, tenue: Tenue | null | undefined, h: Habit): Tenue {
+  const t = { ...(tenue ?? depart(avatar)) }; if (h.slot === 'veste') t.veste = t.veste === h.id ? null : h.id; else { t[h.slot] = h.id; if (h.slot === 'haut') t.veste = null; if (h.slot === 'bas' && habit(t.haut)?.entier) t.haut = depart(avatar).haut; } return t;
+}
 /** Pièces réellement visibles : une veste fermée cache le haut, une robe remplace le bas. */
 export function visibles(t: Tenue) { const robe = habit(t.haut)?.entier && !t.veste; return [t.veste ?? t.haut, ...(robe ? [] : [t.bas]), t.pieds].map(habit).filter((h): h is Habit => !!h); }
 /** Une tenue sauvegardée doit correspondre au personnage et au catalogue. */

@@ -81,7 +81,7 @@ export const shapes = new Map<string, Box[]>();
 export class Item {
   body: RAPIER.RigidBody; cols: RAPIER.Collider[];
   spawn: THREE.Vector3; spawnQ: THREE.Quaternion;
-  held = false; eaten = false; broken = false;
+  held = false; eaten = false; broken = false; /** Article venant d'un magasin. */ vente?: import('../systems/shops').Vente;
   /** Effacé parce qu'il se trouve entre la caméra et le joueur : on ne le vise plus. */
   ghost = false;
   /** true = meuble pas encore déplacé : il ne coûte rien à la physique. */
@@ -206,7 +206,7 @@ export class Things {
   }
 
   /** Range : tout revient à sa place, comme neuf (sauf ce qui appartient aux voisins). */
-  tidy() { for (const i of this.items) if (!i.kind.owner && !i.held && (!i.fixed || i.eaten)) i.restore(); for (const s of this.shards) s.m.removeFromParent(); this.shards = []; }
+  tidy() { for (const i of this.items) if (!i.kind.owner && !i.vente && !i.held && (!i.fixed || i.eaten)) i.restore(); for (const s of this.shards) s.m.removeFromParent(); this.shards = []; }
   mend(i: Item) { i.restore(); this.shards = this.shards.filter((s) => { if (s.owner === i) s.m.removeFromParent(); return s.owner !== i; }); }
 
   update(dt: number, ear: THREE.Vector3) {
@@ -254,6 +254,8 @@ export class Things {
     this.items.push(it); for (const c of it.cols) this.handles.set(c.handle, it);
     return it;
   }
+  /** Retire un objet du monde pour de bon. */
+  remove(i: Item) { i.obj.removeFromParent(); for (const c of i.cols) this.handles.delete(c.handle); this.physics.world.removeRigidBody(i.body); this.items = this.items.filter((k) => k !== i); this.list = this.list.filter((k) => k.id !== 'objet-' + i.id); i.eaten = true; }
   /** Meuble que l'on peut soulever, déplacer et lancer. */
   furniture(id: string, model: string, label: string, mass: number, x: number, y: number, z: number, rot = 0, o: { scale?: number; only?: RegExp; hide?: RegExp; inside?: boolean; obj?: THREE.Object3D; fragile?: boolean; onBreak?: () => void; owner?: string } = {}) {
     return this.item(id, model, { label, mass, heavy: true, owner: o.owner ?? this.owner, fragile: o.fragile, onBreak: o.onBreak }, x, y, z, rot, { ...o, whole: true });

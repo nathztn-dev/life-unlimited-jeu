@@ -57,6 +57,8 @@ export class Sound {
   }
   skid(v: number) { if (!this.ctx) return; if (!this.tyres) { if (!v) return; [this.tyres] = this.loop('bandpass', 1500, 0); } this.tyres.gain.setTargetAtTime(v * 0.1, this.ctx.currentTime, 0.07); }
   horn(k = 1) { for (const f of [392, 494]) { this.tone(f * k, 0.5, 0.1, 'sawtooth'); this.tone(f * k * 2, 0.45, 0.02, 'square'); } }
+  beep() { this.tone(1760, 0.07, 0.05, 'square', 1760); }
+  coins() { for (let i = 0; i < 4; i++) this.tone(3100 + Math.random() * 1600, 0.16, 0.035, 'triangle', 2900, i * 0.055 + Math.random() * 0.02); }
   bell() { this.tone(2093, 0.9, 0.06, 'sine', 2080, 0.05); this.tone(1568, 1.1, 0.05, 'sine', 1560, 0.22); }
   knock() { for (let i = 0; i < 3; i++) this.burst(240, 3, 0.09, 1, 'bandpass', i * 0.22); }
   click() { this.burst(2600, 2, 0.03, 0.35); }

@@ -6,6 +6,8 @@ import type { Box } from '../core/physics';
 import type { Lighting, Lamp } from '../render/lighting';
 import type { Game } from '../game';
 import { Steam } from '../render/steam';
+import { ShadowPlay } from '../render/shadowplay';
+import { Wash } from '../entities/wash';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
 export type Room = { name: string; x0: number; x1: number; z0: number; z1: number; floor: 'wood' | 'tile' };
@@ -22,7 +24,8 @@ export const roomAt = (x: number, z: number) => [...ROOMS, ...GUEST_ROOMS].find(
 const H = 2.6;
 
 export class House {
-  shower = { on: false, t: 0, k: 0, drops: null as unknown as THREE.Points, fog: null as unknown as THREE.MeshStandardMaterial, curtain: null as unknown as THREE.Mesh, steam: null as unknown as Steam };
+  shower = { on: false, t: 0, k: 0, drops: null as unknown as THREE.Points, fog: null as unknown as THREE.MeshStandardMaterial, curtain: null as unknown as THREE.Mesh, steam: null as unknown as Steam, shade: null as unknown as ShadowPlay };
+  get washing() { return this.shower.on && this.shower.t > 0.6; }
   tv = { on: false, canvas: document.createElement('canvas'), tex: null as unknown as THREE.CanvasTexture, mat: null as unknown as THREE.MeshStandardMaterial, t: 0 };
   music = { on: false, pos: new THREE.Vector3() };
   mirror!: Reflector; mirrorPlain!: THREE.Mesh;
@@ -438,7 +441,7 @@ export class House {
     t.item('nettoyant', 'multi_cleaner_bottle', { label: 'le produit ménager', mass: 0.5 }, 9.85, 0.86, 2.13);
     // Douche (angle nord-est)
     this.org(0, -3);
-    const gl = (this.shower.fog = new THREE.MeshStandardMaterial({ color: '#dfeef2', roughness: 0.2, transparent: true, opacity: 0.13, depthWrite: false })); A.insideMats.add(gl); this.shower.steam = new Steam(t.scene, 22, 0.55); this.shower.steam.pos.set(12.4, 1.2, -2.2);
+    const gl = (this.shower.fog = new THREE.MeshStandardMaterial({ color: '#dfeef2', roughness: 0.2, transparent: true, opacity: 0.13, depthWrite: false })); A.insideMats.add(gl); this.shower.steam = new Steam(t.scene, 34, 0.5); this.shower.steam.pos.set(12.3, 2.12, -2.5);
     const cg = new THREE.PlaneGeometry(1, 1.92, 60, 4), cp = cg.attributes.position; for (let i = 0; i < cp.count; i++) { cp.setZ(i, Math.sin(cp.getX(i) * 62) * 0.025); cp.setX(i, cp.getX(i) - 0.5); } cg.computeVertexNormals(); // rideau de douche, accroché au mur
     this.shower.curtain = this.mesh(cg, A.mat('rough_linen', { size: 0.5, flat: true, color: '#e6edf0', inside: true, side: THREE.DoubleSide }), 12.98, 1.07, 1.0); this.shower.curtain.scale.x = 0.16; b.box(chrome, 12.5, 2.04, 1.0, 1.0, 0.02, 0.02);
     b.box(cer, 12.5, 0.04, 0.5, 1.0, 0.08, 1.0, { solid: true });
@@ -449,6 +452,7 @@ export class House {
     const n = 700, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = 12.62 + (Math.random() - 0.5) * 0.3; pos[i * 3 + 1] = Math.random() * 2; pos[i * 3 + 2] = -2.5 + (Math.random() - 0.5) * 0.3; }
     const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     this.shower.drops = new THREE.Points(dg, new THREE.PointsMaterial({ color: '#cfe6f2', size: 0.012, transparent: true, opacity: 0.6, depthWrite: false })); this.shower.drops.visible = false; t.scene.add(this.shower.drops);
+    this.shower.shade = new ShadowPlay(0.98, 1.94); this.shower.shade.place(new THREE.Vector3(11.99, 1.06, -2.5), new THREE.Vector3(-1, 0, 0)); t.scene.add(this.shower.shade.mesh);
     // Baignoire (contre le mur est)
     this.org(0, -2.2);
     const s = new THREE.Shape(); const rr = (sh: THREE.Shape | THREE.Path, w: number, h: number, r: number) => { sh.moveTo(-w / 2 + r, -h / 2); sh.lineTo(w / 2 - r, -h / 2); sh.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); sh.lineTo(w / 2, h / 2 - r); sh.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); sh.lineTo(-w / 2 + r, h / 2); sh.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); sh.lineTo(-w / 2, -h / 2 + r); sh.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); };
@@ -482,11 +486,12 @@ export class House {
   }
 
   private takeShower() {
-    const p = this.g.player, S = this.shower; if (!p.free) return; p.drop(); this.g.robe(true); S.on = true; S.t = 0; this.waterSound(); this.t.sound.whoosh();
-    p.warp(new THREE.Vector3(12.5, 0.09, -2.45), Math.PI / 2); p.eye = new THREE.Vector3(11.2, 1.45, -1.3); p.camYaw = Math.atan2(-1.3, 1.2); p.camPitch = 0.02;
-    p.timed('idle_breathe_01', 8, () => { this.endShower(); p.warp(new THREE.Vector3(11.4, 0.02, -1.5), 0.4); this.g.hud.toast('Une bonne douche, ça réveille. Ton armoire est dans ta chambre pour te rhabiller.'); });
+    const p = this.g.player, S = this.shower; if (!p.free) return; p.drop(); this.g.robe(false); S.on = true; S.t = 0; this.waterSound(); this.t.sound.whoosh();
+    p.warp(new THREE.Vector3(12.5, 0.09, -2.5), 0.35); p.eye = { from: new THREE.Vector3(10.05, 1.4, -2.3), to: new THREE.Vector3(12, 1.16, -2.47) };
+    const w = new Wash(p.char, 0.35, () => this.t.sound.splash()); p.gestures = (dt) => { p.facing = w.update(dt, p.facing); };
+    p.timed('idle_breathe_01', w.secs, () => { w.stop(); this.endShower(); this.g.robe(true); p.warp(new THREE.Vector3(11.4, 0.02, -1.5), 0.4); this.g.hud.toast('Une bonne douche, ça réveille. Ton armoire est dans ta chambre pour te rhabiller.'); });
   }
-  private endShower() { this.shower.on = this.shower.drops.visible = false; this.g.player.eye = null; this.waterSound(); }
+  private endShower() { const p = this.g.player; this.shower.on = this.shower.drops.visible = false; p.eye = p.gestures = p.char.lookAt = null; this.waterSound(); }
 
   /** Une télé chez les voisins affiche le même programme. */
   otherTv = false;
@@ -502,9 +507,9 @@ export class House {
     if (T.water.visible) for (const i of this.t.items) if (!i.held && !i.eaten && !i.fixed && i.mass < 2 && Math.abs(i.aim.x - T.c.x) < 0.32 && Math.abs(i.aim.z - T.c.z) < 0.78 && i.aim.y - i.half.y * 0.6 < T.water.position.y) { const l = i.body.linvel(); i.body.setLinvel({ x: l.x * 0.96, y: THREE.MathUtils.clamp((T.water.position.y - i.aim.y + i.half.y * 0.6) * 5, -0.4, 0.8), z: l.z * 0.96 }, true); }
     const m = this.g.clock.minutes, a = ((m / 720) % 1) * Math.PI * 2, mm = ((m / 60) % 1) * Math.PI * 2;
     for (const c of this.clockHands) { c.h.rotation.z = -a; c.m.rotation.z = -mm; if (c.s) c.s.rotation.z = -(((m * 60) / 60) % 1) * Math.PI * 2; }
-    const S = this.shower; S.k += ((S.on ? 1 : 0) - S.k) * (1 - Math.exp(-dt * 5)); S.fog.opacity = 0.13 + S.k * 0.85; S.curtain.scale.x = 0.16 + S.k * 0.82; S.steam.on = S.on && S.t > 0.8; S.steam.update(dt);
+    const S = this.shower; S.k += ((S.on ? 1 : 0) - S.k) * (1 - Math.exp(-dt * 5)); S.shade.update(this.g.view.gl, this.g.player.char, S.on ? S.k : 0, 1.25 / this.g.light.exposure, dt); S.curtain.scale.x = 0.16 + S.k * 0.82; S.steam.on = S.on && S.t > 1.5; S.steam.update(dt);
     if (S.on) { S.t += dt; this.g.needs.add('hygiene', dt * 14); if (this.g.player.state !== 'busy') this.endShower(); }
-    if (this.shower.on) { const p = this.shower.drops.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * 5; if (y < 0.09) y += 1.94; p.setY(i, y); } p.needsUpdate = true; }
+    if (this.shower.on) { this.shower.drops.visible = true; const p = this.shower.drops.geometry.attributes.position as THREE.BufferAttribute; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - dt * 5; if (y < 0.09) y += 1.94; p.setY(i, y); } p.needsUpdate = true; }
     this.tv.mat.emissiveIntensity = this.tv.on ? 1.5 : 0;
     if ((this.tv.on || this.otherTv) && (this.tv.t += dt) > 0.08) { this.tv.t = 0; this.drawTv(); }
     const near = this.g.view.quality !== 'basse' && this.g.room?.name === 'Salle de bain'; // le reflet coûte cher : actif seulement dans la pièce

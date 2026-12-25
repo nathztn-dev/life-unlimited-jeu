@@ -14,8 +14,11 @@ export class Player {
   private grounded = true; private air = 0; private stepT = 0; private zoom = 1; private camDist = 2; private pivot = new THREE.Vector3(); private exit = new THREE.Vector3();
   private busyT = 0; private busyDone: (() => void) | null = null; private idleT = 0; private pushT = 0; orbit = false; private y = 0; private shake = 0; private side = 0.4; private wait = 0; private near = false; private seen = 0; private slid = 1;
   private lieYaw = 0;
-  /** Point de vue imposé (douche) : on regarde de l'extérieur, le personnage n'est pas dessiné. */
-  eye: THREE.Vector3 | null = null;
+  /** Point de vue fixe (douche) : on regarde de l'extérieur, le personnage n'est pas dessiné (seulement son ombre). */
+  eye: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
+  /** Gestes joués pendant une attente. */
+  gestures: ((dt: number) => void) | null = null;
+  hurry() { if (this.state === 'busy') this.busyT = 0; }
   /** Où l'on se retrouvera en se levant. */
   get safePos() { return this.free ? this.pos : this.state === 'busy' ? this.pos : this.exit; }
   get free() { return this.state === 'free'; }
@@ -103,7 +106,7 @@ export class Player {
   // ---------- Boucle ----------
   update(dt: number) {
     const I = this.g.input, sens = 0.0023 * I.sensitivity;
-    this.camYaw -= I.mouseX * sens; this.camPitch = THREE.MathUtils.clamp(this.camPitch + I.mouseY * sens, -1.1, 1.25); this.zoom = THREE.MathUtils.clamp(this.zoom + I.wheel * 0.12, 0.55, 1.9);
+    if (!this.eye) { this.camYaw -= I.mouseX * sens; this.camPitch = THREE.MathUtils.clamp(this.camPitch + I.mouseY * sens, -1.1, 1.25); this.zoom = THREE.MathUtils.clamp(this.zoom + I.wheel * 0.12, 0.55, 1.9); }
     if (this.state === 'busy') { this.busyT -= dt; if (this.busyT <= 0) { const d = this.busyDone; this.busyDone = null; this.state = 'free'; d?.(); this.col.setEnabled(true); if (this.state === 'free') this.char.play('idle_breathe_01', 0.25); } }
     const wantMove = I.is('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight');
     if ((this.state === 'sit' && this.char.playing === 'sit_chair_idle_neutral_01' || this.state === 'lie') && wantMove) this.getUp();
@@ -112,7 +115,7 @@ export class Player {
     this.y += (this.pos.y - this.y) * (this.state === 'free' && this.grounded ? 1 - Math.exp(-dt * 16) : 1);
     const r = this.char.root; r.position.set(this.pos.x, this.y, this.pos.z); r.rotation.set(0, this.facing, 0, 'XYZ');
     if (this.state === 'lie') { const l = 1.68 * this.char.look.height - 0.12; r.rotation.set(-Math.PI / 2, this.lieYaw, 0, 'YXZ'); r.position.set(this.pos.x + Math.sin(this.lieYaw) * l, this.pos.y + 0.12, this.pos.z + Math.cos(this.lieYaw) * l); }
-    this.carry(dt); this.char.update(dt);
+    this.carry(dt); this.gestures?.(dt); this.char.update(dt);
   }
 
   private walk(dt: number) {
@@ -172,7 +175,7 @@ export class Player {
   updateCamera(dt: number) {
     const cam = this.g.view.camera, lie = this.state === 'lie', sit = this.state === 'sit', inside = !!this.g.room, h = this.char.look.height;
     const head = new THREE.Vector3(this.pos.x + (lie ? Math.sin(this.lieYaw) * 0.5 : 0), (lie ? this.pos.y + 0.45 : this.y + (sit ? 1.18 : 1.52)) * (lie ? 1 : h), lie ? this.pos.z + Math.cos(this.lieYaw) * 0.5 : this.pos.z);
-    if (this.eye) head.copy(this.eye);
+    if (this.eye) { cam.position.copy(this.eye.from); cam.lookAt(this.eye.to); this.pivot.set(0, -99, 0); this.char.opacity(0); this.ghosts(dt, cam.position); return; }
     const jump = this.pivot.distanceTo(head) > 3, k = jump ? 1 : 1 - Math.exp(-dt * 18); this.pivot.lerp(head, k);
     const dir = this.camDir().negate(), right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw)), P = this.g.physics;
     // Seuls les murs arrêtent la caméra. Les meubles, eux, deviennent transparents s'ils gênent (voir ghosts).
@@ -187,7 +190,7 @@ export class Player {
     if (cam.position.y < GROUND + 0.12 && !inside) cam.position.y = GROUND + 0.12;
     cam.rotation.set(-this.camPitch, this.camYaw, 0, 'YXZ');
     const fov = this.running ? 67 : 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
-    this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near || this.eye ? 0 : 1);
+    this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near ? 0 : 1);
     this.ghosts(dt, cam.position);
   }
 

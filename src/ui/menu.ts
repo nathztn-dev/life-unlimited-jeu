@@ -1,7 +1,7 @@
 // Écran titre, pause et armoire (personnalisation).
 import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 export type Settings = { quality: Quality; volume: number; sens: number };
 export const AVATARS = ['Male_Perso', 'Female_Perso', 'Male_Adult_17', 'Male_Adult_10', 'Male_Adult_16', 'Male_Adult_04', 'Female_Adult_01', 'Female_Adult_17', 'Female_Adult_05'];
 const COLORS = ['#22262b', '#e8e6e0', '#7b8490', '#a3262e', '#c8662b', '#d9b13b', '#3f6b45', '#2b6f86', '#27407a', '#6b4a7f', '#c98ba0', '#7a5a3e'];

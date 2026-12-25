@@ -1,4 +1,4 @@
-# Life Unlimited (V1.5)
+# Life Unlimited (V1.6)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -25,6 +25,10 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | R | tourner ce que tu tiens (basculé, un gros meuble passe les portes) |
 | F | manger, dormir |
 | Échap | pause et réglages |
+
+## Nouveau dans la V1.6
+
+- La douche se voit en ombre chinoise sur la vitre : la silhouette se lave les cheveux, le visage, les bras et les épaules, dans un ordre qui change. Bruit de l’eau, vapeur qui s’échappe par le haut. E ou clic pour sortir plus tôt.
 
 ## Nouveau dans la V1.5
 

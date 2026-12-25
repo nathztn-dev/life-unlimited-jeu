@@ -169,6 +169,7 @@ export class Character {
     this.spin(up, new THREE.Quaternion().setFromUnitVectors(P(fo).sub(a).normalize(), elbow.clone().sub(a).normalize()));
     const e = P(fo); this.spin(fo, new THREE.Quaternion().setFromUnitVectors(P(ha).sub(e).normalize(), end.sub(e).normalize()));
   }
+  joint(n: string) { return V().setFromMatrixPosition(this.bones[n].matrixWorld); }
   headPos() { return V().setFromMatrixPosition(this.bones['Bip01_Head'].matrixWorld); }
   opacity(v: number) { this.root.visible = v > 0.5; }
 }

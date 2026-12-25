@@ -138,6 +138,7 @@ export class Game {
       this.press.t += 1; const P = this.press, long = (P.mouse ? I.clickMs : performance.now() - P.at) > 380;
       if (long) { this.press = null; p.take(P.lift); } else if (!I.is('Mouse0', 'KeyE')) { this.press = null; P.tap.use(); }
     }
+    else if (this.house.washing && (I.hit('Mouse0') || I.hit('KeyE'))) p.hurry();
     else if (I.hit('Mouse2') && p.held) p.drop(true);
     else if ((I.hit('Mouse0') || I.hit('KeyE')) && !p.held && this.target?.on && p.free && !this.target.on.held && !this.target.on.eaten) this.press = { mouse: I.hit('Mouse0'), at: performance.now(), t: 0, tap: this.target, lift: this.target.on };
     else if ((I.hit('Mouse0') || I.hit('KeyE')) && !this.target && heavy) p.take(heavy);
@@ -147,6 +148,7 @@ export class Game {
     if (I.hitRaw('Escape') && this.mode === 'play') this.pause();
     const k: [string, string][] = []; const h = p.held;
     if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') k.push(['E', 'Se lever']);
+    else if (this.house.washing) k.push(['E', 'Sortir de la douche']);
     else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
   }
 

@@ -4,7 +4,7 @@ export class Sound {
   private master!: GainNode;
   private noise!: AudioBuffer;
   private wind!: GainNode; private windFilter!: BiquadFilterNode;
-  private shower!: GainNode;
+  private shower!: GainNode; private water!: GainNode;
   private birdT = 2; private cricketT = 1; private songT = 0; private songI = 0;
   volume = 0.7;
 
@@ -17,7 +17,7 @@ export class Sound {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     [this.wind, this.windFilter] = this.loop('lowpass', 420, 0);
-    [this.shower] = this.loop('highpass', 1800, 0);
+    [this.shower] = this.loop('highpass', 1800, 0); [this.water] = this.loop('bandpass', 650, 0);
   }
   setVolume(v: number) { this.volume = v; if (this.ctx) this.master.gain.value = v; }
   private loop(type: BiquadFilterType, freq: number, gain: number): [GainNode, BiquadFilterNode] {
@@ -64,7 +64,9 @@ export class Sound {
   whistle(v: number, k: number) { if (v < 0.02) return; const a = [[784, 880, 988, 784], [988, 1047, 1175, 988], [1175, 1319, 1175, 1047], [988, 880, 784, 587]][k % 4]; a.forEach((f, i) => this.tone(f, 0.26, 0.035 * v, 'sine', f * 1.01, i * 0.3)); }
   pluck(i: number) { const n = [392, 440, 523, 587, 659, 784]; this.tone(n[i % 6], 0.9, 0.14, 'triangle'); this.tone(n[i % 6] * 2, 0.4, 0.04, 'triangle'); }
   voice(pitch: number, syllables: number) { for (let i = 0; i < syllables; i++) this.tone(pitch * (0.9 + Math.random() * 0.25), 0.09, 0.035, 'sawtooth', pitch * (0.85 + Math.random() * 0.2), i * 0.13); }
-  setShower(on: number) { if (this.ctx) this.shower.gain.setTargetAtTime(on * 0.12, this.ctx.currentTime, 0.2); }
+  setShower(on: number) { if (this.ctx) { this.shower.gain.setTargetAtTime(on * 0.12, this.ctx.currentTime, 0.2); this.water.gain.setTargetAtTime(on * 0.09, this.ctx.currentTime, 0.2); } }
+  /** Eau qui éclabousse quand on se frotte. */
+  splash() { for (let i = 0; i < 4; i++) this.burst(900 + Math.random() * 1800, 1.4, 0.06, 0.05 + Math.random() * 0.05, 'bandpass', i * 0.045 + Math.random() * 0.03); }
 
   /** Ambiance : vent, oiseaux le jour, grillons la nuit, étouffés à l'intérieur. music = volume du poste (0 à 1). */
   update(dt: number, hour: number, inside: boolean, music: number, cloud: number) {

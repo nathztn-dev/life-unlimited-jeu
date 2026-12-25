@@ -127,7 +127,7 @@ export class Game {
     p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, p.pos.y);
     if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
     const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
-    this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); this.house.update(dt); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour);
+    this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour);
     if (this.house.music.on && inside) this.needs.add('plaisir', dt * 0.1); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon') || p.seatId === 'ordi')) this.needs.add('plaisir', dt * 0.7); if (p.state === 'sit') this.needs.add('energie', dt * 0.06);
     const md = p.pos.distanceTo(this.house.music.pos); this.sound.update(dt, this.clock.hour, inside, this.house.music.on ? Math.max(0, 1 - md / 11) : 0, this.sky.cloud);
     this.hud.setPlace(this.room?.name ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos);
@@ -170,7 +170,7 @@ export class Game {
   /** Taille (en mètres) de la zone à viser autour de chaque chose. */
   private aimSize(t: Interactable) {
     const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
-    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (id === 'lit' || id === 'armoire') return 0.8; if (/^(porte-|frigo|toquer-|npc-|tv|douche|banc|limite)/.test(id)) return 0.5; if (id.startsWith('assise-') || id === 'toilettes') return 0.35;
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (id === 'lit' || id === 'armoire') return 0.8; if (/^(porte-|palier-|vitrine-|ecole|frigo|toquer-|npc-|tv|douche|banc|limite)/.test(id)) return 0.5; if (id.startsWith('assise-') || id === 'toilettes') return 0.35;
     return 0.22;
   }
 

@@ -1,4 +1,4 @@
-# Life Unlimited (V1.6)
+# Life Unlimited (V1.7)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -26,6 +26,13 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | F | manger, dormir |
 | Échap | pause et réglages |
 
+## Nouveau dans la V1.7
+
+- La ville s'agrandit : un centre avec la place du Marché et sa fontaine, quatre commerces, une école, de nouvelles rues.
+- Chaque maison a maintenant son propre plan. Celles de Karim et Léna et d'Henri ont un étage.
+- Deux nouvelles maisons et deux résidences avec cage d'escalier. Six nouveaux habitants : Linh, Paul, Élise, Omar, Nora et Victor.
+- Les commerces et l'école sont encore fermés : on y entrera dans une prochaine version.
+
 ## Nouveau dans la V1.6
 
 - La douche se voit en ombre chinoise sur la vitre : la silhouette se lave les cheveux, le visage, les bras et les épaules, dans un ordre qui change. Bruit de l’eau, vapeur qui s’échappe par le haut. E ou clic pour sortir plus tôt.
@@ -49,6 +56,8 @@ La partie est sauvegardée dans ton navigateur.
 - `src/world/` : la maison et la rue
 - `src/entities/` : le joueur et les habitants
 - `src/entities/life.ts` : la vie des habitants chez eux
+- `src/data/plans.ts` : les plans des maisons et des appartements
+- `src/world/town.ts` : la place, les commerces, l'école, les résidences
 - `src/world/homes.ts` : les maisons des voisins (`FREE_ENTRY` : entrée libre ou sur invitation)
 - `src/data/people.ts` : les habitants et leurs répliques
 - `src/systems/` : les besoins

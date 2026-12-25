@@ -25,6 +25,8 @@ const CROSS: [number, number, 'x' | 'z'][] = [[7.2, 25.8, 'z'], [60.7, 25.8, 'z'
 export class Street {
   benches: { pos: THREE.Vector3; face: number }[] = [];
   private wind = { value: 0 };
+  /** Petites branches : inutiles de loin, sous les feuilles. */
+  private twigs: THREE.InstancedMesh[] = [];
   private windowMats: THREE.MeshStandardMaterial[] = [];
   /** Vitres du décor : la plupart s'allument le soir. */
   lits = Array.from({ length: 7 }, (_, i) => this.litFor('*' + i));
@@ -174,7 +176,7 @@ export class Street {
         for (const cell of cells.values()) {
         const im = new THREE.InstancedMesh(m.geometry, mat, cell.length); im.castShadow = im.receiveShadow = true;
         cell.forEach(([x, z, s, r], i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(x, GROUND - 0.05, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r), new THREE.Vector3(s, s, s)).multiply(m.matrixWorld)));
-        im.computeBoundingSphere(); scene.add(im);
+        im.computeBoundingSphere(); scene.add(im); if (/branch/i.test(mat.name) || (name === 'bush' && !(mat.alphaTest > 0))) this.twigs.push(im);
         }
       });
       if (trunk) list.forEach(([x, z, s]) => this.t.physics.staticBox(x, 1, z, trunk * s, 2.4, trunk * s));
@@ -218,7 +220,7 @@ export class Street {
   setQuality(q: string) { if (this.grass) this.grass.count = Math.floor(this.grassMax * (q === 'haute' ? 1 : q === 'moyenne' ? 0.6 : 0.2)); }
 
   update(dt: number, hour: number) {
-    this.wind.value += dt;
+    this.wind.value += dt; const p = this.g.player.pos; for (const m of this.twigs) m.visible = m.boundingSphere!.center.distanceTo(p) < 48;
     const evening = hour > 18.7 && hour < 23.2 ? Math.min(1, (hour - 18.7) * 2) : hour > 5.8 && hour < 7.4 ? 0.7 : hour >= 23.2 || hour < 1 ? 0.12 : 0;
     this.windowMats.forEach((m, i) => { const h = m.userData.home as string, someone = this.g.npcs?.isHome(h) ?? false ? 1 : 0; m.emissiveIntensity = evening * (h[0] === '*' ? (h === '*2' || h === '*5' ? 0.03 : 0.75) : someone * (1.1 + (i % 3) * 0.2)); });
   }

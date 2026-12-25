@@ -68,12 +68,12 @@ export const de = (n: string) => (/^[AEIOUYÉH]/i.test(n) ? 'd’' : 'de ') + n;
 const NAMES: Record<string, string> = { monique: 'Monique', karim: 'Karim', lena: 'Léna', jules: 'Jules', claire: 'Claire', henri: 'Henri', sofia: 'Sofia', linh: 'Linh', paul: 'Paul', elise: 'Élise', omar: 'Omar', victor: 'Victor', nora: 'Nora' };
 
 /** Marches et garde-corps. Repère courant = celui du logement ou de l'immeuble, au niveau du bas. Renvoie le trajet à pied (du bas vers le haut). */
-export function buildStairs(b: Builder, house: House, s: StairPlan, step: THREE.Material, side: THREE.Material, sides: { near: (axis: Axis, at: number) => boolean }) {
+export function buildStairs(b: Builder, house: House, s: StairPlan, step: THREE.Material, side: THREE.Material, sides: { near: (axis: Axis, at: number) => boolean; /** Volée au-dessus d'une autre : dessous ouvert. */ over?: boolean; /** Une autre volée part juste au-dessus : pas de garde-corps à son départ. */ more?: boolean }) {
   const [x0, z0, x1, z1] = s.b, ax = s.up[0] as Axis, pos = s.up[1] === '+', L = ax === 'x' ? x1 - x0 : z1 - z0, W = ax === 'x' ? z1 - z0 : x1 - x0, n = 16, rise = LEVEL / n, run = L / (n - 1), A = b.assets;
   const at = (u: number, v: number): [number, number] => { const k = pos ? u : L - u; return ax === 'x' ? [x0 + k, z0 + v] : [x0 + v, z0 + k]; }, dim = (u: number, v: number): [number, number] => (ax === 'x' ? [u, v] : [v, u]);
   for (let i = 0; i < n - 1; i++) {
     const [x, z] = at((i + 0.5) * run, W / 2), y = (i + 1) * rise, [sx, sz] = dim(run, W), [tx, tz] = dim(run + 0.025, W);
-    b.box(side, x, (y - 0.03) / 2, z, sx, y - 0.03, sz); b.box(step, x, y - 0.018, z, tx, 0.036, tz); b.physics.staticBox(x, y / 2, z, sx, y, sz);
+    const low = sides.over ? y - 0.26 : 0; b.box(side, x, (low + y - 0.03) / 2, z, sx, y - 0.03 - low, sz); b.box(step, x, y - 0.018, z, tx, 0.036, tz); b.physics.staticBox(x, (low + y) / 2, z, sx, y - low, sz);
   }
   const iron = A.plain('#2a2c2f', 0.5, 0.6, true), oak = A.mat('oak_veneer_01', { size: 1, inside: true, rough: 0.6 });
   // Garde-corps en haut, sauf du côté où l'on arrive et le long des murs
@@ -81,7 +81,7 @@ export function buildStairs(b: Builder, house: House, s: StairPlan, step: THREE.
     if (sides.near(axis, line)) return; const m = (a + c) / 2, l = c - a, y = LEVEL, put = (mm: THREE.Material, u: number, yy: number, su: number, sy: number, t: number) => (axis === 'x' ? b.box(mm, u, yy, line, su, sy, t) : b.box(mm, line, yy, u, t, sy, su));
     put(oak, m, y + 0.95, l + 0.04, 0.045, 0.06); const k = Math.round(l / 0.12); for (let i = 0; i <= k; i++) put(iron, a + (l * i) / k, y + 0.47, 0.014, 0.94, 0.014); axis === 'x' ? b.physics.staticBox(m, y + 0.5, line, l, 1, 0.06) : b.physics.staticBox(line, y + 0.5, m, 0.06, 1, l);
   };
-  const o = 0.04; if (ax === 'x') { rail('x', z0 - o, x0, x1); rail('x', z1 + o, x0, x1); rail('z', pos ? x0 - o : x1 + o, z0, z1); } else { rail('z', x0 - o, z0, z1); rail('z', x1 + o, z0, z1); rail('x', pos ? z0 - o : z1 + o, x0, x1); }
+  const o = 0.04; if (ax === 'x') { rail('x', z0 - o, x0, x1); rail('x', z1 + o, x0, x1); if (!sides.more) rail('z', pos ? x0 - o : x1 + o, z0, z1); } else { rail('z', x0 - o, z0, z1); rail('z', x1 + o, z0, z1); if (!sides.more) rail('x', pos ? z0 - o : z1 + o, x0, x1); }
   // Main courante du côté ouvert, posée en biais
   for (const [v, line] of [[0.03, ax === 'x' ? z0 : x0], [W - 0.03, ax === 'x' ? z1 : x1]] as const) {
     if (sides.near(ax, line)) continue; const [ax0, az0] = at(0, v), [bx, bz] = at(L, v), p = house.at(ax0, rise + 0.92, az0), q = house.at(bx, LEVEL + 0.92, bz), m = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, p.distanceTo(q), 10), oak); m.position.copy(p).lerp(q, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.clone().sub(p).normalize()); m.castShadow = true; b.scene.add(m);
@@ -129,7 +129,8 @@ export class Home {
     o.levels.forEach((l, i) => { for (const p of l.put) this.put(b, p, i); });
     house.org(); b.flush();
     // Les murs restent visibles de loin par les fenêtres ; les meubles seulement de près.
-    for (const c of [...this.group.children]) if (t.items.some((i) => i.obj === c)) this.deco.add(c); this.group.add(this.deco);
+    const box = new THREE.Box3(), size = new THREE.Vector3(), items = new Set(t.items.map((i) => i.obj)), doors = new Set(t.doors.map((k) => k.pivot as THREE.Object3D));
+    for (const c of [...this.group.children]) { if (!items.has(c)) { c.updateMatrixWorld(true); box.setFromObject(c).getSize(size); if (doors.has(c) || !(Math.max(size.x, size.y, size.z) < 1.05) || c.userData.window) continue; } this.deco.add(c); } this.group.add(this.deco);
     t.scene = house.into = scene; t.owner = undefined;
     const p = this.corner(0, 0), q = this.corner(o.w, o.d), x = Math.min(p.x, q.x), z = Math.min(p.z, q.z); this.mid = p.clone().add(q).multiplyScalar(0.5);
     this.grids = o.levels.map((_, i) => new Grid(t, x, z, o.w, o.d, this.y + i * LEVEL));
@@ -259,7 +260,7 @@ export class Home {
       case 'poubelle': F(0, 0); t.furniture(id, 'metal_trash_can', 'la poubelle', 3, 0, 0, 0, 0, { scale: 0.6, only: /^(?!.*rust)/i }); return;
       case 'patere': { F(0, 0); const oak = A.mat('oak_veneer_01', { size: 1, inside: true, rough: 0.7 }), metal = A.plain('#26272a', 0.45, 0.8, true); h.kit(id, 'le portemanteau', 6, 0, 0, 0, 0, (q) => { q.box(metal, 0, 0.02, 0, 0.36, 0.04, 0.36); q.box(oak, 0, 0.9, 0, 0.045, 1.75, 0.045); for (const [a, c] of [[0.1, 0], [-0.1, 0], [0, 0.1], [0, -0.1]]) q.box(oak, a, 1.62, c, a ? 0.2 : 0.03, 0.03, c ? 0.2 : 0.03); }); return; }
       case 'libre': F(0, 0); this.spot('sport', 'sport', 0, 0, Math.PI); this.spot('causer-a', 'causer', -0.55, 0, Math.PI / 2); this.spot('causer-b', 'causer', 0.55, 0, W); return;
-      case 'musique': F(0, 0); t.item(k + 'ukulele', 'Ukulele_01', { label: 'le ukulélé', mass: 0.6, play: 'ukulele' }, 0, t.furniture(id, 'small_wooden_table_01', 'la petite table', 9, 0, 0, 0.3, 0) && P.groundYAny(0, 0.3) + 0.03, 0.3, 0.3); for (const [j, u] of [-0.62, 0.62].entries()) t.item(k + 'enceinte' + j, 'boombox', { label: 'le poste radio', mass: 2.5 }, u, 0.02, 0.25, 0); return;
+      case 'musique': F(0, 0); t.item(k + 'ukulele', 'Ukulele_01', { label: 'le ukulélé', mass: 0.6, play: 'ukulele' }, 0, t.furniture(id, 'small_wooden_table_01', 'la petite table', 9, 0, 0, 0.46, 0) && P.groundYAny(0, 0.46) + 0.03, 0.46, 0.3); t.item(k + 'enceinte', 'boombox', { label: 'le poste radio', mass: 2.5 }, -0.74, 0.02, 0.34, 0); return;
       case 'piece': F(0, 0); return this.den(o.use!, o.deep!);
       case 'douche': return this.shower(b, i, x, z, r, o.m ? -1 : 1);
       case 'lavabo': F(6.7, 2.1, 1); return this.vanity(b);
@@ -378,7 +379,7 @@ export class Home {
   private away = 0;
   /** Renvoie le volume des bruits d'eau entendus par le joueur. */
   update(dt: number) {
-    const p = this.g.player.pos, d = Math.hypot(p.x - this.mid.x, p.z - this.mid.z), here = this.inside(p); this.near = d < (this.near ? 34 : 32); this.group.visible = this.near; this.far.visible = !this.near; if (!this.near) return 0;
+    const p = this.g.player.pos, d = Math.hypot(p.x - this.mid.x, p.z - this.mid.z), here = this.inside(p); this.near = d < (this.near ? 30 : 28); this.group.visible = this.near; this.far.visible = !this.near; if (!this.near) return 0;
     const show = here || (d < (this.deco.visible ? 17.5 : 16.5) && Math.abs(p.y - this.y) < 4); this.deco.visible = show;
     for (const r of this.privates) r.light.material = r.busy ? this.engaged : this.free;
     this.tv.mat.emissiveIntensity = this.tv.on ? 1.5 : 0; this.steam.update(dt); this.pan.update(dt);

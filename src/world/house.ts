@@ -35,10 +35,16 @@ export class House {
   private stoveOn = false;
 
   constructor(private g: Game, private t: Things, private light: Lighting) {
-    this.into = t.scene; const b = new Builder(g.view.scene, t.assets, t.physics);
+    this.into = t.scene; const b = new Builder(g.view.scene, t.assets, t.physics), before = new Set(t.scene.children);
     this.shell(b); this.kitchen(b); this.bathroom(b); this.bedroom(b); this.living(b); this.office(b); this.entrance(b);
-    this.org(); b.flush();
+    this.org();
+    // Tout ce qui est petit et loin des fenêtres va dans un groupe, caché quand on est loin de la maison
+    const box = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3(); for (const o of [...t.scene.children]) { if (before.has(o)) continue; o.updateMatrixWorld(true); box.setFromObject(o).getCenter(c); box.getSize(s); if (Math.max(s.x, s.y, s.z) < 4 && c.x > -2.5 && c.x < 12.5 && c.z > -2.5 && c.z < 9.5) this.deco.add(o); }
+    g.view.scene.add(this.deco); b.flush();
   }
+  private deco = new THREE.Group();
+  /** Cache l'intérieur quand le joueur est loin. */
+  detail(p: THREE.Vector3) { const d = Math.hypot(p.x - 5, p.z - 3.5); this.deco.visible = d < (this.deco.visible ? 31 : 29); }
   /** Déplace le repère : tout ce qui est placé ensuite est décalé de (x, z). Sert à bouger un coin meublé d'un bloc. */
   org(x = 0, z = 0, r = 0, y = 0) { this.t.physics.o = { x, z, r, y }; }
   at(x: number, y: number, z: number) { const P = this.t.physics, [wx, wz] = P.pt(x, z); return new THREE.Vector3(wx, y + P.o.y, wz); }

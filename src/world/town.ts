@@ -14,7 +14,7 @@ const GROUND = -0.15, ROAD = -0.29;
 /** Commerces de la place, de gauche à droite quand on les regarde. Les intérieurs viendront ensuite. */
 export const SHOPS = [
   { id: 'restaurant', name: 'Le Tilleul', kind: 'Restaurant', x: 78, w: 12, wall: '#e8d3b4', color: '#6b2f2a' }, { id: 'mode', name: 'Fil & Coton', kind: 'Vêtements', x: 89.5, w: 11, wall: '#cfd8d6', color: '#24434f' },
-  { id: 'boulangerie', name: 'Au Bon Pain', kind: 'Boulangerie', x: 99.5, w: 9, wall: '#f0e0c0', color: '#8a5a22' }, { id: 'superette', name: 'Supérette du Marché', kind: 'Alimentation', x: 109.5, w: 11, wall: '#d9c0b2', color: '#2f6b45' },
+  { id: 'boulangerie', name: 'La Mie Dorée', kind: 'Boulangerie', x: 99.5, w: 9, wall: '#f0e0c0', color: '#8a5a22' }, { id: 'superette', name: 'Supérette du Marché', kind: 'Alimentation', x: 109.5, w: 11, wall: '#d9c0b2', color: '#2f6b45' },
 ] as const;
 
 export class Town {
@@ -93,7 +93,7 @@ export class Town {
   private residence(n: number) {
     const B = BLOCKS[n], t = this.t, A = t.assets, P = t.physics, h = this.house, scene = t.scene, group = new THREE.Group(); scene.add(group);
     const out = this.builder(), b = new Builder(group, A, P), far = new Builder(new THREE.Group(), A, P), trim = A.plain('#ecebe5', 0.5), stone = A.mat('brushed_concrete', { size: 1.6, color: '#f0ece6' }), lit = this.g.street.litFor('*' + B.id), plan = HOMES.find((o) => o.flat)!.levels[0];
-    const paint = A.mat('painted_plaster_wall', { size: 2.2, flat: true, color: n ? '#e3e7e6' : '#efe6d6', inside: true, normal: 0.35, rough: 0.95 }), white = A.plain('#f6f4ef', 0.95, 0, true), tile = A.mat('marble_tiles', { size: 2, inside: true, rough: 0.45 }), org = (l: number) => h.org(B.x, B.z, 0, l * LEVEL), X0 = 5.4, X1 = 8.6, st: [number, number, number, number] = [7.35, 1.4, 8.45, 5.3]; let climb: THREE.Vector3[] = [];
+    const paint = A.mat('painted_plaster_wall', { size: 2.2, flat: true, color: n ? '#e3e7e6' : '#efe6d6', inside: true, normal: 0.35, rough: 0.95 }), white = A.plain('#f6f4ef', 0.95, 0, true), trimIn = A.plain('#f4f2ec', 0.5, 0, true), tile = A.mat('floor_tiles_08', { size: 2.4, inside: true, rough: 0.5 }), org = (l: number) => h.org(B.x, B.z, 0, l * LEVEL), X0 = 5.4, X1 = 8.6, st: [number, number, number, number] = [7.35, 1.4, 8.45, 5.3]; let climb: THREE.Vector3[] = [];
     t.scene = h.into = group;
     for (let l = 0; l < 3; l++) {
       org(l); const wall = facadeMat(A, l ? B.wall : B.base), y0 = l ? 0 : GROUND;
@@ -106,13 +106,13 @@ export class Town {
       const Y = l * LEVEL, zs = B.z + 11.74, zn = B.z + 0.26; h.org(0, 0, 0, Y); if (l) h.window(b, 'x', zs, 1, B.x + 6.4, B.x + 7.6, 0.9, 2.2, false, 2, false); h.window(b, 'x', zn, -1, B.x + 6.4, B.x + 7.6, 0.9, 2.2, false, 2, false); org(l);
       for (const right of [false, true]) {
         const home = HOMES.find((o) => o.flat?.building === B.id && o.flat.level === l && (o.r === 2) === right), x = right ? X1 - 0.02 : X0 + 0.02, s = right ? -1 : 1; b.wall('z', 0.26, 11.74, 0, 2.6, [{ a: 5.5, b: 6.5, y0: 0, y1: 2.1 }], [{ mat: paint, at: x, t: 0.04 }]);
-        for (const [z, y, sz, sy] of [[5.45, 1.06, 0.1, 2.2], [6.55, 1.06, 0.1, 2.2], [6, 2.15, 1.2, 0.1]]) b.box(trim, x + s * 0.03, y, z, 0.04, sy, sz);
+        for (const [z, y, sz, sy] of [[5.45, 1.06, 0.1, 2.2], [6.55, 1.06, 0.1, 2.2], [6, 2.15, 1.2, 0.1]]) b.box(trimIn, x + s * 0.03, y, z, 0.04, sy, sz);
         if (home) continue; // appartement fermé : on voit seulement sa porte et ses fenêtres
         const door = h.leaf(1, 2.1, n ? '#39424a' : '#5a3c2c', false, false); door.position.copy(h.at(right ? X1 + 0.04 : X0 - 0.04, 0, 5.5)); door.rotation.y = -Math.PI / 2; group.add(door); P.staticBox(right ? 11.3 : 2.7, 1.3, 6, 5.4, 3.2, 12);
         t.add({ id: `palier-${B.id}${l}${right ? 'd' : 'g'}`, pos: h.at(right ? X1 : X0, 1.1, 6), reach: 1.8, sight: false, label: () => 'Toquer', use: () => { t.sound.knock(); setTimeout(() => this.g.hud.toast('Personne ne répond.'), 900); } });
         h.org(B.x + (right ? 14 : 0), B.z + (right ? 12 : 0), right ? 2 : 0, Y); faces(out, far, 5.4, 12, plan.win, y0, LEVEL, lit, { mat: wall, shutter: l ? B.shutter : null, rail: l > 0, closed: true }, ['N', 'S', 'O']); org(l);
       }
-      if (l < 2) { const c = buildStairs(b, h, { b: st, up: 'z-' }, A.mat('marble_01', { size: 1.4, inside: true, rough: 0.4 }), paint, { near: (ax, at) => ax === 'z' && at > 8.3 }); if (!l) climb = c; }
+      if (l < 2) { const c = buildStairs(b, h, { b: st, up: 'z-' }, A.mat('marble_01', { size: 1.4, inside: true, rough: 0.4 }), paint, { near: (ax, at) => ax === 'z' && at > 8.3, over: l > 0, more: !l }); if (!l) climb = c; }
       const lamp: Lamp = { id: `hall-${B.id}${l}`, pos: h.at(6.4, 2.1, 7.5), color: '#ffe0b8', power: 16, on: true, glow: [], kind: 'room' }; this.light.lamps.push(lamp); t.prop('modern_ceiling_lamp_01', 6.4, 2.6 - 1.17 * 0.55, 7.5, 0, { scale: 0.55 });
       const p = h.at(X0, 0, 0.1), q = h.at(X1, 0, 11.9); GUEST_ROOMS.push({ name: l ? `Palier, étage ${l}` : B.name, x0: p.x, x1: q.x, z0: p.z, z1: q.z, y: Y, floor: 'tile' });
     }

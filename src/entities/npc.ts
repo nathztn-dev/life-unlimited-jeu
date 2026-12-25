@@ -1,0 +1,175 @@
+// Les habitants : emploi du temps, déplacements, discussions, mémoire et réactions.
+import * as THREE from 'three';
+import { Character, wrap } from './character';
+import { G, groups, RAPIER } from '../core/physics';
+import { PEOPLE, reply, type Person } from '../data/people';
+import type { Game } from '../game';
+import type { Item } from '../world/things';
+import { Life } from './life';
+
+export type Memory = { relation: number; talks: number; bumped: number; stole: string[]; lastTalk: number };
+type Node = { p: THREE.Vector3; links: number[] };
+
+/** Réseau de chemins piétons (trottoirs, passage piéton, parc) + recherche du plus court chemin. */
+class Paths {
+  nodes: Node[] = [];
+  add(x: number, z: number) { this.nodes.push({ p: new THREE.Vector3(x, 0, z), links: [] }); return this.nodes.length - 1; }
+  link(a: number, b: number) { this.nodes[a].links.push(b); this.nodes[b].links.push(a); }
+  near(p: THREE.Vector3) { let b = 0, d = Infinity; this.nodes.forEach((n, i) => { const k = n.p.distanceToSquared(new THREE.Vector3(p.x, 0, p.z)); if (k < d) { d = k; b = i; } }); return b; }
+  route(from: THREE.Vector3, to: THREE.Vector3) {
+    const s = this.near(from), e = this.near(to), dist = new Map([[s, 0]]), prev = new Map<number, number>(), open = new Set([s]);
+    while (open.size) { let c = -1, best = Infinity; for (const o of open) if (dist.get(o)! < best) { best = dist.get(o)!; c = o; } if (c === e) break; open.delete(c); for (const l of this.nodes[c].links) { const d = best + this.nodes[c].p.distanceTo(this.nodes[l].p); if (d < (dist.get(l) ?? Infinity)) { dist.set(l, d); prev.set(l, c); open.add(l); } } }
+    const r: THREE.Vector3[] = []; for (let c: number | undefined = e; c !== undefined; c = prev.get(c)) r.unshift(this.nodes[c].p.clone()); r.push(to.clone()); 
+    // Évite un demi-tour inutile au départ et avant l'arrivée
+    if (r.length > 2 && r[0].distanceTo(r[1]) > new THREE.Vector3(from.x, 0, from.z).distanceTo(r[1])) r.shift();
+    if (r.length > 2) { const k = r.length - 3; if (k >= 0 && r[k].distanceTo(r[k + 1]) > r[k].distanceTo(r[k + 2]) && Math.abs(r[k].z - r[k + 2].z) < 0.6) r.splice(k + 1, 1); }
+    return r;
+  }
+}
+
+export class Npc {
+  char: Character; pos = new THREE.Vector3(); facing = 0; mem: Memory = { relation: 0, talks: 0, bumped: 0, stole: [], lastTalk: -999 };
+  place = ''; hidden = false; path: THREE.Vector3[] = []; act: 'walk' | 'stand' | 'sit' | 'chat' | 'home' = 'stand';
+  private body: RAPIER.RigidBody; col: RAPIER.Collider; private want: THREE.Vector3 | null = null; private wantFace: number | null = null; pause = 0; anger = 0; life: Life | null = null; private y = 0; private speed: number; private lane: number; private stuck = 0; private answer = 0; gestT = 0; private yaw0 = 0; private leaving = 0; greet = 0;
+  aim = new THREE.Vector3(); partner: Npc | null = null;
+  constructor(private g: Game, public p: Person, private paths: Paths, i: number) {
+    this.char = new Character(g.assets, p.look); g.view.scene.add(this.char.root); this.speed = { chaleureux: 1.2, timide: 1.15, bougon: 0.95, energique: 1.45 }[p.mood]; this.lane = ((i * 0.37) % 1) * 1.3 - 0.65;
+    this.body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); this.col = g.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.6, 0.24).setCollisionGroups(groups(G.NPC, 0xffff)), this.body);
+    g.things.add({ id: 'npc-' + p.id, pos: this.aim, reach: 2.3, label: () => (this.hidden || this.life?.asleep ? null : 'Parler à ' + (this.mem.talks ? p.name : "l'inconnu·e")), use: () => this.talk() });
+  }
+  anger0(dt: number) { this.anger = Math.max(0, this.anger - dt); this.gestT -= dt; this.greet -= dt; }
+  moveBody(y: number) { this.y = y; this.body.setNextKinematicTranslation({ x: this.pos.x, y: y + 0.86, z: this.pos.z }); }
+  /** Vient de franchir sa porte vers la rue. */
+  outside(place: string) { this.life!.stop(); this.hidden = false; this.char.root.visible = true; this.leaving = 1.6; this.go(place); }
+  slot() { const h = this.g.clock.hour; let s = this.p.day[0]; for (const d of this.p.day) if (h >= d.from) s = d; return s.place; }
+  private home() { return this.g.street.homes.get(this.p.home)!; }
+
+  /** Va vers son activité. teleport = true quand le temps a sauté (sommeil, chargement). */
+  go(place: string, teleport = false) {
+    if (this.life?.inside) this.life.stop(); this.place = place; const h = this.home(), s = this.g.street, spot = (x: number, z: number) => new THREE.Vector3(x, 0, z); let dest: THREE.Vector3; this.wantFace = null; this.partner = null;
+    if (place === 'maison') dest = h.door.clone(); else if (place === 'travail') dest = spot(this.p.id.length % 2 ? 58.5 : -44.5, this.lane + 31);
+    else if (place === 'jardin') { dest = h.door.clone().setZ(h.facing ? h.door.z - 4.2 : h.door.z + 4.2); dest.x += 2.4; }
+    else if (place.startsWith('banc')) { const b = s.benches[+place.slice(4)], c = Math.cos(b.face), sn = Math.sin(b.face); dest = b.pos.clone().add(new THREE.Vector3(0.42 * c, 0, -0.42 * sn)); this.wantFace = b.face; }
+    else if (place === 'parler') { const pair = [this.p.id, ...this.p.friends].sort()[0], first = this.p.id === 'monique' || this.p.id === 'henri', cx = first ? 4.5 : 9.5, cz = first ? 40.2 : 41.5; void pair; const k = first ? (this.p.id === 'henri' ? 0 : 1) * Math.PI : { karim: 0, jules: 2.1, sofia: 4.2 }[this.p.id] ?? 1; dest = spot(cx + Math.sin(k) * 0.62, cz + Math.cos(k) * 0.62); this.wantFace = k + Math.PI; }
+    else { const n = this.paths.nodes; dest = n[Math.floor(Math.random() * 14)].p.clone(); dest.z += this.lane * 0.6; }
+    this.want = dest;
+    if (teleport) { this.show(); this.path = []; this.pos.set(dest.x, 0, dest.z); this.y = this.g.physics.groundY(dest.x, dest.z) ?? 0; this.jump = true; this.arrive(); this.jump = false; }
+    else { if (this.hidden) this.leaveHome(); this.path = this.paths.route(this.pos, dest); if (place === 'maison') this.path.splice(-1, 0, h.path.clone(), h.door.clone().setZ(h.facing ? h.door.z - 2 : h.door.z + 2)); this.act = 'walk'; }
+  }
+  private jump = false;
+  private show() { this.hidden = false; this.char.root.visible = true; this.col.setEnabled(true); }
+  private hide() { this.hidden = true; this.char.root.visible = false; this.col.setEnabled(false); this.act = 'home'; }
+  private leaveHome() { if (this.act === 'home' && this.atHome) { const d = this.home().hinge!; if (!d.open) d.toggle(); this.leaving = 3.2; this.pos.set(this.home().door.x, 0, this.home().door.z); this.facing = this.home().facing; } this.show(); }
+  get atHome() { return this.place === 'maison' || Math.hypot(this.pos.x - this.home().door.x, this.pos.z - this.home().door.z) < 1; }
+
+  private arrive() {
+    if (this.place === 'maison' && this.life) { this.show(); this.life.enter(this.jump); return; }
+    if (this.place === 'maison' || this.place === 'travail') { this.hide(); if (this.place === 'maison') { const d = this.home().hinge!; if (d.open) d.toggle(); } return; }
+    if (this.wantFace !== null) this.facing = this.wantFace;
+    if (this.place.startsWith('banc')) { this.act = 'sit'; this.pos.x = this.want!.x; this.pos.z = this.want!.z; this.y = this.want!.y - 0.47; this.char.play('sit_chair_idle_neutral_01', 0.4); this.col.setEnabled(false); }
+    else if (this.place === 'parler') this.act = 'chat';
+    else { this.act = 'stand'; this.pause = 3 + Math.random() * 6; }
+  }
+
+  knock() {
+    if (this.life || !this.hidden || !this.atHome) return false; const h = this.home(), night = this.g.clock.hour < 6.5 || this.g.clock.hour > 22.5;
+    this.answer = 9; this.leaveHome(); this.leaving = 0; this.pos.z = h.door.z + (h.facing ? 0.15 : -0.15); this.act = 'stand'; this.pause = 9; this.facing = h.facing;
+    setTimeout(() => this.say(night ? pick(['Tu as vu l’heure ?!', 'Mais… il fait nuit !']) : this.mem.stole.length ? 'Ah, c’est toi. Tu viens rendre ce que tu as pris ?' : pick(['Oui ? Ah, bonjour !', 'J’arrive ! Qu’est-ce qui se passe ?', 'Tiens, de la visite.'])), 900);
+    if (night) this.feel(-6); return true;
+  }
+  feel(n: number) { this.mem.relation = THREE.MathUtils.clamp(this.mem.relation + n, -100, 100); }
+  say(t: string) { if (this.life?.inside && !this.g.homes.inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
+
+  talk() {
+    const m = this.mem, t = reply({ hour: this.g.clock.hour, relation: m.relation, talks: m.talks, bumped: m.bumped, stole: m.stole.length > 0, mood: this.p.mood, name: this.p.name, place: this.place, you: '' });
+    this.say(t); if (this.act !== 'sit') { this.pause = Math.max(this.pause, 5); this.gestT = 3.5; } this.greet = 5;
+    if (this.g.clock.minutes - m.lastTalk > 45) { m.lastTalk = this.g.clock.minutes; if (!m.stole.length) this.feel(m.relation < -25 ? 2 : 7); this.g.needs.add('social', 14); } m.talks++; m.bumped = Math.max(0, m.bumped - 1);
+  }
+  bumped(hard: boolean) { this.mem.bumped++; this.feel(hard ? -6 : -2); this.pause = 2.5; this.greet = 4; if (hard) this.anger = 2.5; this.say(hard ? pick(['Hé ! Ça va pas ?!', 'Aïe ! Regarde devant toi !']) : pick(['Pardon.', 'Oh, excuse-moi.', 'Attention !'])); }
+  /** A vu ou entendu quelque chose d'étrange. */
+  startled(i: Item, thrown: boolean) {
+    if (this.anger > 0) return; if (this.act !== 'sit') this.pause = Math.max(this.pause, 3); this.greet = 4; this.feel(i.heavy ? -3 : -1);
+    this.say(i.broken ? pick(['Oh ! Ça s’est cassé…', 'Ça va ? J’ai entendu un truc se briser !']) : i.heavy ? pick([`Mais… tu viens de lancer ${i.kind.label} ?!`, 'Euh… tout va bien chez toi ?', 'Comment tu soulèves ça, toi ?']) : thrown ? pick(['Fais attention avec ça !', 'Tu t’entraînes au lancer ?', 'Hé, doucement !']) : 'C’était quoi, ce bruit ?');
+  }
+  hitBy(i: Item) { this.mem.bumped++; this.feel(i.heavy ? -25 : -9); this.anger = 4; this.pause = 4; this.greet = 5; this.say(pick(['Aïe ! Mais t’es malade ?!', `Hé ! Arrête de lancer des trucs !`])); void i; }
+  /** Témoin d'un vol : il s'en souviendra. */
+  witness(i: Item) {
+    const mine = i.kind.owner === this.p.id; if (!mine && !this.p.friends.includes(i.kind.owner!)) return false; if (!this.mem.stole.includes(i.id)) { this.mem.stole.push(i.id); this.feel(mine ? -30 : -12); }
+    this.anger = 6; this.pause = 7; this.greet = 8; this.say(mine ? 'Hé ! Repose ça tout de suite, c’est à moi !' : 'Eh, je t’ai vu ! C’est pas à toi, ça !'); return true;
+  }
+  sees(p: THREE.Vector3, max = 16) {
+    if (this.hidden) return false; const e = this.pos.clone().setY(1.45), d = p.clone().sub(e), l = d.length(); if (l > max) return false; d.normalize();
+    if (l > 4 && Math.sin(this.facing) * d.x + Math.cos(this.facing) * d.z < 0.1) return false; const t = this.g.physics.ray(e, d, l); return t === null || t > l - 0.4;
+  }
+
+  update(dt: number) {
+    if (this.life?.inside) { this.life.update(dt); return; }
+    if (this.leaving > 0 && (this.leaving -= dt) <= 0) { const d = this.home().hinge!; if (d.open && this.pos.distanceTo(this.home().door) > 1.2) d.toggle(); }
+    if (this.answer > 0) { this.answer -= dt; if (this.answer <= 0) { this.hide(); const d = this.home().hinge!; if (d.open) d.toggle(); return; } }
+    else { const s = this.slot(); if (s !== this.place && (this.pause <= 0 || (this.act !== 'walk' && this.greet <= 0 && this.anger <= 0))) { this.pause = 0; this.go(s); } }
+    if (this.hidden) return;
+    const pl = this.g.player.pos, d = Math.hypot(pl.x - this.pos.x, pl.z - this.pos.z); this.anger = Math.max(0, this.anger - dt); this.gestT -= dt; this.greet -= dt;
+    let v = 0; if (this.pause > 0) this.pause -= dt;
+    if (this.act === 'walk' && this.pause <= 0) {
+      const t = this.path[0]; if (!t) this.arrive(); else {
+        const last = this.path.length === 1, lane = last || this.place === 'maison' ? 0 : this.lane * 0.7, dx = t.x - this.pos.x, dz = t.z + (Math.abs(dx) > 2 ? lane : 0) - this.pos.z, l = Math.hypot(dx, dz);
+        if (l < (last ? 0.12 : 0.6)) { this.path.shift(); if (!this.path.length) this.arrive(); }
+        else {
+          const h = Math.atan2(dx, dz); let steer = h;
+          for (const o of [...this.g.npcs.list.filter((n) => n !== this && !n.hidden && n.act !== 'sit').map((n) => n.pos), pl]) { // évite les autres piétons
+            const ox = o.x - this.pos.x, oz = o.z - this.pos.z, od = Math.hypot(ox, oz); if (od > 1.7 || l < 1.2) continue; const a = wrap(Math.atan2(ox, oz) - h); if (Math.abs(a) < 0.9) steer += (a > 0 ? -1 : 1) * (1.7 - od) * 0.75;
+          }
+          this.facing += wrap(steer - this.facing) * (1 - Math.exp(-dt * 6)); v = this.speed * (last ? Math.min(1, 0.35 + l) : 1);
+          if (d < 0.62 && Math.abs(wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing)) < 1) { v = 0; this.stuck += dt; if (this.stuck > 2) { this.stuck = -6; this.say('Pardon, je voudrais passer.'); } }
+          const dir = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)); this.pos.addScaledVector(dir, v * dt);
+          if (this.place === 'maison' && this.path.length <= 1) { const door = this.home().hinge!; if (!door.open) door.toggle(); }
+        }
+      }
+    } else if (this.act === 'stand' && this.pause <= 0) { if (this.place === 'balade') this.go('balade'); else { this.pause = 5 + Math.random() * 6; if (this.char.playing !== 'cell_phone_textmessage') this.yaw0 = Math.random() * 6; } }
+    // Hauteur du sol
+    if (this.act !== 'sit') { const gy = this.g.physics.groundY(this.pos.x, this.pos.z, 1.2); if (gy !== null) this.y += (gy - this.y) * (1 - Math.exp(-dt * 12)); }
+    // Se tourne vers toi quand il te parle
+    const facingYou = this.act !== 'sit' && this.act !== 'walk' && (this.greet > 0 || this.anger > 0) || (this.act === 'walk' && this.pause > 0 && this.greet > 0); if (facingYou) this.facing += wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing) * (1 - Math.exp(-dt * 5)); else if (this.act === 'chat' && this.wantFace !== null) this.facing += wrap(this.wantFace - this.facing) * (1 - Math.exp(-dt * 4));
+    const C = this.char, friends = this.act === 'chat' ? this.g.npcs.list.filter((n) => n !== this && n.act === 'chat' && n.pos.distanceTo(this.pos) < 2.5) : [];
+    C.lookAt = d < (this.greet > 0 ? 8 : 3.4) ? this.g.player.char.headPos() : friends.length ? friends[Math.floor(this.g.clock.minutes / 7) % friends.length].char.headPos() : null;
+    if (this.act !== 'sit') {
+      if (this.anger > 0) C.play('gestic_talk_angry_02', 0.3); else if (this.gestT > 0) C.play('gestic_talk_neutral_01', 0.3);
+      else if (v > 0.1) { C.play('walk_neutral_01', 0.25); C.speed(v / C.natural / C.look.height); }
+      else if (this.act === 'chat' && friends.length) { const turn = Math.floor(this.g.clock.minutes / 9) % (friends.length + 1), me = [this, ...friends].map((n) => n.p.id).sort().indexOf(this.p.id); C.play(turn === me ? (this.p.id.length % 2 ? 'gestic_talk_relaxed_01' : 'gestic_talk_neutral_02') : 'idle_breathe_01', 0.5); if (turn === me && Math.random() < dt * 0.12 && d < 12) this.say(pick(['Tu sais pas la meilleure ?', 'Et là, il m’a dit non !', 'Franchement, c’est n’importe quoi.', 'Haha, je te jure !', 'Il paraît qu’on va agrandir la rue.'])); }
+      else C.play(this.place === 'jardin' || this.place === 'balade' ? (Math.floor(this.yaw0) % 2 ? 'cell_phone_textmessage' : 'idle_breathe_01') : 'idle_breathe_01', 0.4);
+    }
+    const r = C.root; r.position.set(this.pos.x, this.y, this.pos.z); r.rotation.y = this.facing; this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.y + 0.86, z: this.pos.z }); this.aim.set(this.pos.x, this.y + (this.act === 'sit' ? 1.1 : 1.4), this.pos.z);
+    if (d < 45 || this.g.frame % 4 === 0) C.update(d < 45 ? dt : dt * 4);
+  }
+  snapY() { this.y = this.g.physics.groundY(this.pos.x, this.pos.z, 1.2) ?? 0; }
+}
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
+export class Npcs {
+  list: Npc[] = []; paths = new Paths();
+  constructor(private g: Game) {
+    const P = this.paths, xs = [-43, -30, -16, -3, 7.2, 22, 40], n = xs.map((x) => P.add(x, 20.5)), s = xs.map((x) => P.add(x, 31)); // les 14 premiers = trottoirs
+    for (let i = 1; i < xs.length; i++) { P.link(n[i - 1], n[i]); P.link(s[i - 1], s[i]); } P.link(n[4], s[4]);
+    const en = P.add(57.5, 20.5), es = P.add(57.5, 31); P.link(n[6], en); P.link(s[6], es);
+    const a = P.add(4.5, 31), a2 = P.add(4.5, 36), a3 = P.add(4.5, 41.5), l = P.add(0.5, 41.6), r = P.add(8.2, 41.6); P.link(a, s[4]); P.link(a, s[3]); P.link(a, a2); P.link(a2, a3); P.link(a3, l); P.link(a3, r);
+    for (const h of g.street.homes.values()) { const g1 = P.add(h.path.x, h.path.z), side = h.path.z < 25 ? n : s; let k = 0; while (k < xs.length - 2 && xs[k + 1] < h.path.x) k++; P.link(g1, side[k]); P.link(g1, side[k + 1]); const g2 = P.add(h.door.x, h.facing ? h.door.z - 2 : h.door.z + 2); P.link(g1, g2); }
+    PEOPLE.forEach((p, i) => { const n = new Npc(g, p, P, i); if (p.life) n.life = new Life(g, n, g.homes, p.life); this.list.push(n); });
+  }
+  byCollider(h: number) { return this.list.find((n) => n.col.handle === h) ?? null; }
+  isHome(homeId: string) { return this.list.some((n) => n.p.home === homeId && n.place === 'maison' && (n.life ? n.life.inside && !n.life.asleep : n.hidden)); }
+  sync() { this.list.forEach((n) => n.go(n.slot(), true)); }
+  private quietT = 0;
+  /** Bruit ou lancer : ceux qui sont près et qui te voient réagissent. */
+  noise(at: THREE.Vector3, i: Item, thrown = false) {
+    const now = performance.now(); if (now < this.quietT) return; const n = this.list.filter((k) => !k.hidden && k.pos.distanceTo(at) < 9 && k.sees(this.g.player.pos.clone().setY(this.g.player.pos.y + 1.2), 12)).sort((a, b) => a.pos.distanceTo(at) - b.pos.distanceTo(at))[0]; if (!n) return;
+    this.quietT = now + 7000; n.startled(i, thrown);
+  }
+  update(dt: number) {
+    this.list.forEach((n) => n.update(dt));
+    for (const i of this.g.things.items) { // un objet lancé touche quelqu'un ?
+      if (i.held || i.eaten || i.body.isSleeping()) continue; const v = i.body.linvel(); if (Math.hypot(v.x, v.y, v.z) < 3) continue;
+      for (const n of this.list) if (!n.hidden && Math.hypot(n.pos.x - i.aim.x, n.pos.z - i.aim.z) < (i.heavy ? Math.min(1, i.radius + 0.25) : 0.5) && i.aim.y < 2.1 && !n.cool) { n.cool = true; setTimeout(() => (n.cool = false), 2000); n.hitBy(i); }
+    }
+  }
+}
+export interface Npc { cool?: boolean }

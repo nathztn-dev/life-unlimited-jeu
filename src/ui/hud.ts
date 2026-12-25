@@ -1,0 +1,28 @@
+// Affichage par-dessus le jeu : heure, besoins, point de visée, bulles de dialogue, messages.
+import * as THREE from 'three';
+import { NEEDS, type Needs } from '../systems/needs';
+import type { Clock } from '../core/clock';
+
+const el = (cls: string, parent: HTMLElement, tag = 'div') => { const e = document.createElement(tag); e.className = cls; parent.appendChild(e); return e; };
+export class Hud {
+  root = el('hud', document.body);
+  private time = el('time', this.root); private place = el('place', this.root); private needs = el('needs', this.root); private toasts = el('toasts', this.root); private keys = el('keys', this.root); private dot = el('dot', this.root); private fadeEl = el('fade', document.body);
+  private bars: HTMLElement[] = []; private bubbles = new Map<object, { e: HTMLElement; t: number; who: { char: { headPos(): THREE.Vector3 }; hidden: boolean } }>(); private lastHint = 0; private keyText = '';
+  constructor() { for (const [, label] of NEEDS) { const r = el('need', this.needs); el('lbl', r).textContent = label; this.bars.push(el('fill', el('bar', r))); } }
+  show(v: boolean) { this.root.classList.toggle('on', v); }
+  toast(t: string) { const e = el('toast', this.toasts); e.textContent = t; setTimeout(() => e.classList.add('out'), 3600); setTimeout(() => e.remove(), 4200); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove(); }
+  hint(t: string) { if (performance.now() - this.lastHint > 6000) { this.lastHint = performance.now(); this.toast(t); } }
+  setPlace(t: string) { if (this.place.textContent !== t) { this.place.textContent = t; this.place.classList.remove('pop'); void this.place.offsetWidth; this.place.classList.add('pop'); } }
+  setKeys(k: [string, string][]) { const h = k.map(([a, b]) => `<span><kbd>${a}</kbd>${b}</span>`).join(''); if (h !== this.keyText) this.keys.innerHTML = this.keyText = h; }
+  /** Le point au centre : il s'agrandit quand on vise quelque chose d'utilisable. */
+  setAim(on: boolean) { this.dot.classList.toggle('hit', on); }
+  bubble(who: { char: { headPos(): THREE.Vector3 }; hidden: boolean; p: { name: string }; mem: { talks: number } }, t: string) {
+    let b = this.bubbles.get(who); if (!b) this.bubbles.set(who, (b = { e: el('bubble', this.root), t: 0, who })); b.t = 2.6 + t.length * 0.055; b.e.innerHTML = ''; const n = el('who', b.e); n.textContent = who.p.name; el('txt', b.e).textContent = t;
+  }
+  fade(v: boolean, text = '') { this.fadeEl.textContent = text; this.fadeEl.classList.toggle('on', v); }
+  update(dt: number, clock: Clock, needs: Needs, cam: THREE.Camera, player: THREE.Vector3) {
+    const t = `${clock.dayName}  ${clock.label}`; if (this.time.textContent !== t) this.time.textContent = t;
+    NEEDS.forEach(([n], i) => { const v = Math.round(needs.get(n)); if (this.bars[i].dataset.v !== String(v)) { this.bars[i].dataset.v = String(v); this.bars[i].style.width = v + '%'; this.bars[i].classList.toggle('low', v < 22); } });
+    for (const [k, b] of this.bubbles) { b.t -= dt; const h = b.who.char.headPos(), d = h.distanceTo(player); if (b.t < 0 || b.who.hidden) { b.e.remove(); this.bubbles.delete(k); continue; } h.y += 0.36; const s = h.project(cam), vis = s.z < 1 && d < 16; b.e.style.opacity = vis ? String(Math.min(1, b.t * 3)) : '0'; b.e.style.transform = `translate(${((s.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-s.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${THREE.MathUtils.clamp(1.15 - d * 0.035, 0.65, 1).toFixed(2)})`; }
+  }
+}

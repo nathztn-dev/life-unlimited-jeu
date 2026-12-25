@@ -1,0 +1,55 @@
+// Affichage : moteur WebGL + effets (occlusion ambiante, halo lumineux, anti-crénelage, tons façon cinéma).
+import * as THREE from 'three';
+import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, SMAAPreset, HueSaturationEffect, BrightnessContrastEffect } from 'postprocessing';
+import { N8AOPostPass } from 'n8ao';
+
+export type Quality = 'basse' | 'moyenne' | 'haute';
+
+export class View {
+  gl: THREE.WebGLRenderer;
+  camera = new THREE.PerspectiveCamera(62, 1, 0.06, 420);
+  scene = new THREE.Scene();
+  private composer!: EffectComposer;
+  quality: Quality = 'moyenne';
+
+  constructor(public canvas: HTMLCanvasElement) {
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false });
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = THREE.PCFShadowMap;
+    this.gl.info.autoReset = false;
+    addEventListener('resize', () => this.resize());
+  }
+
+  get gpuName() {
+    const g = this.gl.getContext(), ext = g.getExtension('WEBGL_debug_renderer_info');
+    return String(ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER));
+  }
+
+  setQuality(q: Quality) {
+    this.quality = q;
+    this.composer?.dispose();
+    this.composer = new EffectComposer(this.gl, { frameBufferType: THREE.HalfFloatType, multisampling: q === 'haute' ? 4 : 0 });
+    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    if (q !== 'basse') {
+      const ao = new N8AOPostPass(this.scene, this.camera, innerWidth, innerHeight);
+      Object.assign(ao.configuration, { aoRadius: 1.1, distanceFalloff: 0.7, intensity: 3.6, halfRes: q === 'moyenne', gammaCorrection: false });
+      ao.setQualityMode(q === 'haute' ? 'Medium' : 'Low');
+      this.composer.addPass(ao as never);
+    }
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX });
+    const look = [new BrightnessContrastEffect({ brightness: 0.015, contrast: 0.1 }), new HueSaturationEffect({ saturation: 0.16 })];
+    const fx = q === 'basse' ? [tone, ...look] : [new BloomEffect({ intensity: 0.55, luminanceThreshold: 1.1, luminanceSmoothing: 0.4, mipmapBlur: true, radius: 0.72 }), tone, ...look, new VignetteEffect({ offset: 0.28, darkness: 0.42 })];
+    this.composer.addPass(new EffectPass(this.camera, ...fx));
+    this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: q === 'haute' ? SMAAPreset.HIGH : SMAAPreset.MEDIUM })));
+    this.resize();
+  }
+
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.gl.setPixelRatio(this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio));
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.composer?.setSize(w, h);
+  }
+
+  render(dt: number) { this.gl.info.reset(); this.composer.render(dt); }
+}

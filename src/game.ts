@@ -1,0 +1,190 @@
+// Chef d'orchestre : crée le monde, relie tous les systèmes et fait tourner la boucle du jeu.
+import * as THREE from 'three';
+import { Assets } from './core/assets';
+import { Clock } from './core/clock';
+import { Input } from './core/input';
+import { Physics } from './core/physics';
+import { Save, type SaveData } from './core/save';
+import { Sound } from './core/audio';
+import { Lighting } from './render/lighting';
+import { Sky } from './render/sky';
+import { View } from './render/renderer';
+import { Things, type Interactable, type Item } from './world/things';
+import { House, roomAt, type Room } from './world/house';
+import { Street } from './world/street';
+import { Homes } from './world/homes';
+import { Player } from './entities/player';
+import { Npcs } from './entities/npc';
+import { Needs } from './systems/needs';
+import { Hud } from './ui/hud';
+import { AVATARS, Menu, type Settings } from './ui/menu';
+import { PEOPLE } from './data/people';
+import type { Look } from './entities/character';
+
+const PROPS = 'alarm_clock_01 bananas binder_notebook book_encyclopedia_set_01 boombox brass_pan_01 brass_pot_01 bush cardboard_box_01 carrot_cake ceramic_vase_02 ceramic_vase_04 classic_laptop concrete_cat_statue concrete_road_barrier covered_car croissant desk_lamp_arm_01 dining_chair_02 dining_table drawer_cabinet electric_stove exterior_aircon_unit fancy_picture_frame_01 fire_hydrant food_apple_01 food_avocado_01 football gamepad gaming_console garden_gnome hanging_picture_frame_01 hanging_picture_frame_02 jacaranda jug_01 lemon metal_trash_can mid_century_lounge_chair modern_arm_chair_01 modern_ceiling_lamp_01 modern_coffee_table_01 modern_wooden_cabinet multi_cleaner_bottle outdoor_table_chair_set_01 painted_wooden_chair_01 planter_box_01 planter_pot_clay plastic_thermos potted_plant_01 potted_plant_02 potted_plant_04 rubber_duck_toy side_table_01 small_wooden_table_01 sofa_02 standing_picture_frame_01 steel_frame_shelves_01 steel_frame_shelves_03 street_lamp_01 throw_pillows_01 trashbag utility_box_01 vintage_electric_kettle vintage_microwave wall_clock water_manhole_cover wicker_basket_01 wicker_basket_02 wooden_bowl_01 wooden_crate_01 wooden_cutting_board wooden_display_shelves_01 wooden_picnic_table wooden_table_02 Ukulele_01'.split(' ');
+
+export class Game {
+  assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
+  view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; player!: Player; npcs!: Npcs; menu!: Menu;
+  needs = new Needs((t) => this.hud.toast(t));
+  look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
+  settings: Settings = { quality: 'moyenne', volume: 0.7, sens: 1 };
+  money = 40; mode: 'title' | 'play' | 'pause' | 'wardrobe' | 'sleep' = 'title'; room: Room | null = null; frame = 0; target: Interactable | null = null;
+  private last = 0; private saveT = 0; private foodDay = 1; private fun = 0; private inside = true; private slow = 0; private frames = 0; private yaw = 0; private pendingTheft: Item | null = null;
+
+  constructor(canvas: HTMLCanvasElement) { this.view = new View(canvas); this.input = new Input(canvas); }
+
+  async start() {
+    try { Object.assign(this.settings, JSON.parse(localStorage.getItem('life-unlimited-reglages') ?? '{}')); } catch { /* réglages par défaut */ }
+    let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) this.look = save.look;
+    this.menu = new Menu({ play: () => this.play(), tidy: () => { this.player.stand(); this.things.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); location.reload(); }, settings: (s) => this.applySettings(s), look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe() }, this.settings, { ...this.look });
+    this.assets.onProgress = (d, t) => this.menu.progress(`Construction de la ville… ${Math.round((d / t) * 100)} %`);
+    this.assets.anisotropy = Math.min(8, this.view.gl.capabilities.getMaxAnisotropy());
+    const [phys] = await Promise.all([Physics.create(), this.assets.load(PROPS, [...new Set([...AVATARS, ...PEOPLE.map((p) => p.look.avatar)])])]);
+    this.physics = phys; const scene = this.view.scene;
+    this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
+    this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); phys.step(1 / 60);
+    this.player = new Player(this); this.npcs = new Npcs(this);
+    const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
+    for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
+    for (const i of this.things.items) i.rest();
+    this.things.onNoise = (p, i) => this.npcs?.noise(p, i);
+    for (const i of this.things.items) if (!i.heavy) this.things.add({ id: 'objet-' + i.id, pos: i.aim, reach: 1.75, label: () => (i.eaten || i.held || !this.player.free || this.player.held ? null : 'Prendre ' + i.kind.label), use: () => this.player.take(i) });
+    await this.assets.ready(); this.light.bind(); this.bindChar(this.player.char.mats, true);
+    this.applySettings(this.settings);
+    if (save) this.load(save); else this.wakeInBed();
+    this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
+    this.menu.ready(!!save, this.view.gpuName); this.last = performance.now(); this.view.gl.setAnimationLoop((t) => this.loop(t));
+    addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); if (this.mode === 'play') this.pause(); } });
+    this.input.onLockLost = () => { if (this.mode === 'play') this.pause(); };
+  }
+  private noSave = false;
+  private inRobe = false;
+  /** Peignoir (après la douche) ou vêtements normaux. */
+  robe(on: boolean) { this.inRobe = on; this.player.char.setLook({ ...this.player.char.look, robe: on ? '#dfe3e2' : null }); }
+  private bindChar(mats: THREE.MeshStandardMaterial[], inside: boolean) { mats.forEach((m) => this.light.bindInside(m, inside)); }
+  private wakeInBed() { this.player.lie(this.house.bed.head.clone(), 0, this.house.bed.exit); this.player.camYaw = -0.62; this.player.camPitch = 0.3; }
+
+  applySettings(s: Settings) {
+    this.settings = s; this.sound.setVolume(s.volume); this.input.sensitivity = s.sens;
+    if (this.sky && this.view.quality + '!' !== this.applied) { this.applied = s.quality + '!'; this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); }
+    if (this.sky && s.quality !== this.view.quality) { this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); }
+    try { localStorage.setItem('life-unlimited-reglages', JSON.stringify(s)); } catch { /* rien */ }
+  }
+  private applied = '';
+
+  // ---------- États du jeu ----------
+  play() { const first = this.mode === 'title'; this.mode = 'play'; this.menu.show(false); this.hud.show(true); this.sound.start(); this.input.enabled = true; this.input.lock(); this.view.canvas.focus(); if (first && this.player.state === 'lie') this.hud.toast('Bonjour ! Avance pour sortir du lit.'); }
+  pause() { this.mode = 'pause'; this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.show(true, true); this.hud.show(false); this.save(); }
+  openWardrobe() { this.robe(false); this.mode = 'wardrobe'; this.player.stand(); this.input.enabled = false; this.input.unlock(); this.player.orbit = true; this.player.vel.set(0, 0, 0); this.player.warp(this.house.bed.front, -Math.PI / 2 - 0.35); this.player.camYaw = -Math.PI / 2 - 0.2; this.player.camPitch = 0.1; this.player.char.play('idle_breathe_01'); this.menu.wardrobe(true, this.look); this.hud.show(false); }
+  closeWardrobe() { this.menu.wardrobe(false); this.player.orbit = false; this.save(); this.mode = 'title'; this.play(); }
+
+  sleep() {
+    if (this.mode !== 'play') return; this.mode = 'sleep'; this.input.enabled = false; const h = this.clock.hour, night = h > 19 || h < 6, mins = night ? (((7 + 24 - h) % 24) || 24) * 60 : 120;
+    this.hud.fade(true, night ? 'Tu dors…' : 'Petite sieste…');
+    setTimeout(() => { this.skip(mins, true); this.save(); this.hud.fade(false); this.mode = 'play'; this.input.enabled = true; this.hud.toast(night ? 'Bien dormi ! On est ' + this.clock.dayName.toLowerCase() + '.' : 'Ça fait du bien.'); }, 1700);
+  }
+  skip(mins: number, asleep = false) { this.clock.minutes += mins; this.needs.update(mins, asleep ? { energie: 0, plaisir: 0, social: 0.3, faim: 0.6, vessie: 0.6 } : {}); if (asleep) this.needs.add('energie', mins * 0.22); this.npcs.sync(); this.restock(); }
+  /** Chaque matin, la nourriture revient. */
+  private restock() { if (this.clock.day !== this.foodDay && this.clock.hour >= 5) { this.foodDay = this.clock.day; for (const i of this.things.items) if (i.kind.food && i.eaten && !i.broken) i.restore(); } }
+
+  knock(homeId: string) { this.sound.knock(); if (homeId === this.homes.id) { setTimeout(() => this.homes.knock(), 1100); return; } const n = this.npcs.list.find((x) => x.p.home === homeId)!; setTimeout(() => { if (!n.knock()) this.hud.toast('Personne ne répond.'); }, 1100); }
+
+  onTake(i: Item) { if (i.kind.owner) { this.pendingTheft = i; if (!this.npcs.list.some((n) => n.sees(i.aim.clone().setY(1), 18) && n.witness(i))) this.hud.toast("Ce n'est pas à toi… personne ne t'a vu, pour l'instant."); } }
+  /** Lancer quelque chose devant des habitants ne passe pas inaperçu. */
+  onThrow(i: Item) { this.npcs.noise(i.aim, i, true); }
+  /** Un objet volé remis à sa place est pardonné (en partie). */
+  private checkReturn() {
+    const i = this.pendingTheft; if (!i || i.held) return; if (i.obj.position.distanceTo(i.spawn) < 1.6 && Math.abs(i.body.linvel().y) < 0.1) { this.pendingTheft = null; let k = false; for (const n of this.npcs.list) { const j = n.mem.stole.indexOf(i.id); if (j >= 0) { n.mem.stole.splice(j, 1); n.feel(12); k = true; } } this.hud.toast(k ? 'Tu as rendu ' + i.kind.label + '. On te pardonne à moitié.' : 'Remis à sa place. Ni vu ni connu.'); }
+  }
+
+  useHeld() {
+    const i = this.player.held; if (!i) return; const k = i.kind;
+    if (k.food) { this.player.drop(); i.consume(); this.needs.add('faim', k.food); if (k.drink) this.needs.add('vessie', -14); this.sound.eat(); this.hud.toast(k.drink ? 'Ça désaltère.' : 'Miam !'); if (k.drink) setTimeout(() => i.restore(), 60000); }
+    else if (k.play === 'ukulele') { this.sound.pluck(Math.floor(Math.random() * 6)); this.needs.add('plaisir', 1.5); } else if (k.play === 'duck') { this.sound.tone(900, 0.18, 0.12, 'square', 1500); this.needs.add('plaisir', 0.5); }
+  }
+
+  // ---------- Boucle ----------
+  private loop(t: number) {
+    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw);
+    this.tick(dt); this.view.render(dt); this.input.endFrame();
+  }
+  /** Si l'ordinateur peine, on propose de baisser la qualité (sans l'imposer). */
+  private watchSpeed(raw: number) { if (this.mode !== 'play') return; this.frames++; if (raw > 0.045) this.slow++; if (this.frames >= 300) { if (this.slow > 180 && this.view.quality !== 'basse') this.hud.toast('Le jeu rame ? Baisse la qualité graphique dans le menu (Échap).'); this.frames = this.slow = 0; if (performance.now() > 60000) this.frames = -5000; } }
+
+  tick(dt: number, force = false) {
+    this.frame++; const live = this.mode === 'play' || force, p = this.player;
+    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, p.running ? { energie: 3 } : {}); this.restock(); this.controls(); }
+    if (this.mode === 'title') { this.yaw += dt; }
+    if (live || this.mode === 'wardrobe') { p.update(dt); for (const d of this.things.doors) d.update(dt); if (live) this.npcs.update(dt); this.physics.step(dt); this.things.update(dt, p.pos); }
+    p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z);
+    if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
+    const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
+    this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); this.house.update(dt); this.homes.update(dt); this.street.update(dt, this.clock.hour);
+    if (this.house.music.on && inside) this.needs.add('plaisir', dt * 0.1); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon') || p.seatId === 'ordi')) this.needs.add('plaisir', dt * 0.7); if (p.state === 'sit') this.needs.add('energie', dt * 0.06);
+    const md = p.pos.distanceTo(this.house.music.pos); this.sound.update(dt, this.clock.hour, inside, this.house.music.on ? Math.max(0, 1 - md / 11) : 0, this.sky.cloud);
+    this.hud.setPlace(this.room?.name ?? (p.pos.z < 19 && p.pos.x > -7.5 && p.pos.x < 17.5 ? 'Ton jardin' : p.pos.z > 33 && p.pos.x > -8 && p.pos.x < 15 ? 'Le parc' : 'Rue des Tilleuls')); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos);
+    if (live && (this.saveT += dt) > 20) { this.saveT = 0; this.save(); }
+    if (this.frame % 30 === 0) this.checkReturn();
+  }
+
+  private controls() {
+    const I = this.input, p = this.player; this.target = this.findTarget();
+    const heavy = p.held || !p.free ? null : this.aimFurniture(); this.hud.setAim(!!this.target || !!heavy);
+    if (!this.tipped && p.free && (heavy || this.target?.on)) { this.tipped = true; this.hud.toast('Garde le clic appuyé sur un meuble pour le soulever.'); }
+    // Clic : on agit sur ce que vise le point. Objet en main : clic = poser, clic droit = lancer. E reste possible.
+    // Meuble : clic = le soulever. S'il a déjà une action (s'asseoir, allumer...), clic court = l'action, clic long = le soulever.
+    if (this.press) {
+      this.press.t += 1; const P = this.press, long = (P.mouse ? I.clickMs : performance.now() - P.at) > 380;
+      if (long) { this.press = null; p.take(P.lift); } else if (!I.is('Mouse0', 'KeyE')) { this.press = null; P.tap.use(); }
+    }
+    else if (I.hit('Mouse2') && p.held) p.drop(true);
+    else if ((I.hit('Mouse0') || I.hit('KeyE')) && !p.held && this.target?.on && p.free && !this.target.on.held && !this.target.on.eaten) this.press = { mouse: I.hit('Mouse0'), at: performance.now(), t: 0, tap: this.target, lift: this.target.on };
+    else if ((I.hit('Mouse0') || I.hit('KeyE')) && !this.target && heavy) p.take(heavy);
+    else if (I.hit('Mouse0') || I.hit('KeyE')) { if (p.held) { if (this.target && !this.target.id.startsWith('objet-')) this.target.use(); else p.drop(); } else if (this.target) this.target.use(); else if (I.hit('KeyE') && (p.state === 'sit' || p.state === 'lie')) p.getUp(); }
+    if (I.hit('KeyR')) p.rotateHeld();
+    if (I.hit('KeyF')) { if (p.state === 'lie') this.sleep(); else this.useHeld(); }
+    if (I.hitRaw('Escape') && this.mode === 'play') this.pause();
+    const k: [string, string][] = []; const h = p.held;
+    if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') k.push(['E', 'Se lever']);
+    else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
+  }
+
+  private tipped = false;
+  private press: { mouse: boolean; at: number; t: number; tap: Interactable; lift: Item } | null = null;
+  /** Le meuble exactement sous le point, à portée de bras. */
+  private aimFurniture(): Item | null {
+    const p = this.player, cam = this.view.camera.position, h = this.physics.pick(cam, p.camDir(), 5); if (!h) return null;
+    const i = this.things.byCollider(h.handle); if (!i || !i.heavy || i.eaten) return null; const at = cam.clone().addScaledVector(p.camDir(), h.d); return Math.hypot(at.x - p.pos.x, at.z - p.pos.z) < 1.5 && at.y < p.pos.y + 2.4 ? i : null;
+  }
+
+  /** Taille (en mètres) de la zone à viser autour de chaque chose. */
+  private aimSize(t: Interactable) {
+    const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (id === 'lit' || id === 'armoire') return 0.8; if (/^(porte-|frigo|toquer-|npc-|tv|douche|banc|limite)/.test(id)) return 0.5; if (id.startsWith('assise-') || id === 'toilettes') return 0.35;
+    return 0.22;
+  }
+
+  /** Choisit la chose que tu regardes, à portée de main, sans mur entre les deux. */
+  private findTarget() {
+    const p = this.player, cam = this.view.camera, look = p.camDir(), chest = p.pos.clone(); chest.y += p.state === 'lie' ? 0.6 : 1.15; let best: Interactable | null = null, score = Infinity;
+    const found: [number, Interactable][] = []; for (const t of this.things.list) { const d = Math.hypot(t.pos.x - chest.x, t.pos.z - chest.z), dy = Math.abs(t.pos.y - chest.y), reach = t.reach ?? 1.7; if (d > reach || dy > 1.35) continue; if (d > 0.45 && (t.pos.x - chest.x) * look.x + (t.pos.z - chest.z) * look.z < -0.1) continue; /* derrière toi */ const to = t.pos.clone().sub(cam.position), l = to.length(), a = Math.acos(THREE.MathUtils.clamp(to.dot(look) / l, -1, 1)); const size = this.aimSize(t), max = Math.atan2(size, l) + 0.035; if (a > max) continue; const s = a / max + size * 1.5; // à égalité, le plus petit gagne
+      if (s < score && t.label()) found.push([s, t]); }
+    found.sort((a, b) => a[0] - b[0]);
+    for (const [s, t] of found) { if (t.sight !== false) { const d = t.pos.clone().sub(chest), l = d.length(), r = this.physics.ray(chest, d.normalize(), l, 1); if (r !== null && r < l - 0.38) continue; } best = t; score = s; break; }
+    return best;
+  }
+
+  // ---------- Sauvegarde ----------
+  save() {
+    if (this.noSave || this.mode === 'title') return; const p = this.player, out = p.safePos;
+    Save.write({ v: 2, minutes: this.clock.minutes, money: this.money, look: this.look, needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
+  }
+  private load(s: SaveData) {
+    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
+    for (const l of this.light.lamps) if (l.id in s.lamps) l.on = s.lamps[l.id]; this.house.tv.on = !!s.lamps.tv; for (const d of this.things.doors) if (d.id in s.doors) d.set(s.doors[d.id]);
+    for (const i of this.things.items) { const k = s.items[i.id]; if (!k) continue; if (i.fixed) i.free(); i.place(new THREE.Vector3(...(k.p as [number, number, number])), new THREE.Quaternion(...(k.q as [number, number, number, number]))); if (k.eaten) { i.broken = !!k.broken; if (i.broken) i.kind.onBreak?.(); i.consume(); } } for (const n of this.npcs.list) if (s.people[n.p.id]) n.mem = s.people[n.p.id];
+    this.homes.invited = this.homes.inside(this.player.pos);
+    this.pendingTheft = this.things.items.find((i) => i.kind.owner && i.obj.position.distanceTo(i.spawn) > 1.6) ?? null;
+  }
+}

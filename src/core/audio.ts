@@ -1,0 +1,94 @@
+// Tous les sons sont fabriqués en direct (aucun fichier audio).
+export class Sound {
+  private ctx?: AudioContext;
+  private master!: GainNode;
+  private noise!: AudioBuffer;
+  private wind!: GainNode; private windFilter!: BiquadFilterNode;
+  private shower!: GainNode;
+  private birdT = 2; private cricketT = 1; private songT = 0; private songI = 0;
+  volume = 0.7;
+
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    try { this.ctx = new AudioContext(); } catch { return; }
+    const c = this.ctx;
+    this.master = c.createGain(); this.master.gain.value = this.volume; this.master.connect(c.destination);
+    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    [this.wind, this.windFilter] = this.loop('lowpass', 420, 0);
+    [this.shower] = this.loop('highpass', 1800, 0);
+  }
+  setVolume(v: number) { this.volume = v; if (this.ctx) this.master.gain.value = v; }
+  private loop(type: BiquadFilterType, freq: number, gain: number): [GainNode, BiquadFilterNode] {
+    const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = gain;
+    s.connect(f).connect(g).connect(this.master); s.start();
+    return [g, f];
+  }
+  private burst(freq: number, q: number, dur: number, vol: number, type: BiquadFilterType = 'bandpass', delay = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; f.type = type; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + dur);
+  }
+  tone(freq: number, dur: number, vol: number, type: OscillatorType = 'sine', to = freq, delay = 0) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime + delay, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  step(surface: 'wood' | 'tile' | 'grass' | 'street', run: boolean) {
+    const v = run ? 0.3 : 0.16;
+    if (surface === 'wood') { this.burst(170, 1.2, 0.12, v * 1.6); this.burst(900, 1, 0.04, v * 0.3); }
+    else if (surface === 'tile') { this.burst(520, 1, 0.07, v); this.burst(2400, 1, 0.03, v * 0.4); }
+    else if (surface === 'grass') this.burst(2600, 0.6, 0.16, v * 0.45);
+    else { this.burst(320, 0.8, 0.09, v); this.burst(3000, 0.8, 0.05, v * 0.25); }
+  }
+  door(open: boolean) { this.burst(1500, 4, 0.05, 0.3); this.tone(open ? 190 : 240, 0.35, 0.02, 'sawtooth', open ? 260 : 170); if (!open) this.burst(120, 1, 0.18, 0.8, 'bandpass', 0.38); }
+  knock() { for (let i = 0; i < 3; i++) this.burst(240, 3, 0.09, 1, 'bandpass', i * 0.22); }
+  click() { this.burst(2600, 2, 0.03, 0.35); }
+  pick() { this.burst(900, 1, 0.06, 0.2); }
+  smash() { this.burst(5200, 0.8, 0.28, 0.5); this.burst(2600, 1.5, 0.16, 0.4); for (let i = 0; i < 6; i++) this.tone(2400 + Math.random() * 3200, 0.12, 0.06, 'triangle', 2000, 0.03 + Math.random() * 0.25); }
+  thud(v: number) { this.burst(150, 1, 0.15, Math.min(0.7, v * 0.12)); }
+  eat() { for (let i = 0; i < 4; i++) this.burst(1300, 1.5, 0.07, 0.3, 'bandpass', i * 0.23); }
+  whoosh() { this.burst(700, 0.7, 0.2, 0.3); }
+  flush(v = 1) { if (v > 0.02) this.burst(500, 0.5, 2.2, 0.5 * v, 'lowpass'); }
+  brush(v: number) { if (v > 0.02) this.burst(3200, 0.8, 0.22, 0.12 * v); }
+  sizzle(v: number) { if (v > 0.02) this.burst(5200, 0.6, 0.45, 0.07 * v); }
+  munch(v: number) { this.burst(1300, 1.5, 0.07, 0.14 * v); }
+  snore(v: number) { if (v > 0.02) { this.tone(85, 1.1, 0.05 * v, 'sawtooth', 62); this.burst(400, 0.7, 1, 0.05 * v, 'lowpass', 1.6); } }
+  /** Petit air siffloté (toilettes, douche). */
+  whistle(v: number, k: number) { if (v < 0.02) return; const a = [[784, 880, 988, 784], [988, 1047, 1175, 988], [1175, 1319, 1175, 1047], [988, 880, 784, 587]][k % 4]; a.forEach((f, i) => this.tone(f, 0.26, 0.035 * v, 'sine', f * 1.01, i * 0.3)); }
+  pluck(i: number) { const n = [392, 440, 523, 587, 659, 784]; this.tone(n[i % 6], 0.9, 0.14, 'triangle'); this.tone(n[i % 6] * 2, 0.4, 0.04, 'triangle'); }
+  voice(pitch: number, syllables: number) { for (let i = 0; i < syllables; i++) this.tone(pitch * (0.9 + Math.random() * 0.25), 0.09, 0.035, 'sawtooth', pitch * (0.85 + Math.random() * 0.2), i * 0.13); }
+  setShower(on: number) { if (this.ctx) this.shower.gain.setTargetAtTime(on * 0.12, this.ctx.currentTime, 0.2); }
+
+  /** Ambiance : vent, oiseaux le jour, grillons la nuit, étouffés à l'intérieur. music = volume du poste (0 à 1). */
+  update(dt: number, hour: number, inside: boolean, music: number, cloud: number) {
+    if (!this.ctx) return;
+    const muffle = inside ? 0.25 : 1, t = this.ctx.currentTime;
+    this.wind.gain.setTargetAtTime((0.025 + cloud * 0.03) * muffle, t, 0.4);
+    this.windFilter.frequency.setTargetAtTime(inside ? 200 : 380 + Math.sin(t * 0.3) * 120, t, 0.4);
+    if (hour > 6 && hour < 20 && (this.birdT -= dt) < 0) {
+      this.birdT = 1.5 + Math.random() * 5;
+      const f = 2400 + Math.random() * 1800, n = 2 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < n; i++) this.tone(f * (1 + Math.random() * 0.15), 0.08, 0.022 * muffle, 'sine', f * (0.8 + Math.random() * 0.5), i * 0.12);
+    }
+    if ((hour > 20.5 || hour < 5.5) && (this.cricketT -= dt) < 0) {
+      this.cricketT = 0.7 + Math.random() * 0.4;
+      for (let i = 0; i < 3; i++) this.tone(4300, 0.04, 0.012 * muffle, 'square', 4300, i * 0.06);
+    }
+    if (music > 0.01 && (this.songT -= dt) < 0) {
+      this.songT = 0.24;
+      const chords = [[220, 262, 330], [175, 220, 262], [262, 330, 392], [196, 247, 294]];
+      const ch = chords[Math.floor(this.songI / 8) % 4];
+      this.tone(ch[this.songI % 3] * 2, 0.3, 0.06 * music, 'triangle');
+      if (this.songI % 4 === 0) this.tone(ch[0] / 2, 0.45, 0.12 * music, 'sine');
+      if (this.songI % 2) this.burst(7000, 1, 0.03, 0.06 * music, 'highpass');
+      this.songI++;
+    }
+  }
+}

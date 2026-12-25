@@ -1,0 +1,187 @@
+// Le joueur : déplacements, caméra, objets portés, assis / couché.
+import * as THREE from 'three';
+import { Character, wrap } from './character';
+import { G, groups, RAPIER } from '../core/physics';
+import type { Game } from '../game';
+import type { Item } from '../world/things';
+import { GROUND } from '../world/street';
+
+type State = 'free' | 'sit' | 'lie' | 'busy';
+export class Player {
+  pos = new THREE.Vector3(); vel = new THREE.Vector3(); facing = 0; camYaw = Math.PI; camPitch = 0.12;
+  state: State = 'free'; seatId = ''; held: Item | null = null; char: Character;
+  private body: RAPIER.RigidBody; private col: RAPIER.Collider; private ctrl: RAPIER.KinematicCharacterController;
+  private grounded = true; private air = 0; private stepT = 0; private zoom = 1; private camDist = 2; private pivot = new THREE.Vector3(); private exit = new THREE.Vector3();
+  private busyT = 0; private busyDone: (() => void) | null = null; private idleT = 0; private pushT = 0; orbit = false; private y = 0; private shake = 0;
+  private lieYaw = 0;
+  /** Point de vue imposé (douche) : on regarde de l'extérieur, le personnage n'est pas dessiné. */
+  eye: THREE.Vector3 | null = null;
+  /** Où l'on se retrouvera en se levant. */
+  get safePos() { return this.free ? this.pos : this.state === 'busy' ? this.pos : this.exit; }
+  get free() { return this.state === 'free'; }
+  get running() { return this.speed > 2.6; }
+  get speed() { return Math.hypot(this.vel.x, this.vel.z); }
+
+  constructor(private g: Game) {
+    this.char = new Character(g.assets, g.look); g.view.scene.add(this.char.root);
+    const w = g.physics.world; this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    this.col = w.createCollider(RAPIER.ColliderDesc.capsule(0.65, 0.21).setCollisionGroups(groups(G.PLAYER, 0xffff)), this.body);
+    this.ctrl = w.createCharacterController(0.02); this.ctrl.enableAutostep(0.48, 0.08, true); this.ctrl.enableSnapToGround(0.3); this.ctrl.setApplyImpulsesToDynamicBodies(true); this.ctrl.setCharacterMass(60); this.ctrl.setMaxSlopeClimbAngle(0.8);
+  }
+
+  warp(p: THREE.Vector3, facing?: number) { this.pos.copy(p); this.y = p.y; this.vel.set(0, 0, 0); if (facing !== undefined) this.facing = facing; this.body.setTranslation({ x: p.x, y: p.y + 0.88, z: p.z }, true); this.body.setNextKinematicTranslation({ x: p.x, y: p.y + 0.88, z: p.z }); }
+
+  sit(p: THREE.Vector3, face: number, id: string) {
+    if (!this.free) return; this.drop(); this.exit.copy(this.pos); this.state = 'sit'; this.seatId = id; this.warp(new THREE.Vector3(p.x, p.y - 0.47, p.z), face); this.col.setEnabled(false);
+    this.char.play('sit_down_chair_01', 0.2, { once: true, speed: 1.5, done: () => { if (this.state === 'sit') this.char.play('sit_chair_idle_neutral_01', 0.3); } });
+  }
+  /** p = position de la tête sur le lit, yaw = orientation du lit. */
+  lie(p: THREE.Vector3, yaw = 0, instant?: THREE.Vector3) {
+    this.drop(); this.exit.copy(instant ?? this.pos); this.state = 'lie'; this.lieYaw = yaw; this.warp(p, yaw); this.col.setEnabled(false); this.char.play('idle_breathe_01', instant ? 0 : 0.3, { speed: 0.6 });
+  }
+  /** Animation pendant laquelle on attend (douche, dents...). */
+  timed(anim: string, secs: number, done: () => void) { this.drop(); this.state = 'busy'; this.busyT = secs; this.busyDone = done; this.vel.set(0, 0, 0); this.char.play(anim, 0.3); }
+  getUp() {
+    if (this.state === 'sit') {
+      const seat = this.pos.clone(), f = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)); this.state = 'busy'; this.busyT = 1.5;
+      this.char.play('sit_stand_up_chair_01', 0.15, { once: true, speed: 1.6 });
+      this.busyDone = () => { const out = seat.addScaledVector(f, 0.46); this.leave(this.fits(out) ? out : this.exit); };
+      if (this.seatId === 'wc') { this.g.sound.flush(); }
+    } else if (this.state === 'lie') this.leave(this.exit);
+  }
+  /** Remet le personnage debout tout de suite, quoi qu'il fasse. */
+  stand() { this.drop(); this.state = 'free'; this.busyT = 0; this.col.setEnabled(true); }
+  private leave(p: THREE.Vector3) { const gy = this.g.physics.groundY(p.x, p.z, 0.6 + Math.max(0, p.y)) ?? 0; this.col.setEnabled(true); this.state = 'free'; this.warp(new THREE.Vector3(p.x, gy + 0.02, p.z)); this.char.play('idle_breathe_01', 0.12); }
+  private fits(p: THREE.Vector3) {
+    const gy = this.g.physics.groundY(p.x, p.z, 0.45); if (gy === null || gy > 0.2) return false;
+    return !this.g.physics.world.intersectionWithShape({ x: p.x, y: gy + 0.95, z: p.z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.55, 0.22), undefined, groups(0xffff, G.STATIC | G.DOOR | G.ITEM));
+  }
+
+  // ---------- Objets ----------
+  take(i: Item) { if (this.held || !this.free) return; this.held = i; this.grab = 0.5; this.turn = 0; i.setHeld(true); this.pose(i); this.g.sound.pick(); this.g.onTake(i); }
+  private grab = 0; private turn = 0; private hold = new THREE.Quaternion(); private jam = 0;
+  /** Choisit comment tenir le meuble : 0 = en long devant soi, 1 = en travers, 2 = basculé sur le côté (passe les portes). */
+  private pose(i: Item) {
+    const long = i.half.x > i.half.z ? Math.PI / 2 : 0, Y = new THREE.Vector3(0, 1, 0); this.hold.identity(); if (!i.heavy) return;
+    this.hold.setFromAxisAngle(Y, long + (this.turn === 1 ? Math.PI / 2 : 0)); if (this.turn === 2) this.hold.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2));
+  }
+  /** Touche R : tourner ce qu'on porte. */
+  rotateHeld() { const i = this.held; if (!i) return; this.turn = (this.turn + 1) % 3; if (i.heavy) this.pose(i); else this.hold.setFromAxisAngle(new THREE.Vector3(0, 1, 0), (this.turn * Math.PI * 2) / 3); this.grab = 0.35; i.solid(false); }
+  /** Ralentissement selon le poids porté (1 = normal). */
+  get burden() { return this.held ? THREE.MathUtils.clamp(1.06 - this.held.mass * 0.011, 0.45, 1) : 1; }
+  drop(throwIt = false) {
+    const i = this.held; if (!i) return; const chest = this.pos.clone().setY(this.pos.y + 1.1), q = i.obj.quaternion, T = this.g.things;
+    if (!T.fits(i, i.aim, q, chest)) { // coincé dans un mur : on le ramène du bon côté
+      search: for (const r of [0, 0.25, 0.5, 0.75, 1, 1.3]) for (let k = 0; k < 12; k++) for (const up of [0, 0.25, -0.25]) { const a = this.facing + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.52, c = chest.clone().add(new THREE.Vector3(Math.sin(a) * r, up, Math.cos(a) * r)); if (T.fits(i, c, q, chest)) { i.place(c.sub(i.center.clone().applyQuaternion(q)), q.clone()); break search; } }
+    }
+    this.held = null; i.setHeld(false);
+    const d = this.camDir(); if (throwIt) { const m = i.mass, p = m < 4 ? Math.min(9, 5 + 2.2 / m) : THREE.MathUtils.clamp(6.8 - m * 0.055, 3.6, 6.4); i.body.setLinvel({ x: d.x * p, y: d.y * p + (i.heavy ? 1.7 : 2), z: d.z * p }, true); const w = i.heavy ? THREE.MathUtils.clamp(4 - m * 0.05, 1.2, 4) : 5; i.body.setAngvel({ x: d.z * w, y: w * 0.2, z: -d.x * w }, true); this.g.sound.whoosh(); this.g.onThrow(i); }
+    else i.body.setLinvel({ x: this.vel.x * 0.5, y: 0, z: this.vel.z * 0.5 }, true);
+  }
+  camDir() { const c = Math.cos(this.camPitch); return new THREE.Vector3(-Math.sin(this.camYaw) * c, -Math.sin(this.camPitch), -Math.cos(this.camYaw) * c); }
+
+  private carry(dt: number) {
+    const i = this.held; if (!i) { this.char.reach.r = this.char.reach.l = null; return; }
+    const f = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)), r = new THREE.Vector3(-f.z, 0, f.x), big = i.radius > 0.13 || i.heavy, hgt = this.char.look.height;
+    // Encombrement réel dans la position tenue : un meuble reste devant toi, sans te rentrer dedans
+    const ext = (a: THREE.Vector3) => { const v = a.clone().applyQuaternion(this.hold.clone().invert()); return Math.abs(v.x) * i.half.x + Math.abs(v.y) * i.half.y + Math.abs(v.z) * i.half.z; }, deep = i.heavy ? ext(new THREE.Vector3(0, 0, 1)) : Math.min(0.3, i.radius), tall = i.heavy ? ext(new THREE.Vector3(0, 1, 0)) : 0, wide = i.heavy ? ext(new THREE.Vector3(1, 0, 0)) : i.radius;
+    const aim = THREE.MathUtils.clamp(-this.camPitch, -0.7, 0.7), want = this.pos.clone().addScaledVector(f, (i.heavy ? 0.36 : 0.42) + deep).addScaledVector(r, big ? 0 : 0.17); want.y += i.heavy ? Math.max(0.16 + tall, Math.min(1.05, 2.45 - tall)) + Math.max(0, aim) * 0.35 : 1.14 * hgt + aim * 0.45;
+    // Près d'un mur, on rapproche l'objet de soi
+    const chest = this.pos.clone().setY(this.pos.y + 1.1), oq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.facing).multiply(this.hold);
+    if (big && !this.g.things.fits(i, want, oq, chest)) { const w = want.clone(); for (let k = 1; k <= 10; k++) { w.addScaledVector(f, -(0.3 + deep) / 10); if (this.g.things.fits(i, w, oq, chest)) { want.copy(w); break; } } }
+    const cur = i.aim, d = want.clone().sub(cur), far = d.length();
+    if (this.grab > 0) { this.grab -= dt; if (far < 0.12 || this.grab <= 0) { if (this.g.things.fits(i, cur, i.obj.quaternion, chest)) { this.grab = 0; i.solid(true); } else this.grab = 0.05; } }
+    if (this.grab <= 0 && far > 0.55 + deep * 0.3) this.jam += dt; else this.jam = 0;
+    if (far > 1.9 + deep || this.jam > 1.1) { this.jam = 0; this.drop(); this.g.hud.toast('Tu as lâché ' + i.kind.label + '.'); return; }
+    d.multiplyScalar(Math.min(14, 1 / Math.max(dt, 0.016) * 0.5)); d.x += this.vel.x; d.z += this.vel.z; i.body.setLinvel(d, true);
+    // L'objet garde la même orientation par rapport à toi
+    const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.facing).multiply(this.hold), cq = i.obj.quaternion.clone(), e = q.multiply(cq.invert()); if (e.w < 0) e.set(-e.x, -e.y, -e.z, -e.w); const ang = 2 * Math.acos(Math.min(1, e.w)), s = Math.sqrt(1 - e.w * e.w) || 1; const k = (ang / s) * 8; i.body.setAngvel(ang > 0.01 ? { x: e.x * k, y: e.y * k, z: e.z * k } : { x: 0, y: 0, z: 0 }, true);
+    const side = big ? Math.min(0.24, wide) : 0.03, p = cur.clone().addScaledVector(f, i.heavy ? 0.04 - deep : -0.05); if (i.heavy) p.y = THREE.MathUtils.clamp(cur.y, this.pos.y + 0.85, this.pos.y + 1.2);
+    if (i.heavy && this.grab <= 0) this.g.things.nudge(i); this.char.reach.r = p.clone().addScaledVector(r, side); this.char.reach.l = big ? p.clone().addScaledVector(r, -side) : null;
+  }
+
+  // ---------- Boucle ----------
+  update(dt: number) {
+    const I = this.g.input, sens = 0.0023 * I.sensitivity;
+    this.camYaw -= I.mouseX * sens; this.camPitch = THREE.MathUtils.clamp(this.camPitch + I.mouseY * sens, -1.1, 1.25); this.zoom = THREE.MathUtils.clamp(this.zoom + I.wheel * 0.12, 0.55, 1.9);
+    if (this.state === 'busy') { this.busyT -= dt; if (this.busyT <= 0) { const d = this.busyDone; this.busyDone = null; this.state = 'free'; d?.(); this.col.setEnabled(true); if (this.state === 'free') this.char.play('idle_breathe_01', 0.25); } }
+    const wantMove = I.is('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight');
+    if ((this.state === 'sit' && this.char.playing === 'sit_chair_idle_neutral_01' || this.state === 'lie') && wantMove) this.getUp();
+    if (this.state === 'free') this.walk(dt);
+    // Position lissée en hauteur (marches)
+    this.y += (this.pos.y - this.y) * (this.state === 'free' && this.grounded ? 1 - Math.exp(-dt * 16) : 1);
+    const r = this.char.root; r.position.set(this.pos.x, this.y, this.pos.z); r.rotation.set(0, this.facing, 0, 'XYZ');
+    if (this.state === 'lie') { const l = 1.68 * this.char.look.height - 0.12; r.rotation.set(-Math.PI / 2, this.lieYaw, 0, 'YXZ'); r.position.set(this.pos.x + Math.sin(this.lieYaw) * l, this.pos.y + 0.12, this.pos.z + Math.cos(this.lieYaw) * l); }
+    this.carry(dt); this.char.update(dt);
+  }
+
+  private walk(dt: number) {
+    const I = this.g.input, x = (I.is('KeyD', 'ArrowRight') ? 1 : 0) - (I.is('KeyA', 'ArrowLeft') ? 1 : 0), z = (I.is('KeyS', 'ArrowDown') ? 1 : 0) - (I.is('KeyW', 'ArrowUp') ? 1 : 0);
+    const moving = x !== 0 || z !== 0, tired = this.g.needs.get('energie') < 8, load = this.burden, run = moving && I.is('ShiftLeft', 'ShiftRight') && !tired && load > 0.85, top = (run ? 4.5 : 1.95) * load;
+    if (tired && moving && I.is('ShiftLeft')) this.g.hud.hint('Tu es trop fatigué pour courir.');
+    const a = this.camYaw + Math.atan2(x, z), tx = moving ? Math.sin(a) * top : 0, tz = moving ? Math.cos(a) * top : 0, acc = 1 - Math.exp(-dt * (this.grounded ? (moving ? 9 : 12) : 2));
+    this.vel.x += (tx - this.vel.x) * acc; this.vel.z += (tz - this.vel.z) * acc;
+    if (moving) this.facing += wrap(a - this.facing) * (1 - Math.exp(-dt * 11));
+    else if (this.held) this.facing += wrap(this.camYaw + Math.PI - this.facing) * (1 - Math.exp(-dt * 6));
+    if (this.grounded && I.hit('Space')) { this.vel.y = 4.1 * Math.sqrt(load); this.grounded = false; this.air = 0.2; }
+    this.vel.y -= 11.5 * dt; if (this.vel.y < -20) this.vel.y = -20;
+    const want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }; if (this.vel.y > 0) this.ctrl.disableSnapToGround(); else this.ctrl.enableSnapToGround(0.3);
+    this.ctrl.computeColliderMovement(this.col, want, undefined, groups(0xffff, G.STATIC | G.DOOR | G.NPC | G.PLAYER_WALL | G.ITEM), (c) => { const i = this.g.things.byCollider(c.handle); return !i || (i !== this.held && i.heavy); });
+    const m = this.ctrl.computedMovement(), was = this.grounded; this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.01; if (this.grounded) { if (!was && this.vel.y < -3) { this.g.sound.step(this.surface(), true); this.shake = 0.03; } this.vel.y = -0.5; this.air = 0; } else this.air += dt;
+    this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z });
+    if (this.pos.y < -4) this.warp(new THREE.Vector3(6.4, 0.1, 8));
+    if (moving && this.grounded && Math.hypot(m.x, m.z) < Math.hypot(want.x, want.z) * 0.6 && !this.climb()) this.slip(dt);
+    const real = Math.hypot(m.x, m.z) / Math.max(dt, 1e-4); if (moving && real < this.speed * 0.5) { const k = Math.max(real, 0.7) / Math.max(this.speed, 0.01); if (k < 1) { this.vel.x *= k; this.vel.z *= k; } } // garde un peu d'élan pour monter les marches
+    // Personnage bousculé ?
+    this.pushT -= dt; for (let i = 0; i < this.ctrl.numComputedCollisions() && this.pushT < 0; i++) { const c = this.ctrl.computedCollision(i)?.collider; const n = c && this.g.npcs.byCollider(c.handle); if (n) { this.pushT = 2.5; n.bumped(run); } }
+    // Animation selon la vitesse réelle
+    const v = Math.min(real, this.speed + 0.3);
+    if (this.air > 0.12) { this.char.play('run_neutral_01', 0.15); this.char.speed(0.12); }
+    else if (v > 2.6) { this.char.play('run_neutral_01', 0.22); this.char.speed(v / this.char.natural / this.char.look.height * 0.92); }
+    else if (v > 0.25) { this.char.play('walk_neutral_01', 0.22); this.char.speed(v / this.char.natural / this.char.look.height); }
+    else { this.idleT += dt; if (this.idleT > 14 && !this.held) { this.idleT = -8; this.char.play('idle_look_around_01', 0.5, { once: true, done: () => { if (this.free && this.speed < 0.2) this.char.play('idle_breathe_01', 0.4); } }); } else if (!(this.char.playing === 'idle_look_around_01' && this.idleT < 0)) this.char.play('idle_breathe_01', 0.28); }
+    if (v > 0.25) this.idleT = 0;
+    if (this.grounded && v > 0.5) { this.stepT -= dt * v; if (this.stepT < 0) { this.stepT = v > 2.6 ? 1.25 : 0.72; this.g.sound.step(this.surface(), v > 2.6); } }
+  }
+
+  /** Une marche (jusqu'à 48 cm) juste devant : on monte dessus tout seul, sans sauter. */
+  private climb(): boolean {
+    const P = this.g.physics, sp = this.speed; if (sp < 0.2) return false; const dx = this.vel.x / sp, dz = this.vel.z / sp;
+    for (const d of [0.3, 0.42]) {
+      const x = this.pos.x + dx * d, z = this.pos.z + dz * d, gy = P.groundY(x, z, this.pos.y + 0.9), h = gy === null ? 0 : gy - this.pos.y; if (h < 0.03 || h > 0.48) continue;
+      const free = (px: number, pz: number) => !P.world.intersectionWithShape({ x: px, y: gy! + 0.9, z: pz }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.63, 0.19), undefined, groups(0xffff, G.STATIC | G.DOOR | G.PLAYER_WALL));
+      if (!free(this.pos.x, this.pos.z) || !free(x, z)) continue;
+      this.pos.x += dx * 0.05; this.pos.z += dz * 0.05; this.pos.y = gy! + 0.02; this.body.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }, true); this.col.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); this.vel.y = 0; return true;
+    }
+    return false;
+  }
+
+  /** On frôle un coin (montant de porte, meuble) : on se décale tout seul au lieu de rester accroché. */
+  private slip(dt: number) {
+    const P = this.g.physics, sp = this.speed; if (sp < 0.2) return; const dx = this.vel.x / sp, dz = this.vel.z / sp, y = this.pos.y + 0.95;
+    const free = (px: number, pz: number) => !P.world.intersectionWithShape({ x: px, y, z: pz }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.6, 0.2), undefined, groups(0xffff, G.STATIC | G.DOOR | G.PLAYER_WALL));
+    for (const o of [0.08, 0.16, 0.24]) for (const s of [1, -1]) {
+      const sx = -dz * s, sz = dx * s; if (!free(this.pos.x + sx * o, this.pos.z + sz * o) || !free(this.pos.x + sx * o + dx * 0.3, this.pos.z + sz * o + dz * 0.3)) continue;
+      const k = Math.min(o, dt * 1.2); this.pos.x += sx * k; this.pos.z += sz * k; this.body.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }, true); this.col.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); return;
+    }
+  }
+
+  surface(): 'wood' | 'tile' | 'grass' | 'street' { const r = this.g.room; if (r) return r.floor; if (this.pos.y < GROUND - 0.06 || (this.pos.z > 19 && this.pos.z < 32.6)) return 'street'; return Math.abs(this.pos.x - 7.2) < 0.8 && this.pos.z > 10 && this.pos.z < 19 ? 'street' : 'grass'; }
+
+  /** Caméra 3e personne : derrière l'épaule, évite les murs, se rapproche dans les petites pièces. */
+  updateCamera(dt: number) {
+    const cam = this.g.view.camera, lie = this.state === 'lie', sit = this.state === 'sit', inside = !!this.g.room, h = this.char.look.height;
+    const head = new THREE.Vector3(this.pos.x + (lie ? Math.sin(this.lieYaw) * 0.5 : 0), (lie ? this.pos.y + 0.45 : this.y + (sit ? 1.18 : 1.52)) * (lie ? 1 : h), lie ? this.pos.z + Math.cos(this.lieYaw) * 0.5 : this.pos.z);
+    if (this.eye) head.copy(this.eye);
+    const k = this.pivot.distanceTo(head) > 3 ? 1 : 1 - Math.exp(-dt * 18); this.pivot.lerp(head, k);
+    const dir = this.camDir().negate(), right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw)), P = this.g.physics;
+    const shoulder = this.orbit ? 0 : inside ? 0.44 : 0.42, so = Math.max(0, P.sweep(this.pivot, right, shoulder, 0.13)), start = this.pivot.clone().addScaledVector(right, so);
+    const want = (this.orbit ? 2.6 : (inside ? 1.75 : 2.9) * (lie ? 1.1 : 1)) * this.zoom + (this.running ? 0.35 : 0), free = P.sweep(start, dir, want, 0.13);
+    this.camDist = free < this.camDist ? free : this.camDist + (free - this.camDist) * (1 - Math.exp(-dt * 4.5));
+    cam.position.copy(start).addScaledVector(dir, this.camDist); this.shake *= Math.exp(-dt * 9); cam.position.y -= this.shake;
+    if (cam.position.y < GROUND + 0.12 && !inside) cam.position.y = GROUND + 0.12;
+    cam.rotation.set(-this.camPitch, this.camYaw, 0, 'YXZ');
+    const fov = this.running ? 67 : 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
+    this.char.opacity(this.camDist < 0.5 || this.eye ? 0 : 1);
+  }
+}

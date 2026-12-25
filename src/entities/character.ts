@@ -1,0 +1,181 @@
+// Un humain 3D : apparence, animations, regard, bras qui attrape. Utilisé par le joueur ET par les habitants.
+import * as THREE from 'three';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { Assets } from '../core/assets';
+
+export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; robe?: string | null };
+/** Allure d'origine de certains personnages (d'après les planches de référence) : vêtements, cheveux, peau. */
+const STYLE: Record<string, { top: string; bottom: string; hair?: [number, number, number]; skin?: [number, number, number]; bare?: boolean }> = {
+  Male_Adult_01: { top: '#f1f1ef', bottom: '#1d1e21', hair: [0.33, 0.2, 0.1], bare: true },
+  Female_Adult_12: { top: '#1b1c1f', bottom: '#1b1c1f', hair: [0.075, 0.04, 0.024], skin: [0.8, 0.7, 0.62] },
+};
+
+const V = () => new THREE.Vector3();
+const TWO_PI = Math.PI * 2;
+export const wrap = (a: number) => ((((a + Math.PI) % TWO_PI) + TWO_PI) % TWO_PI) - Math.PI;
+const clipCache = new Map<string, THREE.AnimationClip>();
+export const STRIDE = new Map<string, number>(); // vitesse naturelle (m/s) des animations de marche
+
+export class Character {
+  root = new THREE.Group();
+  body = new THREE.Group();
+  mixer!: THREE.AnimationMixer;
+  bones: Record<string, THREE.Bone> = {};
+  look!: Look;
+  mats: THREE.MeshStandardMaterial[] = [];
+  lookAt: THREE.Vector3 | null = null;
+  reach: { r: THREE.Vector3 | null; l: THREE.Vector3 | null } = { r: null, l: null };
+  private reachW = { r: 0, l: 0 }; private reachP = { r: V(), l: V() };
+  private actions = new Map<string, THREE.AnimationAction>();
+  private current = ''; private g: 'm' | 'f' = 'm';
+  private yaw = 0; private pitch = 0;
+  private uTop = { value: new THREE.Color() }; private uBot = { value: new THREE.Color() }; private uOn = { value: new THREE.Vector2() }; private uFlat = { value: 0 }; private uPuff = { value: 0 }; private uHair = { value: new THREE.Vector3(1, 1, 1) }; private uTan = { value: new THREE.Vector3(1, 1, 1) }; private uSkin = { value: new THREE.Color('#c08a6a') };
+  onFinish: (() => void) | null = null;
+
+  constructor(private assets: Assets, look: Look) { this.root.add(this.body); this.setLook(look); }
+
+  setLook(look: Look) {
+    const same = this.look?.avatar === look.avatar; this.look = { ...look };
+    if (!same) this.build();
+    this.body.scale.setScalar(look.height);
+    const st = STYLE[look.avatar], top = look.robe ?? look.top ?? st?.top, bottom = look.robe ?? look.bottom ?? st?.bottom;
+    this.uOn.value.set(top ? 1 : 0, bottom ? 1 : 0); if (top) this.uTop.value.set(top); if (bottom) this.uBot.value.set(bottom);
+    this.uFlat.value = look.robe ? 0.8 : st && !look.top ? 0.35 : 0; this.uPuff.value = look.robe ? 0.016 : 0; this.uHair.value.set(...(st?.hair ?? [0, 0, 0])); this.uTan.value.set(...(st?.skin ?? [1, 1, 1]));
+  }
+
+  private build() {
+    const keep = this.current; this.body.clear(); this.actions.clear(); this.mats = []; this.bones = {}; this.current = '';
+    const src = this.assets.avatars.get(this.look.avatar)!, model = cloneSkinned(src); this.g = this.look.avatar.startsWith('Male') ? 'm' : 'f';
+    this.body.add(model);
+    model.traverse((o) => {
+      if ((o as THREE.Bone).isBone || o.name === 'Bip01') this.bones[o.name] = o as THREE.Bone;
+      const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return;
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+      const mat = (m.material as THREE.MeshStandardMaterial).clone(); m.material = mat; this.mats.push(mat);
+      if (/head/i.test(mat.name)) { mat.roughness = 0.55; this.tint(mat, false); } else if (/opacity/i.test(mat.name)) { if (this.look.avatar === 'Male_Adult_01') mat.side = THREE.FrontSide; this.tint(mat, true); } else if (/body/i.test(mat.name)) this.dress(m, mat);
+    });
+    this.mixer = new THREE.AnimationMixer(model); this.mixer.addEventListener('finished', () => { const f = this.onFinish; this.onFinish = null; f?.(); });
+    this.calibrate(model); this.play(keep || 'idle_breathe_01', 0);
+  }
+
+  /** Couleur des cheveux (et du teint) : seuls les pixels sombres du haut de la texture sont des cheveux. */
+  private tint(mat: THREE.MeshStandardMaterial, all: boolean) {
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uHair: this.uHair, uTan: this.uTan });
+      s.fragmentShader = 'uniform vec3 uHair, uTan;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        ${all ? 'if (uHair.r > 0.) diffuseColor.rgb = uHair * (.3 + 2.6*sqrt(min(.09, dot(diffuseColor.rgb, vec3(.3,.59,.11)))));' : `{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.3,.59,.11)), eye = step(vMapUv.x,.37)*step(.58,vMapUv.y);
+          float h = smoothstep(.17,.07,l) * max(step(vMapUv.y,.56), step(.48,vMapUv.x)*step(.72,vMapUv.y));
+          diffuseColor.rgb = mix(mix(c*uTan, uHair.r > 0. ? uHair*(.3 + 2.6*sqrt(min(l,.09))) : c, h), c, eye); }`}`);
+    };
+    mat.customProgramCacheKey = () => (all ? 'cheveux' : 'tete');
+  }
+
+  /** Vêtements recolorables : on repère haut / bas grâce au squelette, et on protège la peau grâce à sa couleur. */
+  private dress(m: THREE.SkinnedMesh, mat: THREE.MeshStandardMaterial) {
+    if (!m.geometry.getAttribute('aCloth')) {
+      const short = !!STYLE[this.look.avatar], bare = !!STYLE[this.look.avatar]?.bare, kind = m.skeleton.bones.map((b) => ((short && /Calf/.test(b.name)) || (bare && /Forearm/.test(b.name)) ? 0 : /Thigh|Calf|Pelvis/.test(b.name) ? 2 : /Foot|Toe|Hand|Finger|Neck|Head/.test(b.name) ? 0 : 1)), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, a = new Float32Array(si.count * 2);
+      for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) { const t = kind[si.getComponent(i, k)], w = sw.getComponent(i, k); if (t === 1) a[i * 2] += w; if (t === 2) a[i * 2 + 1] += w; }
+      m.geometry.setAttribute('aCloth', new THREE.BufferAttribute(a, 2));
+      // Couleur de peau moyenne, lue sur les mains
+      const hands = new Set(m.skeleton.bones.map((b, i) => (/Hand|Finger/.test(b.name) ? i : -1))), uv = m.geometry.attributes.uv, img = mat.map!.image as CanvasImageSource & { width: number; height: number };
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d', { willReadFrequently: true })!; cx.drawImage(img, 0, 0, 128, 128); const d = cx.getImageData(0, 0, 128, 128).data, s = [0, 0, 0]; let n = 0;
+      for (let i = 0; i < si.count; i++) if (hands.has(si.getX(i)) && sw.getX(i) > 0.8) { const x = Math.min(127, Math.floor((uv.getX(i) % 1) * 128)), y = Math.min(127, Math.floor((uv.getY(i) % 1) * 128)), p = (y * 128 + x) * 4; s[0] += d[p]; s[1] += d[p + 1]; s[2] += d[p + 2]; n++; }
+      m.geometry.userData.skin = n ? new THREE.Color().setRGB(s[0] / n / 255, s[1] / n / 255, s[2] / n / 255, THREE.SRGBColorSpace) : new THREE.Color('#c08a6a');
+    }
+    this.uSkin.value = m.geometry.userData.skin;
+    mat.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, { uTop: this.uTop, uBot: this.uBot, uOn: this.uOn, uSkin: this.uSkin, uFlat: this.uFlat, uWide: { value: STYLE[this.look.avatar] ? 1 : 0 }, uPuff: this.uPuff, uTan: this.uTan });
+      s.vertexShader = 'attribute vec2 aCloth; varying vec2 vCloth; uniform float uPuff;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uPuff * smoothstep(.5,.9, aCloth.x + aCloth.y);');
+      s.fragmentShader = 'varying vec2 vCloth; uniform vec3 uTop, uBot, uSkin; uniform vec2 uOn; uniform float uFlat, uWide; uniform vec3 uTan;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        if (uOn.x + uOn.y > .5) {
+          vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.3,.59,.11));
+          vec3 a = normalize(c+.004), k = normalize(uSkin+.004);
+          float skin = smoothstep(.09,.045, distance(a,k)) * smoothstep(.12,.3, l/max(dot(uSkin,vec3(.3,.59,.11)),.01));
+          float st = max(skin, uWide * smoothstep(.22,.13, distance(a,k)) * smoothstep(.12,.3, l/max(dot(uSkin,vec3(.3,.59,.11)),.01))), t = smoothstep(.45,.55, vCloth.x) * uOn.x, b = smoothstep(.45,.55, vCloth.y) * uOn.y;
+          float shade = mix(.35 + .9*pow(l, .55), 1., uFlat); c = mix(c, c*uTan, skin);
+          diffuseColor.rgb = mix(c, uTop*shade, t*(1.-st)); diffuseColor.rgb = mix(diffuseColor.rgb, uBot*shade, b*(1.-skin));
+        }`);
+    };
+    mat.customProgramCacheKey = () => 'habits';
+  }
+
+  /** Les corps n'ont pas tous la même taille : on ajuste la hauteur du bassin pour que les pieds touchent le sol. */
+  private offset = 0;
+  private calibrate(model: THREE.Object3D) {
+    model.updateMatrixWorld(true); this.offset = 0;
+    const inv = this.body.matrixWorld.clone().invert(), foot = () => Math.min(...['Bip01_L_Foot', 'Bip01_R_Foot'].map((n) => V().setFromMatrixPosition(this.bones[n].matrixWorld).applyMatrix4(inv).y)), rest = foot();
+    const a = this.action('idle_breathe_01'); a.play(); this.mixer.update(0); model.updateMatrixWorld(true); this.offset = rest - foot(); a.stop();
+  }
+
+  private action(name: string) {
+    let a = this.actions.get(name);
+    if (!a) {
+      const id = this.g + '_' + name; let c = clipCache.get(id);
+      if (!c) {
+        c = this.assets.clips.get(id)?.clone(); if (!c) throw new Error('Animation absente : ' + id);
+        const t = c.tracks.find((k) => k.name === 'Bip01.position');
+        if (t) { // on garde le balancement, on retire l'avancée (c'est la physique qui déplace le personnage)
+          const v = t.values, n = t.times.length, T = t.times[n - 1], ex = v[(n - 1) * 3] - v[0], ez = v[(n - 1) * 3 + 2] - v[2];
+          if (/walk|run/.test(name)) { STRIDE.set(id, Math.hypot(ex, ez) / T); for (let i = 0; i < n; i++) { const f = t.times[i] / T; v[i * 3] -= v[0] * 0 + ex * f; v[i * 3 + 2] -= ez * f; } }
+          if (/sit_down/.test(name)) { const x = v[(n - 1) * 3], z = v[(n - 1) * 3 + 2]; for (let i = 0; i < n; i++) { v[i * 3] -= x; v[i * 3 + 2] -= z; } }
+        }
+        clipCache.set(id, c);
+      }
+      a = this.mixer.clipAction(c); this.actions.set(name, a);
+    }
+    return a;
+  }
+  get natural() { return STRIDE.get(this.g + '_' + this.current) ?? 1.2; }
+  get playing() { return this.current; }
+
+  play(name: string, fade = 0.25, o: { once?: boolean; speed?: number; done?: () => void } = {}) {
+    if (this.current === name && !o.once) return this.action(name);
+    const next = this.action(name), prev = this.current ? this.actions.get(this.current) : null;
+    // On garde la phase entre marche et course pour que les pieds restent synchronisés.
+    const phase = prev && /walk|run/.test(this.current) && /walk|run/.test(name) ? prev.time / prev.getClip().duration : 0;
+    next.reset(); next.enabled = true; next.setLoop(o.once ? THREE.LoopOnce : /neutral_0[12]$|sit_chair|relaxed|drink|text|angry/.test(name) && !/walk|run/.test(name) ? THREE.LoopPingPong : THREE.LoopRepeat, Infinity); next.clampWhenFinished = !!o.once;
+    next.timeScale = o.speed ?? 1; next.time = phase * next.getClip().duration; next.setEffectiveWeight(1); next.fadeIn(fade).play(); if (prev && prev !== next) prev.fadeOut(fade);
+    if (fade === 0 && prev && prev !== next) prev.stop();
+    this.current = name; this.onFinish = o.done ?? null; return next;
+  }
+  speed(s: number) { const a = this.actions.get(this.current); if (a) a.timeScale = s; }
+
+  update(dt: number) {
+    this.mixer.update(dt);
+    const b = this.bones['Bip01']; b.position.y += this.offset;
+    this.root.updateMatrixWorld(true);
+    this.gaze(dt);
+    for (const s of ['r', 'l'] as const) {
+      const t = this.reach[s]; this.reachW[s] += ((t ? 1 : 0) - this.reachW[s]) * (1 - Math.exp(-dt * 9)); if (t) this.reachP[s].copy(t);
+      if (this.reachW[s] > 0.01) this.ik(s === 'r' ? 'R' : 'L', this.reachP[s], this.reachW[s]);
+    }
+  }
+
+  private gaze(dt: number) {
+    const head = this.bones['Bip01_Head'], neck = this.bones['Bip01_Neck']; let ty = 0, tp = 0;
+    if (this.lookAt) {
+      const p = V().setFromMatrixPosition(head.matrixWorld), d = this.lookAt.clone().sub(p), q = this.body.getWorldQuaternion(new THREE.Quaternion()).invert(); d.applyQuaternion(q);
+      const y = Math.atan2(d.x, d.z); if (Math.abs(y) < 1.9) { ty = THREE.MathUtils.clamp(y, -1.1, 1.1); tp = THREE.MathUtils.clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -0.5, 0.5); }
+    }
+    const k = 1 - Math.exp(-dt * 5); this.yaw += (ty - this.yaw) * k; this.pitch += (tp - this.pitch) * k;
+    if (Math.abs(this.yaw) + Math.abs(this.pitch) < 0.01) return;
+    const wq = this.body.getWorldQuaternion(new THREE.Quaternion()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(wq), right = new THREE.Vector3(1, 0, 0).applyQuaternion(wq);
+    for (const [bone, f] of [[neck, 0.4], [head, 0.6]] as const) this.spin(bone, new THREE.Quaternion().setFromAxisAngle(up, this.yaw * f).multiply(new THREE.Quaternion().setFromAxisAngle(right, this.pitch * f)));
+  }
+  /** Tourne un os dans le repère du monde. */
+  private spin(bone: THREE.Object3D, q: THREE.Quaternion) {
+    const pw = bone.parent!.getWorldQuaternion(new THREE.Quaternion()), w = bone.getWorldQuaternion(new THREE.Quaternion());
+    bone.quaternion.copy(pw.invert().multiply(q).multiply(w)); bone.updateMatrixWorld(true);
+  }
+  /** Le bras va chercher un point précis (cinématique inverse à deux os). */
+  private ik(side: 'R' | 'L', target: THREE.Vector3, w: number) {
+    const up = this.bones[`Bip01_${side}_UpperArm`], fo = this.bones[`Bip01_${side}_Forearm`], ha = this.bones[`Bip01_${side}_Hand`], P = (o: THREE.Object3D) => V().setFromMatrixPosition(o.matrixWorld);
+    const a = P(up), h0 = P(ha), t = h0.clone().lerp(target, w), l1 = a.distanceTo(P(fo)), l2 = P(fo).distanceTo(h0), dist = THREE.MathUtils.clamp(a.distanceTo(t), 0.12, (l1 + l2) * 0.995), dir = t.clone().sub(a).normalize();
+    const q = this.body.getWorldQuaternion(new THREE.Quaternion()), hint = new THREE.Vector3(side === 'R' ? -0.45 : 0.45, -1, -0.35).applyQuaternion(q), pole = hint.sub(dir.clone().multiplyScalar(hint.dot(dir))).normalize();
+    const c = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), s = Math.sqrt(Math.max(0, 1 - c * c)), elbow = a.clone().addScaledVector(dir, l1 * c).addScaledVector(pole, l1 * s), end = a.clone().addScaledVector(dir, dist);
+    this.spin(up, new THREE.Quaternion().setFromUnitVectors(P(fo).sub(a).normalize(), elbow.clone().sub(a).normalize()));
+    const e = P(fo); this.spin(fo, new THREE.Quaternion().setFromUnitVectors(P(ha).sub(e).normalize(), end.sub(e).normalize()));
+  }
+  headPos() { return V().setFromMatrixPosition(this.bones['Bip01_Head'].matrixWorld); }
+  opacity(v: number) { this.root.visible = v > 0.5; }
+}

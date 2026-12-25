@@ -2,10 +2,10 @@
 import type { Look } from '../entities/character';
 import type { Memory } from '../entities/npc';
 import type { Need } from '../systems/needs';
-export type SaveData = { v: 2; minutes: number; money: number; look: Look; needs: Record<Need, number>; pos: [number, number, number] | null; facing: number; lamps: Record<string, boolean>; doors: Record<string, number>; items: Record<string, { p: number[]; q: number[]; eaten: boolean; broken?: boolean }>; people: Record<string, Memory>; foodDay: number };
+export type SaveData = { v: 3; minutes: number; money: number; look: Look; needs: Record<Need, number>; pos: [number, number, number] | null; facing: number; lamps: Record<string, boolean>; doors: Record<string, number>; items: Record<string, { p: number[]; q: number[]; eaten: boolean; broken?: boolean }>; people: Record<string, Memory>; foodDay: number; /** Vient d'une version où les voisins habitaient ailleurs. */ old?: boolean };
 const KEY = 'life-unlimited-save';
 export const Save = {
-  read(): SaveData | null { try { const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (d?.v === 1) { d.v = 2; d.pos = null; d.items = {}; d.doors = {}; } /* la maison a changé : on garde ta vie, pas les positions */ return d?.v === 2 ? d : null; } catch { return null; } },
+  read(): SaveData | null { try { const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (d?.v === 1) { d.v = 2; d.pos = null; d.items = {}; d.doors = {}; } /* la maison a changé : on garde ta vie, pas les positions */ if (d?.v === 2) { d.v = 3; d.old = true; } /* la ville a changé : les maisons des voisins aussi */ return d?.v === 3 ? d : null; } catch { return null; } },
   write(d: SaveData) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch { return false; } },
   clear() { try { localStorage.removeItem(KEY); } catch { /* rien */ } },
 };

@@ -19,7 +19,8 @@ export class Builder {
   /** Boîte : centre (x,y,z), taille (sx,sy,sz). Les textures sont posées à l'échelle réelle (en mètres). */
   box(mat: THREE.Material, x: number, y: number, z: number, sx: number, sy: number, sz: number, o: { solid?: boolean; shadow?: boolean; rotY?: number; bevel?: number } = {}) {
     if (o.solid) this.physics.staticBox(x, y, z, sx, sy, sz, o.rotY ?? 0);
-    x = this.physics.o.x + this.physics.s * x; z = this.physics.o.z + this.physics.s * z;
+    const F = this.physics.o; [x, z] = this.physics.pt(x, z); y += F.y;
+    if (F.r % 2) { if (o.rotY) o = { ...o, rotY: o.rotY + this.physics.turn }; else [sx, sz] = [sz, sx]; }
     const b = this.batch(mat, o.shadow ?? true), hx = sx / 2, hy = sy / 2, hz = sz / 2, c = Math.cos(o.rotY ?? 0), s = Math.sin(o.rotY ?? 0);
     const faces: [number[], number[], number[]][] = [
       [[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],

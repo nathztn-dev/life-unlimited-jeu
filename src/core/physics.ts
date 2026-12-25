@@ -7,13 +7,17 @@ export const G = { STATIC: 1, ITEM: 2, DOOR: 4, PLAYER: 8, NPC: 16, PLAYER_WALL:
 export const groups = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 const ALL = 0xffff;
 
+/** Repère de construction : décalage (x, z), quarts de tour (r) et hauteur du sol (y). */
+export type Frame = { x: number; z: number; r: number; y: number };
+
 export class Physics {
   world!: RAPIER.World;
   /** Décalage appliqué à tout ce qu'on construit (« repère local ») : pratique pour déplacer un coin meublé d'un bloc. */
-  o: { x: number; z: number; f?: boolean } = { x: 0, z: 0 };
-  /** f = repère tourné d'un demi-tour (maisons d'en face). */
-  get s() { return this.o.f ? -1 : 1; }
-  get turn() { return this.o.f ? Math.PI : 0; }
+  o: Frame = { x: 0, z: 0, r: 0, y: 0 };
+  /** Angle du repère (r = nombre de quarts de tour). */
+  get turn() { return (this.o.r * Math.PI) / 2; }
+  /** Point du repère local → monde. */
+  pt(x: number, z: number): [number, number] { const { r } = this.o, c = [1, 0, -1, 0][r], s = [0, 1, 0, -1][r]; return [this.o.x + x * c + z * s, this.o.z - x * s + z * c]; }
   static async create() {
     await RAPIER.init();
     const p = new Physics();
@@ -29,7 +33,8 @@ export class Physics {
 
   /** Boîte fixe (mur, sol, meuble). */
   staticBox(x: number, y: number, z: number, sx: number, sy: number, sz: number, rotY = 0, member = G.STATIC) {
-    const d = RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setTranslation(this.o.x + this.s * x, y, this.o.z + this.s * z).setCollisionGroups(groups(member, ALL)).setFriction(0.8);
+    const [wx, wz] = this.pt(x, z); if (this.o.r % 2) { if (rotY) rotY += this.turn; else [sx, sz] = [sz, sx]; }
+    const d = RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setTranslation(wx, y + this.o.y, wz).setCollisionGroups(groups(member, ALL)).setFriction(0.8);
     if (rotY) d.setRotation({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) });
     return this.world.createCollider(d);
   }
@@ -84,7 +89,7 @@ export class Physics {
   /** Hauteur de la première surface sous un point (utilisé pour poser les objets sur les meubles à la construction). */
   groundYAny(x: number, z: number, from = 2) {
     this.world.timestep = 1e-4; this.world.step();
-    const t = this.ray(new THREE.Vector3(this.o.x + this.s * x, from, this.o.z + this.s * z), new THREE.Vector3(0, -1, 0), 6, G.STATIC);
+    const [wx, wz] = this.pt(x, z), t = this.ray(new THREE.Vector3(wx, from + this.o.y, wz), new THREE.Vector3(0, -1, 0), 6, G.STATIC);
     return t === null ? 0 : from - t;
   }
 

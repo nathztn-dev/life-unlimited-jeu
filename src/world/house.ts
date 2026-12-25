@@ -10,7 +10,7 @@ import { ShadowPlay } from '../render/shadowplay';
 import { Wash } from '../entities/wash';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 
-export type Room = { name: string; x0: number; x1: number; z0: number; z1: number; floor: 'wood' | 'tile' };
+export type Room = { name: string; x0: number; x1: number; z0: number; z1: number; floor: 'wood' | 'tile'; /** hauteur du sol (étages) */ y?: number };
 export const ROOMS: Room[] = [
   { name: 'Ta chambre', x0: -3, x1: 2.6, z0: -3, z1: 2.4, floor: 'wood' }, { name: 'Bureau', x0: 2.6, x1: 7.2, z0: -3, z1: 2.4, floor: 'wood' },
   { name: 'Toilettes', x0: 7.2, x1: 9, z0: -3, z1: 2.4, floor: 'tile' }, { name: 'Salle de bain', x0: 9, x1: 13, z0: -3, z1: 2.4, floor: 'tile' },
@@ -20,7 +20,8 @@ export const ROOMS: Room[] = [
 type Curtain = { k: number; to: number; sides: { m: THREE.Mesh; pos: THREE.Vector3; axis: 'x' | 'z'; from: number; to: number; wide: number }[] };
 /** Pièces des maisons voisines où l'on peut entrer. */
 export const GUEST_ROOMS: Room[] = [];
-export const roomAt = (x: number, z: number) => [...ROOMS, ...GUEST_ROOMS].find((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) ?? null;
+export const inRoom = (r: Room, x: number, z: number, y = 0) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1 && y > (r.y ?? 0) - 0.5 && y < (r.y ?? 0) + 2.45;
+export const roomAt = (x: number, z: number, y = 0) => ROOMS.find((r) => inRoom(r, x, z, y)) ?? GUEST_ROOMS.find((r) => inRoom(r, x, z, y)) ?? null;
 const H = 2.6;
 
 export class House {
@@ -39,8 +40,8 @@ export class House {
     this.org(); b.flush();
   }
   /** Déplace le repère : tout ce qui est placé ensuite est décalé de (x, z). Sert à bouger un coin meublé d'un bloc. */
-  org(x = 0, z = 0, f = false) { this.t.physics.o = { x, z, f }; }
-  at(x: number, y: number, z: number) { const o = this.t.physics.o, s = this.t.physics.s; return new THREE.Vector3(o.x + s * x, y, o.z + s * z); }
+  org(x = 0, z = 0, r = 0, y = 0) { this.t.physics.o = { x, z, r, y }; }
+  at(x: number, y: number, z: number) { const P = this.t.physics, [wx, wz] = P.pt(x, z); return new THREE.Vector3(wx, y + P.o.y, wz); }
   /** Meuble fabriqué ici (pas un modèle importé), que l'on peut soulever comme les autres. */
   kit(id: string, label: string, mass: number, x: number, y: number, z: number, rot: number, make: (b: Builder) => void, boxes?: Box[], o: { fragile?: boolean; onBreak?: () => void } = {}) {
     const g = new THREE.Group(), was = this.t.physics.o, k = new Builder(g, this.t.assets, this.t.physics); this.org(); this.into = g; make(k); k.flush(); this.into = this.t.scene; this.t.physics.o = was;
@@ -160,11 +161,11 @@ export class House {
   window(b: Builder, axis: 'x' | 'z', at: number, dir: number, a: number, c: number, y0: number, y1: number, curtains = true, panes = 2, shutters = true) {
     const A = this.t.assets, fr = A.plain('#f3f3f0', 0.4, 0, true), z = at + dir * 0.12, f = 0.055;
     const B = (m: THREE.Material, u: number, y: number, d: number, su: number, sy: number, sd: number, sh = true) => axis === 'x' ? b.box(m, u, y, d, su, sy, sd, { shadow: sh }) : b.box(m, d, y, u, sd, sy, su, { shadow: sh });
-    const w = c - a, h = y1 - y0, um = (a + c) / 2, ym = (y0 + y1) / 2;
+    const Y = this.t.physics.o.y, w = c - a, h = y1 - y0, um = (a + c) / 2, ym = (y0 + y1) / 2;
     B(fr, um, y0 + f / 2, z, w, f, 0.07); B(fr, um, y1 - f / 2, z, w, f, 0.07); B(fr, a + f / 2, ym, z, f, h, 0.07); B(fr, c - f / 2, ym, z, f, h, 0.07);
     for (let i = 1; i < panes; i++) B(fr, a + (w * i) / panes, ym, z, 0.075, h, 0.06);
     const gl = new THREE.Mesh(new THREE.BoxGeometry(axis === 'x' ? w : 0.01, h, axis === 'x' ? 0.01 : w), this.glass());
-    gl.position.set(axis === 'x' ? um : z, ym, axis === 'x' ? z : um); this.t.scene.add(gl);
+    gl.position.set(axis === 'x' ? um : z, ym + Y, axis === 'x' ? z : um); this.t.scene.add(gl);
     axis === 'x' ? b.physics.staticBox(um, ym, z, w, h, 0.06) : b.physics.staticBox(z, ym, um, 0.06, h, w);
     B(A.plain('#f4f2ec', 0.5, 0, true), um, y0 - 0.012, at - dir * 0.05, w + 0.12, 0.028, 0.26);  // tablette
     B(A.mat('brushed_concrete', { size: 1 }), um, y0 - 0.02, at + dir * 0.3, w + 0.1, 0.05, 0.14); // appui extérieur
@@ -172,22 +173,22 @@ export class House {
     if (!curtains) return;
     const cloth = A.mat('rough_linen', { size: 0.5, flat: true, color: '#f0eadd', inside: true, side: THREE.DoubleSide });
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, w + 0.9, 10), A.plain('#3a3632', 0.4, 0.8, true));
-    const inZ = at - dir * 0.13; rod.rotation.z = Math.PI / 2; const R = new THREE.Group(); R.add(rod); R.position.set(axis === 'x' ? um : inZ, y1 + 0.13, axis === 'x' ? inZ : um); if (axis === 'z') R.rotation.y = Math.PI / 2; this.t.scene.add(R);
+    const inZ = at - dir * 0.13; rod.rotation.z = Math.PI / 2; const R = new THREE.Group(); R.add(rod); R.position.set(axis === 'x' ? um : inZ, y1 + 0.13 + Y, axis === 'x' ? inZ : um); if (axis === 'z') R.rotation.y = Math.PI / 2; this.t.scene.add(R);
     const set: Curtain = { k: 0, to: 0, sides: [] }; this.curtains.push(set);
     for (const s of [-1, 1]) {
       const cw = 0.42, ch = y1 + 0.12 - 0.03, geo = new THREE.PlaneGeometry(cw, ch, 48, 6), p = geo.attributes.position;
       for (let i = 0; i < p.count; i++) { const v = (ch / 2 - p.getY(i)) / ch; p.setZ(i, Math.sin((p.getX(i) / cw) * Math.PI * 13 + v * 0.7) * (0.022 + v * 0.014)); p.setX(i, p.getX(i) * (1 + v * 0.12)); }
       geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, cloth), u = s < 0 ? a - 0.12 : c + 0.12; m.castShadow = m.receiveShadow = true;
-      m.position.set(axis === 'x' ? u : inZ, 0.03 + ch / 2, axis === 'x' ? inZ : u); if (axis === 'z') m.rotation.y = Math.PI / 2; this.t.scene.add(m);
-      const pos = new THREE.Vector3(axis === 'x' ? u : inZ, 1.25, axis === 'x' ? inZ : u); set.sides.push({ m, pos, axis, from: u, to: um + (s * (w + 0.5)) / 4, wide: (w / 2 + 0.3) / cw });
+      m.position.set(axis === 'x' ? u : inZ, 0.03 + ch / 2 + Y, axis === 'x' ? inZ : u); if (axis === 'z') m.rotation.y = Math.PI / 2; this.t.scene.add(m);
+      const pos = new THREE.Vector3(axis === 'x' ? u : inZ, 1.25 + Y, axis === 'x' ? inZ : u); set.sides.push({ m, pos, axis, from: u, to: um + (s * (w + 0.5)) / 4, wide: (w / 2 + 0.3) / cw });
       this.t.add({ id: `rideau-${this.curtains.length}-${s < 0 ? 'g' : 'd'}`, pos, reach: 1.7, label: () => (set.to ? 'Ouvrir' : 'Fermer') + ' les rideaux', use: () => { set.to = set.to ? 0 : 1; this.t.sound.whoosh(); } });
     }
   }
 
   private curtains: Curtain[] = [];
   mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0) {
-    const m = new THREE.Mesh(geo, mat); m.position.copy(this.at(x, y, z)); m.rotation.set(rx, ry, rz); if (this.t.physics.o.f) m.quaternion.premultiply(new THREE.Quaternion(0, 1, 0, 0)); m.castShadow = m.receiveShadow = true; this.into.add(m); return m;
+    const m = new THREE.Mesh(geo, mat); m.position.copy(this.at(x, y, z)); m.rotation.set(rx, ry, rz); if (this.t.physics.o.r) m.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.t.physics.turn)); m.castShadow = m.receiveShadow = true; this.into.add(m); return m;
   }
   /** Forme molle (matelas, couette, coussin). */
   soft(sx: number, sy: number, sz: number, puff: number, seed = 0, folds = 1) {
@@ -205,8 +206,8 @@ export class House {
   }
   /** Place assise attachée à un meuble : si tu déplaces la chaise, tu peux t'asseoir là où elle est. */
   seat(id: string, on: Item, x: number, y: number, z: number, face: number) {
-    const p = this.at(x, y, z), aim = this.at(x, y + 0.12, z), turned = face + this.t.physics.turn; this.t.link(on, p, aim);
-    this.t.add({ id: 'assise-' + id, pos: aim, on, label: () => (this.g.player.free && on.upright && !on.held && p.y < 1.1 ? "S'asseoir" : null), use: () => this.g.player.sit(p.clone(), turned + on.turned, id), reach: 1.7, sight: false });
+    const p = this.at(x, y, z), aim = this.at(x, y + 0.12, z), turned = face + this.t.physics.turn, base = this.t.physics.o.y; this.t.link(on, p, aim);
+    this.t.add({ id: 'assise-' + id, pos: aim, on, label: () => (this.g.player.free && on.upright && !on.held && p.y < base + 1.1 ? "S'asseoir" : null), use: () => this.g.player.sit(p.clone(), turned + on.turned, id), reach: 1.7, sight: false });
   }
 
   sheet() { return this.t.assets.mat('rough_linen', { size: 0.5, flat: true, color: '#f4f1ea', inside: true }); }

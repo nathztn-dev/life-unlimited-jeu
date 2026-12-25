@@ -1,7 +1,7 @@
-// L'extérieur : ta rue, les maisons voisines, le petit parc, l'immeuble et la végétation.
+// L'extérieur : routes et trottoirs de toute la ville, ton jardin, le petit parc, la végétation. (Le centre est dans town.ts.)
 import * as THREE from 'three';
-import { Builder, type Hole } from './builder';
-import { Door, type Things } from './things';
+import { Builder } from './builder';
+import type { Things } from './things';
 import type { Lighting } from '../render/lighting';
 import type { Game } from '../game';
 import { G } from '../core/physics';
@@ -9,58 +9,61 @@ import { G } from '../core/physics';
 /** Feuilles et herbe : même éclairage des deux côtés (la lumière les traverse). */
 const FLAT = '#include <normal_fragment_begin>\n normal = normalize(vNormal);';
 export const GROUND = -0.15, ROAD = -0.29;
-/** Limites de la V1. La ville s'étendra au-delà. */
-export const LIMIT = { x0: -46, x1: 60, z0: -12, z1: 49 };
-
-/** Fenêtres à l'arrière d'une maison ouverte : début, fin, bas, haut (depuis son coin gauche). */
-export const BACK: [number, number, number, number][] = [[2.4, 3.8, 0.9, 2.05], [8.95, 9.95, 0.9, 2.05]];
-export type Home = { id: string; owner: string; door: THREE.Vector3; path: THREE.Vector3; hinge?: Door; facing: number };
+/** Carte : routes (chaussée de 7,6 m). Le reste est du trottoir ou de l'herbe. [x0, z0, x1, z1] */
+type Rect = [number, number, number, number];
+const ROADS: Rect[] = [[-250, 22, 62.2, 29.6], [62.2, -25.8, 69.8, 80.8], [69.8, 22, 118.2, 29.6], [118.2, -25.8, 125.8, 80.8], [69.8, -25.8, 118.2, -18.2], [69.8, 73.2, 118.2, 80.8]];
+/** Quartiers entourés de trottoirs, puis bords extérieurs. */
+const LAND: Rect[] = [[-56, -34, 62.2, 22], [-56, 29.6, 62.2, 92], [69.8, -18.2, 118.2, 22], [69.8, 29.6, 118.2, 73.2], [62.2, -34, 140, -25.8], [125.8, -25.8, 140, 80.8], [62.2, 80.8, 140, 92]];
+const WALKS: Rect[] = [[-250, 19.1, 62.2, 22], [59.3, -28.7, 62.2, 19.1], [-250, 29.6, 62.2, 32.5], [59.3, 32.5, 62.2, 83.7], [62.2, -28.7, 128.7, -25.8], [125.8, -25.8, 128.7, 80.8], [62.2, 80.8, 128.7, 83.7],
+  [69.8, 19.1, 118.2, 22], [69.8, -18.2, 118.2, -15.3], [69.8, -15.3, 72.7, 19.1], [115.3, -15.3, 118.2, 19.1], [69.8, 29.6, 118.2, 32.5], [69.8, 58, 118.2, 73.2], [69.8, 32.5, 72.7, 58], [115.3, 32.5, 118.2, 58]];
+const LAWNS: Rect[] = [[-250, -128, 59.3, -8.3], [-250, -8.3, -3.3, 19.1], [13.3, -8.3, 59.3, 19.1], [-3.3, 10.3, 13.3, 19.1], [-250, 32.5, 59.3, 160], [59.3, -128, 300, -28.7], [128.7, -28.7, 300, 160], [59.3, 83.7, 128.7, 160], [72.7, -15.3, 115.3, 19.1]];
+/** Bordures : le long de x ou z, position, début, fin, sens vers la route. */
+const CURBS: ['x' | 'z', number, number, number, 1 | -1][] = [['x', 22, -250, 62.2, 1], ['x', 22, 69.8, 118.2, 1], ['x', 29.6, -250, 62.2, -1], ['x', 29.6, 69.8, 118.2, -1], ['z', 62.2, -25.8, 22, 1], ['z', 62.2, 29.6, 80.8, 1], ['z', 69.8, -18.2, 22, -1], ['z', 69.8, 29.6, 73.2, -1], ['z', 118.2, -18.2, 22, 1], ['z', 118.2, 29.6, 73.2, 1], ['z', 125.8, -25.8, 80.8, -1], ['x', -18.2, 69.8, 118.2, -1], ['x', -25.8, 62.2, 125.8, 1], ['x', 73.2, 69.8, 118.2, 1], ['x', 80.8, 62.2, 125.8, -1]];
+/** Passages piétons : milieu, et sens de la marche. */
+const CROSS: [number, number, 'x' | 'z'][] = [[7.2, 25.8, 'z'], [60.7, 25.8, 'z'], [71.2, 25.8, 'z'], [116.7, 25.8, 'z'], [66, 20.5, 'x'], [66, 31, 'x'], [122, 20.5, 'x'], [122, 31, 'x']];
 
 export class Street {
-  homes = new Map<string, Home>();
   benches: { pos: THREE.Vector3; face: number }[] = [];
   private wind = { value: 0 };
   private windowMats: THREE.MeshStandardMaterial[] = [];
+  /** Vitres du décor : la plupart s'allument le soir. */
+  lits = Array.from({ length: 7 }, (_, i) => this.litFor('*' + i));
   private grass?: THREE.InstancedMesh; private grassMax = 0;
 
   constructor(private g: Game, private t: Things, private light: Lighting) {
     const b = new Builder(g.view.scene, t.assets, t.physics);
     this.ground(b); this.myGarden(b);
-    this.neighbour(b, { id: 'martin', owner: 'monique', x: -19.5, w: 12, side: 'N', wall: 'brick', roof: 'grey_roof_tiles', door: '#7a2f2a', open: true });
-    this.neighbour(b, { id: 'diallo', owner: 'karim', x: 24.6, w: 12, side: 'N', wall: '#e9c9a0', roof: 'clay_roof_tiles_02', door: '#2f4a66', open: true });
-    this.neighbour(b, { id: 'petit', owner: 'jules', x: 38, w: 12, side: 'N', wall: '#dfe3e0', roof: 'grey_roof_tiles', door: '#3f5a48', open: true });
-    this.neighbour(b, { id: 'roche', owner: 'claire', x: -14, w: 12, side: 'S', wall: '#f2e6d3', roof: 'clay_roof_tiles_02', door: '#5b4a37', open: true });
-    this.neighbour(b, { id: 'moreau', owner: 'henri', x: 23, w: 12, side: 'S', wall: 'brick', roof: 'grey_roof_tiles', door: '#28384a', open: true });
-    this.neighbour(b, { id: 'lopez', owner: 'sofia', x: 40.5, w: 12, side: 'S', wall: '#d9b8a0', roof: 'clay_roof_tiles_02', door: '#6d5a2f', open: true });
-    this.park(b); this.furniture(b); this.skyline(); b.flush();
+    this.park(b); this.furniture(); this.skyline(); b.flush();
     this.greenery();
+  }
+
+  /** Vitre opaque qui s'éclaire le soir quand quelqu'un est chez lui (« * » = décor). */
+  litFor(home: string) {
+    const was = this.windowMats.find((m) => m.userData.home === home); if (was) return was;
+    const lit = new THREE.MeshStandardMaterial({ color: '#1b2126', roughness: 0.06, metalness: 0, emissive: '#ffc47a', emissiveIntensity: 0, envMapIntensity: 1.6 }); lit.userData.home = home; this.windowMats.push(lit); return lit;
   }
 
   private ground(b: Builder) {
     const A = this.t.assets, P = this.t.physics;
     const grass = A.mat('leafy_grass', { size: 3.4, color: '#9dbb6c', rough: 1 }), walk = A.mat('concrete_pavement', { size: 2.4, color: '#e8e4dc' }), road = A.mat('clean_asphalt', { size: 4, color: '#c9c9cc' }), curb = A.mat('brushed_concrete', { size: 1.5, color: '#e6e6e6' });
-    const plane = (m: THREE.Material, x: number, y: number, z: number, sx: number, sz: number) => b.box(m, x, y - 0.05, z, sx, 0.1, sz, { shadow: false });
-    // Pelouses autour de la maison (pas dessous)
-    plane(grass, 6, GROUND, -68.3, 500, 120); plane(grass, -128.3, GROUND, 5.4, 250, 27.4); plane(grass, 134.3, GROUND, 5.4, 242, 27.4); plane(grass, 5, GROUND, 14.7, 16.62, 8.8); plane(grass, 6, GROUND, 92.6, 500, 120);
-    for (const z of [20.55, 31.05]) plane(walk, 6, GROUND + 0.001, z, 500, 2.9);
-    plane(road, 6, ROAD, 25.8, 500, 7.6);
-    for (const z of [22.05, 29.55]) b.box(curb, 6, GROUND - 0.09, z, 500, 0.2, 0.16, { shadow: false });
+    const flat = (m: THREE.Material, y: number, [x0, z0, x1, z1]: Rect) => b.box(m, (x0 + x1) / 2, y - 0.05, (z0 + z1) / 2, x1 - x0, 0.1, z1 - z0, { shadow: false });
+    for (const r of LAWNS) flat(grass, GROUND, r); for (const r of WALKS) flat(walk, GROUND + 0.001, r); for (const r of ROADS) flat(road, ROAD, r);
     // Sol en dalles moyennes : un seul bloc de 500 m rendrait les collisions imprécises (on s'enfonçait dans la route).
-    const slab = (y: number, z0: number, z1: number) => { const n = Math.max(1, Math.round((z1 - z0) / 10)), d = (z1 - z0) / n; for (let x = -55; x < 70; x += 10) for (let i = 0; i < n; i++) P.staticBox(x + 5, y - 0.5, z0 + d * (i + 0.5), 10, 1, d); };
-    slab(GROUND, -22, 22.1); slab(GROUND, 29.5, 60); slab(ROAD, 21.8, 29.8);
-    for (const [d, y] of [[0.55, ROAD + 0.047], [0.28, ROAD + 0.094]]) { slab(y, 22.1, 22.1 + d); slab(y, 29.5 - d, 29.5); } // bordures en pente douce
-    const paint = A.plain('#e9e9e4', 0.85); // marquages au sol
-    for (let x = -120; x < 140; x += 6) if (Math.abs(x - 7) > 4) b.box(paint, x, ROAD, 25.8, 2.6, 0.008, 0.12, { shadow: false });
-    for (let i = 0; i < 7; i++) b.box(paint, 7.2, ROAD, 22.9 + i * 0.97, 3, 0.009, 0.5, { shadow: false });
-    // Limites de la V1 : barrières de chantier aux deux bouts de la rue
-    const red = A.plain('#c8321f', 0.5), wht = A.plain('#f1f1ec', 0.5);
-    for (const x of [LIMIT.x0, LIMIT.x1]) {
-      for (const z of [23.6, 25.8, 28]) this.t.prop('concrete_road_barrier', x, ROAD, z, Math.PI / 2, { inside: false });
-      for (let i = 0; i < 12; i++) b.box(i % 2 ? red : wht, x, 0.75, 19.6 + i * 1.08, 0.04, 0.22, 1.08); for (const z of [19.3, 22.4, 25.8, 29.2, 32]) b.box(wht, x, 0.35, z, 0.06, 1.1, 0.06);
-      P.staticBox(x, 3, 20, 0.4, 8, 90, 0, G.PLAYER_WALL);
-      this.t.add({ id: 'limite' + x, pos: new THREE.Vector3(x, 0.8, 25.8), reach: 5, sight: false, label: () => 'Regarder le panneau', use: () => this.g.hud.toast('Travaux : la suite de la ville arrive dans une prochaine version.') });
+    const slab = (y: number, [x0, z0, x1, z1]: Rect) => { const cx = Math.max(x0, -56), nx = Math.max(1, Math.round((x1 - cx) / 10)), nz = Math.max(1, Math.round((z1 - z0) / 10)), sx = (x1 - cx) / nx, sz = (z1 - z0) / nz; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) P.staticBox(cx + sx * (i + 0.5), y - 0.5, z0 + sz * (j + 0.5), sx, 1, sz); };
+    for (const r of LAND) slab(GROUND, r); for (const r of ROADS) slab(ROAD, r);
+    for (const [axis, at, a, c, dir] of CURBS) { // bordures en pente douce
+      const X = axis === 'x', m = (a + c) / 2, l = c - a; b.box(curb, X ? m : at + dir * 0.05, GROUND - 0.09, X ? at + dir * 0.05 : m, X ? l : 0.16, 0.2, X ? 0.16 : l, { shadow: false });
+      for (const [d, y] of [[0.55, ROAD + 0.047], [0.28, ROAD + 0.094]]) { const p = Math.min(at, at + dir * d), q = Math.max(at, at + dir * d); slab(y, X ? [a, p, c, q] : [p, a, q, c]); }
     }
-    P.staticBox(7, 3, LIMIT.z0 - 0.2, 110, 8, 0.4, 0, G.PLAYER_WALL); P.staticBox(7, 3, LIMIT.z1 + 0.2, 110, 8, 0.4, 0, G.PLAYER_WALL);
+    const paint = A.plain('#e9e9e4', 0.85); // marquages au sol
+    const dash = (axis: 'x' | 'z', at: number, a: number, c: number) => { for (let u = a + 1.5; u < c - 1; u += 6) if (!CROSS.some(([x, z]) => Math.abs((axis === 'x' ? x : z) - u) < 3.4 && Math.abs((axis === 'x' ? z : x) - at) < 4)) axis === 'x' ? b.box(paint, u, ROAD, at, 2.6, 0.008, 0.12, { shadow: false }) : b.box(paint, at, ROAD, u, 0.12, 0.008, 2.6, { shadow: false }); };
+    dash('x', 25.8, -120, 61); dash('x', 25.8, 71, 117); dash('x', -22, 71, 117); dash('x', 77, 71, 117); for (const x of [66, 122]) for (const [a, c] of [[-17, 20], [32, 72]]) dash('z', x, a, c);
+    for (const [x, z, dir] of CROSS) for (let i = 0; i < 7; i++) { const o = -2.9 + i * 0.97; dir === 'z' ? b.box(paint, x, ROAD, z + o, 2.6, 0.009, 0.5, { shadow: false }) : b.box(paint, x + o, ROAD, z, 0.5, 0.009, 2.6, { shadow: false }); }
+    // La rue continue plus tard vers l'ouest : barrière de chantier
+    const red = A.plain('#c8321f', 0.5), wht = A.plain('#f1f1ec', 0.5), x = -46;
+    for (const z of [23.6, 25.8, 28]) this.t.prop('concrete_road_barrier', x, ROAD, z, Math.PI / 2, { inside: false });
+    for (let i = 0; i < 12; i++) b.box(i % 2 ? red : wht, x, 0.75, 19.6 + i * 1.08, 0.04, 0.22, 1.08); for (const z of [19.3, 22.4, 25.8, 29.2, 32]) b.box(wht, x, 0.35, z, 0.06, 1.1, 0.06);
+    this.t.add({ id: 'limite' + x, pos: new THREE.Vector3(x, 0.8, 25.8), reach: 5, sight: false, label: () => 'Regarder le panneau', use: () => this.g.hud.toast('Travaux : la route est fermée de ce côté.') });
   }
 
   private fence(b: Builder, x0: number, z0: number, x1: number, z1: number, h = 1.7) {
@@ -100,49 +103,6 @@ export class Street {
     this.light.lamps.push({ id: 'perron', pos: new THREE.Vector3(8.0, 1.9, 10.75), color: '#ffc58a', power: 5, on: false, auto: 'night', glow: [glow], kind: 'street' });
   }
 
-  private neighbour(b: Builder, o: { id: string; owner: string; x: number; w: number; side: 'N' | 'S'; wall: string; roof: string; door: string; open?: boolean }) {
-    const A = this.t.assets, P = this.t.physics, N = o.side === 'N', d = 9, front = N ? 10.5 : 40.5, dir = N ? 1 : -1, z0 = N ? front - d : front, z1 = N ? front : front + d;
-    const wall = o.wall === 'brick' ? A.mat('brick_wall_006', { size: 2.4, color: '#e9ddd6' }) : A.mat('painted_plaster_wall', { size: 3, color: o.wall, normal: 0.8 });
-    const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, H = 5.3, trim = A.plain('#ecebe5', 0.5), base = GROUND - 0.02, dx = o.x - 0.5, stone = A.mat('brushed_concrete', { size: 1.6, color: '#f0ece6' });
-    const lit = new THREE.MeshStandardMaterial({ color: '#1b2126', roughness: 0.06, metalness: 0, emissive: '#ffc47a', emissiveIntensity: 0, envMapIntensity: 1.6 }); lit.userData.home = o.id; this.windowMats.push(lit);
-    const turn = (a: number, c: number) => (N ? { a: x0 + a, b: x0 + c } : { a: x1 - c, b: x1 - a }), order = (l: Hole[]) => l.sort((p, r) => p.a - r.a);
-    const wins: Hole[] = [...order([{ ...turn(1.1, 3.0), y0: 0.75, y1: 2.05 }, { ...turn(8.8, 10.9), y0: 0.75, y1: 2.05 }]), { a: x0 + 1.3, b: x0 + 2.8, y0: 3.4, y1: 4.6 }, { a: o.x - 0.7, b: o.x + 0.7, y0: 3.4, y1: 4.6 }, { a: x1 - 2.9, b: x1 - 1.4, y0: 3.4, y1: 4.6 }];
-    const rear = N ? z0 + 0.13 : z1 - 0.13;
-    // Façade avec retraits réels pour les fenêtres et la porte
-    const low = [...wins.slice(0, 2), { a: dx, b: dx + 1, y0: base, y1: 2.1 }], t = 0.26, fz = front - dir * t / 2;
-    b.wall('x', x0, x1, base, 2.7, low, [{ mat: wall, at: fz, t }]); b.wall('x', x0, x1, 2.7, H, wins.slice(2), [{ mat: wall, at: fz, t }]);
-    b.box(wall, x0 + t / 2, (base + H) / 2, (z0 + z1) / 2, t, H - base, d - 0.01); b.box(wall, x1 - t / 2, (base + H) / 2, (z0 + z1) / 2, t, H - base, d - 0.01);
-    if (o.open) { b.wall('x', x0, x1, base, 2.7, order(BACK.map((w) => ({ ...turn(w[0], w[1]), y0: w[2], y1: w[3] }))), [{ mat: wall, at: rear, t }]); b.box(wall, o.x, (2.7 + H) / 2, rear, o.w, H - 2.7, t); }
-    else b.box(wall, o.x, (base + H) / 2, (N ? z0 : z1) + dir * t / 2, o.w, H - base, t);
-    b.box(stone, o.x, GROUND + 0.16, front + dir * 0.02, o.w + 0.08, 0.36, 0.06); // soubassement
-    if (o.open) { // on peut entrer : murs fins, et seul l'étage est plein
-      P.staticBox(o.x, 2.6 + (H + 0.3 - 2.6) / 2, (z0 + z1) / 2, o.w, H + 0.3 - 2.6, d); for (const x of [x0 + t / 2, x1 - t / 2]) P.staticBox(x, 1.2, (z0 + z1) / 2, t, 2.9, d); P.staticBox(o.x, 1.2, rear, o.w, 2.9, t);
-      P.staticBox((x0 + dx) / 2, 1.2, fz, dx - x0, 2.9, t); P.staticBox((dx + 1 + x1) / 2, 1.2, fz, x1 - dx - 1, 2.9, t); P.staticBox(dx + 0.5, 2.38, fz, 1, 0.5, t);
-    } else {
-      P.staticBox(o.x, H / 2, (z0 + z1) / 2 - dir * 0.75, o.w, H + 0.6, d - 1.5); P.staticBox((x0 + dx) / 2, H / 2, front - dir * 0.75, dx - x0, H + 0.6, 1.5); P.staticBox((dx + 1 + x1) / 2, H / 2, front - dir * 0.75, x1 - dx - 1, H + 0.6, 1.5);
-    }
-    for (const w of o.open ? wins.slice(2) : wins) {
-      const cx = (w.a + w.b) / 2, cy = (w.y0 + w.y1) / 2, ww = w.b - w.a, h = w.y1 - w.y0, zz = front - dir * 0.16;
-      b.box(lit, cx, cy, zz - dir * 0.02, ww, h, 0.02, { shadow: false }); for (const [px, py, sx, sy] of [[cx, w.y0 + 0.03, ww, 0.06], [cx, w.y1 - 0.03, ww, 0.06], [w.a + 0.03, cy, 0.06, h], [w.b - 0.03, cy, 0.06, h], [cx, cy, 0.07, h], [cx, cy + h * 0.18, ww, 0.035]]) b.box(trim, px, py, zz, sx, sy, 0.05);
-      b.box(stone, cx, w.y0 - 0.03, front + dir * 0.04, ww + 0.14, 0.06, 0.2); const sh = A.plain(o.door, 0.6); for (const s of [w.a - 0.25, w.b + 0.25]) b.box(sh, s, cy, front + dir * 0.02, 0.44, h + 0.06, 0.035);
-    }
-    // Entrée : porte qui s'ouvre vraiment quand l'habitant sort (l'intérieur viendra dans une prochaine version)
-    const dark = A.plain('#4a4038', 0.95), hz = front - dir * 0.95; if (!o.open) { b.box(dark, dx + 0.5, 1.05, front - dir * 1.55, 1.2, 2.3, 0.05); b.box(dark, dx - 0.03, 1.05, hz, 0.05, 2.3, 1.25); b.box(dark, dx + 1.03, 1.05, hz, 0.05, 2.3, 1.25); b.box(dark, dx + 0.5, 2.14, hz, 1.1, 0.05, 1.25); b.box(stone, dx + 0.5, GROUND + 0.03, hz, 1.1, 0.08, 1.4); }
-    const leaf = new THREE.Group(), dm = new THREE.Mesh(new THREE.BoxGeometry(0.97, 2.14, 0.05), A.plain(o.door, 0.4)); dm.position.set(0.485, 1.07, 0); leaf.add(dm);
-    for (const y of [0.55, 1.5]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.7, 0.07), A.plain(o.door, 0.4)); p.position.set(0.485, y, 0); leaf.add(p); }
-    const kn = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 12), A.plain('#c9b27a', 0.25, 1)); kn.position.set(0.88, 1.02, 0.06); const kn2 = kn.clone(); kn2.position.z = -0.06; leaf.add(kn, kn2); leaf.traverse((c) => { c.castShadow = c.receiveShadow = true; });
-    const door = this.t.door(new Door('voisin-' + o.id, P, this.t.sound, new THREE.Vector3(N ? dx + 0.015 : dx + 0.985, o.open ? -0.05 : GROUND + 0.075, front - dir * 0.16), N ? 0 : Math.PI, new THREE.Vector3(0.97, 2.14, 0.05), leaf, 1.5, 1)); door.locked = true;
-    b.box(stone, dx + 0.5, GROUND + 0.03, front + dir * 0.4, 1.7, 0.09, 0.8, { solid: true }); if (!o.open) P.staticBox(dx + 0.5, 1, front - dir * 0.25, 1, 2.4, 0.1, 0, G.PLAYER_WALL);
-    this.t.add({ id: 'toquer-' + o.id, pos: new THREE.Vector3(dx + 0.5, 1.1, front), reach: 2, label: () => (door.open || (o.open && this.g.homes?.of(o.id).welcome) ? null : 'Toquer à la porte'), use: () => this.g.knock(o.id) });
-    b.gable(A.mat(o.roof, { size: 3, normal: 1.4 }), wall, x0, x1, z0, z1, H, 2.6, 0.5); b.box(A.mat('brick_wall_006', { size: 2 }), o.x + 2.5, 7.6, (z0 + z1) / 2 + 1, 0.7, 2, 0.6);
-    // Allée, muret, gouttière
-    const swz = N ? 19.1 : 32.5; b.box(A.mat('concrete_pavers_02', { size: 2, color: '#e8dfd6' }), dx + 0.5, GROUND - 0.035, (front + swz) / 2, 1.3, 0.1, Math.abs(front - swz), { shadow: false });
-    const lw = o.wall === 'brick' ? wall : stone; for (const [a, c] of [[x0 - 1, dx - 0.4], [dx + 1.4, x1 + 1]]) { b.box(lw, (a + c) / 2, GROUND + 0.3, N ? 18.95 : 32.65, c - a, 0.6, 0.2, { solid: true }); }
-    for (const x of [x0 + 0.1, x1 - 0.1]) b.box(trim, x, H / 2, front + dir * 0.05, 0.08, H, 0.08);
-    const home: Home = { id: o.id, owner: o.owner, door: new THREE.Vector3(dx + 0.5, 0, front - dir * 0.8), path: new THREE.Vector3(dx + 0.5, 0, N ? 20.5 : 31), hinge: door, facing: N ? 0 : Math.PI };
-    this.homes.set(o.id, home);
-  }
-
   private park(b: Builder) {
     const A = this.t.assets, t = this.t, gravel = A.mat('concrete_pavers_02', { size: 2.4, color: '#efe3cf' });
     b.box(gravel, 4.5, GROUND - 0.04, 36.7, 2, 0.1, 8.4, { shadow: false }); b.box(gravel, 4.5, GROUND - 0.041, 41.5, 11, 0.1, 2.2, { shadow: false });
@@ -155,7 +115,7 @@ export class Street {
     const wood = A.mat('oak_veneer_01', { size: 1, color: '#c9a37c' }); b.box(A.mat('beige_wall_001', { size: 1, color: '#f3dcb0' }), -3.5, GROUND + 0.02, 38, 3, 0.1, 3, { shadow: false }); for (const [x, z, sx, sz] of [[-3.5, 36.5, 3.2, 0.16], [-3.5, 39.5, 3.2, 0.16], [-5, 38, 0.16, 3.2], [-2, 38, 0.16, 3.2]]) b.box(wood, x, GROUND + 0.1, z, sx, 0.26, sz, { solid: true });
   }
 
-  private bench(b: Builder, x: number, z: number, r: number) {
+  bench(b: Builder, x: number, z: number, r: number) {
     const A = this.t.assets, wood = A.mat('wood_cabinet_worn_long', { size: 1, color: '#f0d3b0' }), iron = A.plain('#1f2624', 0.5, 0.7), c = Math.cos(r), s = Math.sin(r);
     const at = (lx: number, y: number, lz: number, sx: number, sy: number, sz: number, m: THREE.Material) => b.box(m, x + lx * c + lz * s, GROUND + y, z - lx * s + lz * c, sx, sy, sz, { rotY: r });
     for (let i = 0; i < 4; i++) at(0, 0.45, -0.16 + i * 0.115, 1.7, 0.035, 0.1, wood); for (let i = 0; i < 3; i++) at(0, 0.6 + i * 0.12, -0.24 - i * 0.025, 1.7, 0.1, 0.03, wood);
@@ -166,14 +126,17 @@ export class Street {
     this.t.add({ id: 'banc' + idx, pos: seat.clone().setY(0.45), reach: 1.8, sight: false, label: () => (this.g.player.free ? "S'asseoir sur le banc" : null), use: () => this.g.player.sit(seat, r, 'banc' + idx) });
   }
 
-  private furniture(b: Builder) {
-    const t = this.t, A = t.assets, out = { inside: false } as const, glow = A.plain('#fff3dd', 0.4, 0, false, { emissive: '#ffbd70', emissiveIntensity: 0, transparent: true, opacity: 0.92 });
-    const lamps: [number, number][] = [[-36, 21.7], [-20, 29.95], [-4, 21.7], [13, 29.95], [28, 21.7], [45, 29.95], [4.5, 44]];
-    for (const [i, [x, z]] of lamps.entries()) {
-      t.prop('street_lamp_01', x, GROUND, z, 0, out); t.physics.staticBox(x, 1.5, z, 0.2, 3.4, 0.2);
-      const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), glow); m.scale.y = 1.4; m.position.set(x, GROUND + 3.42, z); t.scene.add(m);
-      this.light.lamps.push({ id: 'rue' + i, pos: new THREE.Vector3(x, 3.1, z), color: '#ffb469', power: 26, on: false, auto: 'night', glow: [glow], kind: 'street' });
-    }
+  private glow?: THREE.MeshStandardMaterial;
+  streetLamp(id: string, x: number, z: number) {
+    const t = this.t, glow = (this.glow ??= t.assets.plain('#fff3dd', 0.4, 0, false, { emissive: '#ffbd70', emissiveIntensity: 0, transparent: true, opacity: 0.92 })); t.prop('street_lamp_01', x, GROUND, z, 0, { inside: false }); t.physics.staticBox(x, 1.5, z, 0.2, 3.4, 0.2);
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), glow); m.scale.y = 1.4; m.position.set(x, GROUND + 3.42, z); t.scene.add(m);
+    this.light.lamps.push({ id, pos: new THREE.Vector3(x, 3.1, z), color: '#ffb469', power: 26, on: false, auto: 'night', glow: [glow], kind: 'street' });
+  }
+
+  private furniture() {
+    const t = this.t, A = t.assets, out = { inside: false } as const;
+    const lamps: [number, number][] = [[-36, 21.7], [-20, 29.95], [-4, 21.7], [13, 29.95], [28, 21.7], [45, 29.95], [4.5, 44], [57, 21.7], [61.8, 4], [70.2, -8], [61.8, 46], [70.2, 60], [76, 21.7], [94, 21.7], [112, 21.7], [86, 29.95], [102, 29.95], [117.8, 6], [126.2, 14], [126.2, 38], [117.8, 56], [94, -17.9], [80, 72.9], [108, 72.9]];
+    for (const [i, [x, z]] of lamps.entries()) this.streetLamp('rue' + i, x, z);
     t.prop('covered_car', 26.5, ROAD, 28.2, Math.PI / 2, { ...out, solid: 'box' }); t.prop('covered_car', -9, ROAD, 23.4, -Math.PI / 2, { ...out, solid: 'box' });
     t.prop('fire_hydrant', 16, GROUND, 21.6, 0, { ...out, only: /^(?!.*aged)/ }); t.physics.staticBox(16, 0.2, 21.6, 0.4, 0.8, 0.3); t.prop('utility_box_01', -1.2, GROUND, 32.2, Math.PI, { ...out, solid: 'box' });
     for (const [i, [x, z]] of [[-3.3, 21.4], [5.8, 32.3], [33, 21.4]].entries()) t.furniture('poubelle-rue' + i, 'metal_trash_can', 'la poubelle', 7, x, GROUND, z, 0.3, { ...out, only: /^(?!.*rust)/ });
@@ -181,21 +144,7 @@ export class Street {
     for (const x of [3, 34]) t.prop('water_manhole_cover', x, ROAD + 0.002, 26.6, 0, out);
     // Objets des voisins : à eux, pas à toi...
     t.item('nain', 'garden_gnome', { label: 'le nain de jardin de Monique', mass: 2, owner: 'monique', price: 15 }, -17.6, GROUND + 0.01, 17.6, 0.4, out);
-    t.item('pot-karim', 'planter_pot_clay', { label: 'le pot de Karim', mass: 1.2, owner: 'karim', price: 8 }, 22.4, GROUND + 0.01, 12.2, 0, { ...out, scale: 1.3 });
-    // Immeuble au fond
-    this.block(b, -34, 43, 16, 12, 5, '#d8c7b0'); this.block(b, 56, 42, 14, 12, 4, '#c9b7a8'); this.block(b, -38, 6, 14, 11, 4, '#cdd0cc');
-  }
-
-  private block(b: Builder, x: number, z: number, w: number, d: number, floors: number, color: string) {
-    const A = this.t.assets, wall = A.mat('painted_plaster_wall', { size: 3, color, normal: 0.8 }), brick = A.mat('large_red_bricks', { size: 1.6, color: '#d8c4bb' }), H = floors * 2.9 + 1, dir = z > 26 ? -1 : 1, front = z + (dir * d) / 2, trim = A.plain('#ecebe5', 0.5);
-    b.box(brick, x, 1.4, z, w, 3.1, d, { solid: true }); b.box(wall, x, 2.95 + (H - 3) / 2, z, w - 0.06, H - 3, d - 0.06, { solid: true }); b.box(trim, x, 2.95, z, w + 0.12, 0.14, d + 0.12); b.box(trim, x, H, z, w + 0.3, 0.22, d + 0.3);
-    const n = Math.floor(w / 2.6);
-    for (let f = 0; f < floors; f++) for (let i = 0; i < n; i++) {
-      const lit = this.windowMats[(f * 7 + i * 3) % Math.max(1, this.windowMats.length)], wx = x - w / 2 + (w / n) * (i + 0.5), y = f * 2.9 + 1.55, zz = front + dir * 0.02;
-      if (f === 0 && i === Math.floor(n / 2)) { b.box(A.plain('#2b3a44', 0.4), wx, 1.0, zz, 1.3, 2.3, 0.06); continue; }
-      b.box(lit, wx, y, zz, 1.25, 1.45, 0.03, { shadow: false }); for (const s of [-1, 1]) b.box(trim, wx + s * 0.64, y, zz + dir * 0.02, 0.06, 1.55, 0.09); for (const s of [-1, 1]) b.box(trim, wx, y + s * 0.75, zz + dir * 0.02, 1.34, 0.07, 0.12); b.box(trim, wx, y, zz + dir * 0.02, 0.05, 1.45, 0.05);
-      if (f > 0 && i % 2) { b.box(trim, wx, y - 0.85, front + dir * 0.45, 1.9, 0.1, 0.9); for (let k = 0; k <= 9; k++) b.box(A.plain('#23272b', 0.5, 0.6), wx - 0.92 + k * 0.204, y - 0.38, front + dir * 0.87, 0.02, 0.86, 0.02); b.box(A.plain('#23272b', 0.5, 0.6), wx, y + 0.06, front + dir * 0.87, 1.9, 0.04, 0.05); }
-    }
+    t.item('pot-karim', 'planter_pot_clay', { label: 'le pot de Karim', mass: 1.2, owner: 'karim', price: 8 }, 23.7, GROUND + 0.01, 12.2, 0, { ...out, scale: 1.3 });
   }
 
   /** Silhouette de la ville au loin (décor, futurs quartiers). */
@@ -204,10 +153,10 @@ export class Street {
     const e = document.createElement('canvas'); e.width = e.height = 256; const y = e.getContext('2d')!; y.fillStyle = '#000'; y.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = '#4c5963'; x.fillRect(i * 32 + 8, j * 32 + 8, 17, 18); if (Math.random() < 0.4) { y.fillStyle = Math.random() < 0.8 ? '#ffca82' : '#cfe0ff'; y.fillRect(i * 32 + 8, j * 32 + 8, 17, 18); } }
     const map = new THREE.CanvasTexture(c), em = new THREE.CanvasTexture(e); for (const t of [map, em]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
-    const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: '#fff', emissiveIntensity: 0, roughness: 0.8 }); m.userData.home = '*'; this.windowMats.push(m);
+    const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: '#fff', emissiveIntensity: 0, roughness: 0.8 }); m.userData.home = '*ville'; this.windowMats.push(m);
     const geos: THREE.BufferGeometry[] = []; let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 90; i++) {
-      const a = rnd() * Math.PI * 2, r = 105 + rnd() * 130, w = 12 + rnd() * 14, h = 10 + rnd() * rnd() * 52, px = 7 + Math.cos(a) * r, pz = 25 + Math.sin(a) * r; if (Math.abs(pz - 25.8) < 14 + w / 2) continue;
+    for (let i = 0; i < 150; i++) {
+      const a = rnd() * Math.PI * 2, r = 170 + rnd() * 120, w = 14 + rnd() * 18, h = 8 + rnd() * rnd() * 16, px = 45 + Math.cos(a) * r, pz = 27 + Math.sin(a) * r; if (px < 0 && Math.abs(pz - 25.8) < 14 + w / 2) continue;
       const g = new THREE.BoxGeometry(w, h, w * 0.8), uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * Math.round(w / 12), uv.getY(k) * Math.max(1, Math.round(h / 24))); g.translate(px, h / 2 - 0.2, pz); geos.push(g);
     }
     for (const g of geos) { const k = new THREE.Mesh(g, m); this.t.scene.add(k); }
@@ -221,7 +170,7 @@ export class Street {
         const m = o as THREE.Mesh; if (!m.isMesh) return; const mat = m.material as THREE.MeshStandardMaterial;
         if (mat.alphaTest > 0) { mat.color.set('#f2ffd2').multiplyScalar(1.5); mat.alphaTest = 0.2; mat.roughness = 1; mat.roughnessMap = mat.metalnessMap = mat.normalMap = null; mat.metalness = 0; mat.envMapIntensity = 0.9; this.sway(mat); }
         // Regroupées par tranches de rue de 18 m : ce qui est hors champ n'est pas dessiné.
-        const cells = new Map<string, [number, number, number, number][]>(); for (const e of list) { const k = Math.floor(e[0] / 18) + '_' + (e[1] > 25 ? 1 : 0); cells.set(k, [...(cells.get(k) ?? []), e]); }
+        const cells = new Map<string, [number, number, number, number][]>(); for (const e of list) { const k = Math.floor(e[0] / 18) + '_' + Math.floor((e[1] - 7) / 18); cells.set(k, [...(cells.get(k) ?? []), e]); }
         for (const cell of cells.values()) {
         const im = new THREE.InstancedMesh(m.geometry, mat, cell.length); im.castShadow = im.receiveShadow = true;
         cell.forEach(([x, z, s, r], i) => im.setMatrixAt(i, M.compose(new THREE.Vector3(x, GROUND - 0.05, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), r), new THREE.Vector3(s, s, s)).multiply(m.matrixWorld)));
@@ -230,9 +179,10 @@ export class Street {
       });
       if (trunk) list.forEach(([x, z, s]) => this.t.physics.staticBox(x, 1, z, trunk * s, 2.4, trunk * s));
     };
-    place('jacaranda', [[-0.8, 45.6, 0.5, 0.4], [-10.6, 14.6, 0.36, 2], [13.6, 44.5, 0.44, 3.6], [17.9, 14, 0.3, 1.1], [-26.6, 37, 0.45, 5], [32, 40, 0.4, 2.6], [-5.4, 15.6, 0.24, 0], [13.6, 15.2, 0.26, 2], [-4.6, -8, 0.33, 1], [9, -8.6, 0.29, 4], [10.6, 45.8, 0.33, 1], [-28.5, 21.2, 0.26, 3], [-12, 21.3, 0.25, 5], [20.5, 21.3, 0.26, 2], [38.5, 21.3, 0.28, 1], [-27, 30.3, 0.28, 2], [34, 30.2, 0.25, 0]], 1.2);
+    place('jacaranda', [[-0.8, 45.6, 0.5, 0.4], [-10.6, 14.6, 0.36, 2], [13.6, 44.5, 0.44, 3.6], [17.9, 14, 0.3, 1.1], [-26.6, 37, 0.45, 5], [32, 40, 0.4, 2.6], [-5.4, 15.6, 0.24, 0], [13.6, 15.2, 0.26, 2], [-4.6, -8, 0.33, 1], [9, -8.6, 0.29, 4], [10.6, 45.8, 0.33, 1], [-28.5, 21.2, 0.26, 3], [-12, 21.3, 0.25, 5], [20.5, 21.3, 0.26, 2], [38.5, 21.3, 0.28, 1], [-27, 30.3, 0.28, 2], [34, 30.2, 0.25, 0], [57, -4, 0.36, 1], [45.2, -5, 0.34, 3], [-30, -4, 0.38, 2], [24, -6, 0.33, 5], [49, 30.2, 0.25, 4], [61.4, 12, 0.26, 1], [61.4, 60, 0.27, 2], [80, 35.6, 0.31, 1], [87, 35.6, 0.29, 3], [101, 35.6, 0.3, 5], [108, 35.6, 0.31, 2], [80, 47.5, 0.33, 4], [108, 47.5, 0.32, 0], [94, 9.5, 0.4, 2], [90, -7, 0.36, 4], [99, -8, 0.38, 1], [79, -7, 0.32, 0], [110, -6, 0.34, 3], [70.6, 12, 0.25, 2], [117.4, 14, 0.26, 4], [117.4, 44, 0.26, 1], [131.6, 12, 0.33, 2], [131.6, 40, 0.32, 5], [84, -17.6, 0.26, 1], [104, -17.6, 0.27, 3]], 1.2);
+
         const bushes: [number, number, number, number][] = []; let k = 0; const hedge = (x0: number, x1: number, z: number) => { for (let x = x0; x < x1; x += 0.62) bushes.push([x + Math.sin(k) * 0.12, z + Math.cos(k * 3) * 0.08, 0.95 + Math.sin(k * 5) * 0.16, k++ * 2.4]); };
-    hedge(-7, 5.6, 18.2); hedge(8.9, 17, 18.2); hedge(-7, 2.8, 33.3); hedge(6.2, 14, 33.3); hedge(-23, -21, 12); hedge(27, 29.6, 12); hedge(-2.8, 4.2, 10.9); hedge(10.4, 13, 10.9);
+    hedge(-7, 5.6, 18.2); hedge(8.9, 17, 18.2); hedge(-7, 2.8, 33.3); hedge(6.2, 14, 33.3); hedge(-23, -21, 12); hedge(24, 28, 11.3); hedge(33.6, 37, 11.3); hedge(48.2, 51.4, 11.3); hedge(-19.4, -15.4, 39.7); hedge(35.2, 39.4, 39.7); hedge(49, 51.6, 39.7); hedge(88.6, 99.4, 18.6); hedge(-2.8, 4.2, 10.9); hedge(10.4, 13, 10.9);
     place('bush', bushes.map(([x, z, s, r]) => [x, z, s * 1.35, r]), 0, /_f_LOD0/);
     this.t.physics.staticBox(-0.7, 0.3, 18.4, 12.6, 0.9, 0.5); this.t.physics.staticBox(12.9, 0.3, 18.4, 8.2, 0.9, 0.5); this.t.physics.staticBox(-2.1, 0.3, 33.5, 9.6, 0.9, 0.5); this.t.physics.staticBox(10.1, 0.3, 33.5, 7.8, 0.9, 0.5);
     this.makeGrass();
@@ -270,6 +220,6 @@ export class Street {
   update(dt: number, hour: number) {
     this.wind.value += dt;
     const evening = hour > 18.7 && hour < 23.2 ? Math.min(1, (hour - 18.7) * 2) : hour > 5.8 && hour < 7.4 ? 0.7 : hour >= 23.2 || hour < 1 ? 0.12 : 0;
-    this.windowMats.forEach((m, i) => { const h = m.userData.home as string, someone = h === '*' ? 0.7 : this.g.npcs?.isHome(h) ?? false ? 1 : 0; m.emissiveIntensity = evening * (h === '*' ? 0.7 : someone * (1.1 + (i % 3) * 0.2)); });
+    this.windowMats.forEach((m, i) => { const h = m.userData.home as string, someone = this.g.npcs?.isHome(h) ?? false ? 1 : 0; m.emissiveIntensity = evening * (h[0] === '*' ? (h === '*2' || h === '*5' ? 0.03 : 0.75) : someone * (1.1 + (i % 3) * 0.2)); });
   }
 }

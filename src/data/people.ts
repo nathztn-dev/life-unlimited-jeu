@@ -1,9 +1,9 @@
 // Les habitants du quartier. Pour en ajouter un : copie un bloc et change ses informations !
 import type { Look } from '../entities/character';
 
-/** place : 'maison' | 'travail' (hors de la rue) | 'balade' | 'bancN' | 'jardin' | 'parler' (retrouve un ami au parc) */
+/** place : 'maison' | 'travail' (voir « work ») | 'balade' | 'bancN' | 'jardin' | 'parler' (retrouve un ami au parc) */
 export type Slot = { from: number; place: string };
-export type Person = { id: string; name: string; home: string; look: Look; pitch: number; mood: 'chaleureux' | 'timide' | 'bougon' | 'energique'; friends: string[]; bio: string; day: Slot[]; life?: HomeLife };
+export type Person = { id: string; name: string; home: string; look: Look; pitch: number; mood: 'chaleureux' | 'timide' | 'bougon' | 'energique'; friends: string[]; bio: string; day: Slot[]; life: HomeLife; /** Lieu de travail (voir works dans town.ts). Vide = hors de la ville. */ work?: string };
 const L = (avatar: string, height = 1): Look => ({ avatar, top: null, bottom: null, height });
 
 /** Ce que l'on fait chez soi, heure par heure. */
@@ -19,6 +19,12 @@ const LIVES: Record<string, HomeLife> = {
   jules: solo(6.6, 23.6, [['#2f6f7a', '#2a2e36'], ['#c9632f', '#2f3a4a'], ['#6a6f78', '#22252b']], '#5a6472', '#cfd6dc'),
   claire: solo(6.2, 22.6, [['#e4dfd3', '#3c4450'], ['#7f9488', '#2e3036'], ['#31404f', '#8b8173']], '#c6cfd2', '#eceae4'),
   henri: solo(6.0, 21.8, [['#6b5b45', '#3b3a38'], ['#4a5a6d', '#4a4035'], ['#7c3f3a', '#35373c']], '#7a8594', '#b9ab93'),
+  linh: solo(4.8, 21.6, [['#d9c7a2', '#4b4f58'], ['#a4566a', '#33363d'], ['#6f8a78', '#40434a']], '#c7b8d6', '#dcd3e6'),
+  paul: solo(6.3, 22.9, [['#3f5870', '#4a4640'], ['#7d8c6a', '#33363c'], ['#8a3f3a', '#3b4452']], '#6b7787', '#c4ccd2'),
+  elise: solo(8, 23.8, [['#1f2023', '#26282c'], ['#b5576b', '#2f3540'], ['#e3ddd0', '#3d4654']], '#d3a9b3', '#ecd5d8'),
+  omar: solo(6.4, 23, [['#2f6b45', '#2b2e35'], ['#c9a14a', '#3a3d46'], ['#5b6f86', '#2e3138']], '#5f6f62', '#d6d0bf'),
+  nora: solo(7.2, 23.4, [['#c4693f', '#2d3038'], ['#24434f', '#c9bfae'], ['#e6d5b0', '#4a3b34']], '#d9b48a', '#efdcc0'),
+  victor: solo(7, 22.2, [['#4c5c6c', '#5a544a'], ['#8b7a5c', '#3a3d42'], ['#6c7f8c', '#44474c']], '#7f8c99', '#c0c6ca'),
   sofia: solo(6.1, 22.8, [['#d8743f', '#2f3b4c'], ['#e2b84a', '#3a3a44'], ['#3f7f78', '#d8d0c2']], '#e0c3a4', '#f0dcc2'),
 };
 
@@ -37,6 +43,18 @@ export const PEOPLE: Person[] = [
     day: [{ from: 0, place: 'maison' }, { from: 7.3, place: 'balade' }, { from: 10, place: 'banc3' }, { from: 12.3, place: 'maison' }, { from: 15, place: 'parler' }, { from: 17.3, place: 'banc5' }, { from: 18.6, place: 'maison' }] },
   { id: 'sofia', life: LIVES.sofia, name: 'Sofia', home: 'lopez', look: L('Female_Adult_04', 1), pitch: 240, mood: 'energique', friends: ['jules', 'claire'], bio: 'Photographe, connaît tout le monde.',
     day: [{ from: 0, place: 'maison' }, { from: 7.4, place: 'balade' }, { from: 9, place: 'jardin' }, { from: 10.5, place: 'balade' }, { from: 12.5, place: 'maison' }, { from: 14.5, place: 'balade' }, { from: 17, place: 'parler' }, { from: 19, place: 'balade' }, { from: 21, place: 'maison' }] },
+  { id: 'linh', life: LIVES.linh, work: 'boulangerie', name: 'Linh', home: 'nguyen', look: L('Female_Adult_05', 0.97), pitch: 230, mood: 'chaleureux', friends: ['nora', 'omar'], bio: 'Boulangère, debout avant tout le monde.',
+    day: [{ from: 0, place: 'maison' }, { from: 6, place: 'travail' }, { from: 13.2, place: 'banc7' }, { from: 14, place: 'maison' }, { from: 17, place: 'parler' }, { from: 18.4, place: 'balade' }, { from: 19.3, place: 'maison' }] },
+  { id: 'paul', life: LIVES.paul, work: 'ecole', name: 'Paul', home: 'bernard', look: L('Male_Adult_14', 1.01), pitch: 115, mood: 'timide', friends: ['henri', 'claire'], bio: 'Prof de maths à l’École des Tilleuls.',
+    day: [{ from: 0, place: 'maison' }, { from: 7.6, place: 'travail' }, { from: 12.1, place: 'banc8' }, { from: 13.2, place: 'travail' }, { from: 17, place: 'balade' }, { from: 18.2, place: 'maison' }] },
+  { id: 'elise', life: LIVES.elise, work: 'restaurant', name: 'Élise', home: 'a0', look: L('Female_Adult_17', 1), pitch: 220, mood: 'energique', friends: ['nora'], bio: 'Tient le restaurant de la place.',
+    day: [{ from: 0, place: 'maison' }, { from: 10, place: 'travail' }, { from: 15, place: 'banc6' }, { from: 16, place: 'balade' }, { from: 17.5, place: 'travail' }, { from: 23, place: 'maison' }] },
+  { id: 'omar', life: LIVES.omar, work: 'superette', name: 'Omar', home: 'a1', look: L('Male_Adult_16', 1.01), pitch: 112, mood: 'chaleureux', friends: ['linh', 'victor'], bio: 'Tient la supérette, connaît tous les prix par cœur.',
+    day: [{ from: 0, place: 'maison' }, { from: 8, place: 'travail' }, { from: 12.6, place: 'maison' }, { from: 14.2, place: 'travail' }, { from: 17.2, place: 'parler' }, { from: 18, place: 'travail' }, { from: 20, place: 'maison' }] },
+  { id: 'nora', life: LIVES.nora, work: 'mode', name: 'Nora', home: 'b1', look: L('Female_Adult_01', 1), pitch: 232, mood: 'energique', friends: ['elise', 'linh'], bio: 'Couturière, a ouvert sa boutique sur la place.',
+    day: [{ from: 0, place: 'maison' }, { from: 9.2, place: 'travail' }, { from: 12.5, place: 'banc9' }, { from: 13.6, place: 'travail' }, { from: 17.1, place: 'parler' }, { from: 18.6, place: 'balade' }, { from: 19.6, place: 'maison' }] },
+  { id: 'victor', life: LIVES.victor, name: 'Victor', home: 'b0', look: L('Male_Adult_10', 1), pitch: 104, mood: 'bougon', friends: ['omar', 'monique'], bio: 'Retraité, passe ses journées sur la place.',
+    day: [{ from: 0, place: 'maison' }, { from: 8.6, place: 'balade' }, { from: 10, place: 'banc6' }, { from: 12, place: 'maison' }, { from: 14.6, place: 'banc10' }, { from: 16.8, place: 'parler' }, { from: 18.5, place: 'maison' }] },
 ];
 
 type Ctx = { hour: number; relation: number; talks: number; bumped: number; stole: boolean; mood: Person['mood']; name: string; place: string; you: string };

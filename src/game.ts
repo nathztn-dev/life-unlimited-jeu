@@ -21,6 +21,7 @@ import { Needs } from './systems/needs';
 import { School } from './systems/school';
 import { Shops } from './systems/shops';
 import { Resto } from './systems/resto';
+import { Jobs } from './systems/jobs';
 import type { Tenue } from './entities/habits';
 import { Hud } from './ui/hud';
 import { AVATARS, Menu, type Settings } from './ui/menu';
@@ -38,7 +39,7 @@ function placeName(x: number, z: number) {
 export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
-  school!: School; shops!: Shops; resto!: Resto; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
+  school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
   settings: Settings = { shower: 'manuelle', quality: 'moyenne', volume: 0.7, sens: 1 };
@@ -57,7 +58,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.shops = new Shops(this); this.resto = new Resto(this);
+    this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -72,7 +73,7 @@ export class Game {
     this.input.onLockLost = () => { if (this.mode === 'play') this.pause(); };
   }
   /** Rend un objet saisissable. */
-  prise(i: Item) { this.things.add({ id: 'objet-' + i.id, pos: i.aim, reach: 1.75, label: () => (i.eaten || i.held || !this.player.free || this.player.held || this.shops.counting(i) ? null : 'Prendre ' + i.kind.label), use: () => this.player.take(i) }); }
+  prise(i: Item) { this.things.add({ id: 'objet-' + i.id, pos: i.aim, reach: 1.75, label: () => (i.eaten || i.held || !this.player.free || this.player.held || this.shops.counting(i) || this.jobs?.locked(i) ? null : 'Prendre ' + i.kind.label), use: () => this.player.take(i) }); }
   /** Change les vêtements portés. */
   dress(t: Tenue | null) { this.look.tenue = t; this.player.char.setLook({ ...this.player.char.look, tenue: t }); }
   private noSave = false;
@@ -118,7 +119,7 @@ export class Game {
   }
 
   useHeld() {
-    const i = this.player.held; if (!i || this.shops.use(i)) return; const k = i.kind;
+    const i = this.player.held; if (!i || this.shops.use(i) || this.jobs.useHeld(i)) return; const k = i.kind;
     if (k.food) { this.player.drop(); i.consume(); this.needs.add('faim', k.food); if (k.drink) this.needs.add('vessie', -14); this.sound.eat(); this.hud.toast(k.drink ? 'Ça désaltère.' : 'Miam !'); if (k.drink) setTimeout(() => i.restore(), 60000); }
     else if (k.play === 'ukulele') { this.sound.pluck(Math.floor(Math.random() * 6)); this.needs.add('plaisir', 1.5); } else if (k.play === 'duck') { this.sound.tone(900, 0.18, 0.12, 'square', 1500); this.needs.add('plaisir', 0.5); }
   }
@@ -134,9 +135,9 @@ export class Game {
 
   tick(dt: number, force = false) {
     this.frame++; const live = this.mode === 'play' || force, p = this.player;
-    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, p.running ? { energie: 3 } : {}); this.restock(); this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.controls(); }
+    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, p.running ? { energie: 3 } : {}); this.restock(); this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.controls(); }
     if (this.mode === 'title') { this.yaw += dt; }
-    if (live || this.mode === 'wardrobe') { if (live) this.cars.update(dt); p.update(dt); for (const d of this.things.doors) d.update(dt); if (live) this.npcs.update(dt); this.physics.step(dt); this.things.update(dt, p.pos); }
+    if (live || this.mode === 'wardrobe') { if (live) this.cars.update(dt); p.update(dt); if (live) this.jobs.drape(); for (const d of this.things.doors) d.update(dt); if (live) this.npcs.update(dt); this.physics.step(dt); this.things.update(dt, p.pos); }
     p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, this.house.bath.on ? 0.09 : p.pos.y);
     if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
     const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
@@ -172,7 +173,7 @@ export class Game {
     const k: [string, string][] = []; const h = p.held;
     if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') k.push(['E', 'Se lever']); else if (p.ride) k.push(['Espace', 'Frein à main'], ['H', 'Klaxon'], ['E', 'Sortir']);
     else if (this.house.washing) k.push(['E', 'Sortir de la douche']);
-    else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
+    else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.id.startsWith('colis-')) k.push(['F', 'Lire l’étiquette']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
   }
 
   private tipped = false;
@@ -186,7 +187,7 @@ export class Game {
   /** Taille (en mètres) de la zone à viser autour de chaque chose. */
   private aimSize(t: Interactable) {
     const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
-    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (id === 'lit' || id === 'armoire') return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (/^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite)/.test(id)) return 0.5; if (id.startsWith('voiture-')) return 0.75; if (id.startsWith('assise-') || id === 'toilettes') return 0.35;
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (id === 'lit' || id === 'armoire') return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (/^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite)/.test(id)) return 0.5; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-')) return 0.75; if (id.startsWith('assise-') || id === 'toilettes') return 0.35;
     return 0.22;
   }
 
@@ -203,11 +204,11 @@ export class Game {
   // ---------- Sauvegarde ----------
   save() {
     if (this.noSave || this.mode === 'title') return; const p = this.player, out = p.safePos;
-    Save.write({ v: 3, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
+    Save.write({ v: 3, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
   }
   private load(s: SaveData) {
     const at = s.pos && roomAt(s.pos[0], s.pos[2], s.pos[1]); if (s.old && !(at && at.name !== '' && !GUEST_ROOMS.includes(at))) s.pos = null;
-    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; if (s.ecole) Object.assign(this.school.data, s.ecole); Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
+    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; if (s.ecole) Object.assign(this.school.data, s.ecole); if (s.metiers) Object.assign(this.jobs.data, s.metiers); Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
     for (const l of this.light.lamps) if (l.id in s.lamps) l.on = s.lamps[l.id]; this.house.tv.on = !!s.lamps.tv; for (const d of this.things.doors) if (d.id in s.doors && !s.old) d.set(s.doors[d.id]);
     this.shops.load(s.magasin); for (const i of this.things.items) { const k = s.items[i.id]; if (!k || (s.old && (i.kind.owner || this.homes.inside(new THREE.Vector3(...(k.p as [number, number, number])))))) continue; if (i.fixed) i.free(); i.place(new THREE.Vector3(...(k.p as [number, number, number])), new THREE.Quaternion(...(k.q as [number, number, number, number]))); if (k.eaten) { i.broken = !!k.broken; if (i.broken) i.kind.onBreak?.(); i.consume(); } } for (const n of this.npcs.list) if (s.people[n.p.id]) n.mem = s.people[n.p.id];
     this.cars.load(s.cars); this.homes.welcome();

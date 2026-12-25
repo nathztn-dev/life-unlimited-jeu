@@ -42,7 +42,7 @@ export class Npc {
   constructor(private g: Game, public p: Person, private paths: Paths, i: number) {
     this.char = new Character(g.assets, p.look); g.view.scene.add(this.char.root); this.speed = { chaleureux: 1.2, timide: 1.15, bougon: 0.95, energique: 1.45 }[p.mood]; this.lane = ((i * 0.37) % 1) * 1.3 - 0.65;
     this.body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); this.col = g.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.6, 0.24).setCollisionGroups(groups(G.NPC, 0xffff)), this.body);
-    g.things.add({ id: 'npc-' + p.id, pos: this.aim, reach: 2.3, label: () => (this.hidden || this.life?.asleep ? null : 'Parler à ' + (this.mem.talks ? p.name : "l'inconnu·e")), use: () => this.talk() });
+    g.things.add({ id: 'npc-' + p.id, pos: this.aim, reach: 2.3, label: () => (this.hidden || this.life?.asleep ? null : this.g.jobs.courier.label2(this) ?? 'Parler à ' + (this.mem.talks ? p.name : "l'inconnu·e")), use: () => this.talk() });
   }
   private side = new THREE.Vector3(); private sideT = 0; private detour = 0;
   /** Une voiture arrive : il s'écarte. */
@@ -53,7 +53,7 @@ export class Npc {
   outside(place: string) { this.life!.stop(); this.hidden = false; this.char.root.visible = true; this.leaving = 1.6; this.rail = this.home.way; this.go(place); }
   private leaveSeat() { if (this.seat) this.g.town.places.taken.delete(this.seat); this.seat = null; }
   /** Consigne pendant un cours : où se tenir, où regarder, quel geste faire. */ cue: { p: THREE.Vector3; face: number; busy: boolean } | null = null; gest: string | null = null; private seat: string | null = null;
-  slot() { const o = this.g.school.slot(this.p, this.g.clock.hour); if (o) return o; const h = this.g.clock.hour; let s = this.p.day[0]; for (const d of this.p.day) if (h >= d.from) s = d; return this.p.work === 'ecole' && s.place.startsWith('poste') && this.g.school.repos ? 'balade' : s.place; }
+  slot() { const j = this.g.jobs?.slot(this.p.id); if (j) return j; const o = this.g.school.slot(this.p, this.g.clock.hour); if (o) return o; const h = this.g.clock.hour; let s = this.p.day[0]; for (const d of this.p.day) if (h >= d.from) s = d; return this.p.work === 'ecole' && s.place.startsWith('poste') && this.g.school.repos ? 'balade' : s.place; }
   private get home() { return this.g.homes.of(this.p.home); /* sans logement en ville : undefined, jamais utilisé */ } private post(place: string) { return this.g.town.places.posts[place === 'travail' ? this.p.work ?? '' : place.startsWith('poste:') ? place.slice(6) : '']; }
   /** Ligne exacte qu'il est en train de suivre (chez lui ou à son travail), sinon null. */
   private rail: THREE.Vector3[] | null = null; private desk: THREE.Vector3[] | null = null;
@@ -94,6 +94,7 @@ export class Npc {
   say(t: string) { if (this.life?.inside && !this.g.homes.of(this.p.home).inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
 
   talk() {
+    if (this.g.jobs.give(this)) return;
     const c = this.g.school.reply(this); if (c) { this.say(c); this.greet = 3; return; }
     const m = this.mem, t = reply({ hour: this.g.clock.hour, relation: m.relation, talks: m.talks, bumped: m.bumped, stole: m.stole.length > 0, mood: this.p.mood, name: this.p.name, place: this.p.work && (this.act === 'work' || this.place.startsWith('poste')) ? 'travail-' + this.p.work : this.place, you: '' });
     this.say(t); if (this.act !== 'sit') { this.pause = Math.max(this.pause, 5); this.gestT = 3.5; } this.greet = 5;

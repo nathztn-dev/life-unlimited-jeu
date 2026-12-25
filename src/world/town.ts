@@ -20,7 +20,7 @@ export const SHOPS = [
 
 export class Town {
   /** Portes des lieux de travail : c'est là que les habitants entrent et sortent. */
-  works: Record<string, THREE.Vector3> = { dehors: new THREE.Vector3(-44.4, 0, 31), /** Les élèves des villages voisins viennent en car. */ car: new THREE.Vector3(116.7, 0, -16.7) };
+  works: Record<string, THREE.Vector3> = { dehors: new THREE.Vector3(-44.4, 0, 31), consigne: new THREE.Vector3(94, 0, 33.5), /** Les élèves des villages voisins viennent en car. */ car: new THREE.Vector3(116.7, 0, -16.7) };
   private halls: { group: THREE.Group; c: THREE.Vector3; door: Door; at: THREE.Vector3 }[] = []; private jet!: THREE.Points; private t0 = 0; places: Places;
   constructor(private g: Game, private t: Things, private light: Lighting, private house: House) {
     this.places = new Places(g, t, light, house); this.square(); this.shops(); this.school(); this.around(); BLOCKS.forEach((_, i) => this.residence(i)); house.org();

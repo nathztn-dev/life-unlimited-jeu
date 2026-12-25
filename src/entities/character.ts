@@ -29,7 +29,7 @@ export class Character {
   private current = ''; private g: 'm' | 'f' = 'm';
   private yaw = 0; private pitch = 0;
   private uTop = { value: new THREE.Color() }; private uBot = { value: new THREE.Color() }; private uOn = { value: new THREE.Vector2() }; private uFlat = { value: 0 }; private uPuff = { value: 0 }; private uRobe = { value: 0 }; private gown: THREE.SkinnedMesh | null = null; private uArms = { value: 0 }; private uFoam = { value: new THREE.Vector2() }; private uSkin = { value: new THREE.Color('#c08a6a') };
-  private uWear = { value: 0 }; private uHide = { value: blank as THREE.Texture }; private uPeau = { value: blank as THREE.Texture }; private worn: THREE.SkinnedMesh[] = []; private wearKey = ''; private heel = 0; private arms = false;
+  private uWear = { value: 0 }; private uHide = { value: blank as THREE.Texture }; private uPeau = { value: blank as THREE.Texture }; private worn: THREE.SkinnedMesh[] = []; private wearKey = ''; /** Change quand les vêtements portés changent. */ get tenueKey() { return this.wearKey + '/' + this.worn.length; } private heel = 0; private arms = false;
   /** Appelé quand de nouveaux vêtements viennent d'être enfilés (leurs matériaux sont dans mats). */
   onWear: (() => void) | null = null;
   onFinish: (() => void) | null = null;

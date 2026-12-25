@@ -55,7 +55,7 @@ export function piece(assets: Assets, id: string) {
     p = Promise.all([assets.glb(`models/habits/${id}.glb`), image(`models/habits/${id}_corps.webp`)]).then(([g, corps]) => {
       const parts: Part[] = [];
       g.traverse((o) => {
-        const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const mat = m.material as THREE.MeshStandardMaterial; if (mat.name === 'logo') { if (!MARQUES) return; mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; mat.alphaToCoverage = true; }
+        const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const mat = m.material as THREE.MeshStandardMaterial; if (mat.name === 'logo') { if (!MARQUES) return; mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; mat.transparent = true; mat.alphaTest = 0.02; mat.depthWrite = false; }
         mat.roughness = habit(id)?.rugosite ?? 0.92; if (mat.name !== 'logo') mat.side = THREE.DoubleSide; if (mat.map) mat.map.anisotropy = assets.anisotropy; if (mat.normalMap) mat.normalMap.anisotropy = assets.anisotropy; m.geometry.computeBoundingBox();
         parts.push({ nom: mat.name, geo: m.geometry, mat, names: m.skeleton.bones.map((b) => b.name), inverses: m.skeleton.boneInverses, y0: m.userData.y0 ?? 0, y1: m.userData.y1 ?? 1 });
       });

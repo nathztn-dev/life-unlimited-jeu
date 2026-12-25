@@ -12,7 +12,7 @@ export class Player {
   state: State = 'free'; seatId = ''; held: Item | null = null; char: Character;
   private body: RAPIER.RigidBody; private col: RAPIER.Collider; private ctrl: RAPIER.KinematicCharacterController;
   private grounded = true; private air = 0; private stepT = 0; private zoom = 1; private camDist = 2; private pivot = new THREE.Vector3(); private exit = new THREE.Vector3();
-  private busyT = 0; private busyDone: (() => void) | null = null; private idleT = 0; private pushT = 0; orbit = false; private y = 0; private shake = 0;
+  private busyT = 0; private busyDone: (() => void) | null = null; private idleT = 0; private pushT = 0; orbit = false; private y = 0; private shake = 0; private side = 0.4; private wait = 0; private near = false; private seen = 0; private slid = 1;
   private lieYaw = 0;
   /** Point de vue imposé (douche) : on regarde de l'extérieur, le personnage n'est pas dessiné. */
   eye: THREE.Vector3 | null = null;
@@ -26,7 +26,7 @@ export class Player {
     this.char = new Character(g.assets, g.look); g.view.scene.add(this.char.root);
     const w = g.physics.world; this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     this.col = w.createCollider(RAPIER.ColliderDesc.capsule(0.65, 0.21).setCollisionGroups(groups(G.PLAYER, 0xffff)), this.body);
-    this.ctrl = w.createCharacterController(0.02); this.ctrl.enableAutostep(0.48, 0.08, true); this.ctrl.enableSnapToGround(0.3); this.ctrl.setApplyImpulsesToDynamicBodies(true); this.ctrl.setCharacterMass(60); this.ctrl.setMaxSlopeClimbAngle(0.8);
+    this.ctrl = w.createCharacterController(0.02); this.ctrl.enableAutostep(0.24, 0.08, true); this.ctrl.enableSnapToGround(0.3); this.ctrl.setApplyImpulsesToDynamicBodies(true); this.ctrl.setCharacterMass(60); this.ctrl.setMaxSlopeClimbAngle(0.8);
   }
 
   warp(p: THREE.Vector3, facing?: number) { this.pos.copy(p); this.y = p.y; this.vel.set(0, 0, 0); if (facing !== undefined) this.facing = facing; this.body.setTranslation({ x: p.x, y: p.y + 0.88, z: p.z }, true); this.body.setNextKinematicTranslation({ x: p.x, y: p.y + 0.88, z: p.z }); }
@@ -135,7 +135,7 @@ export class Player {
     // Personnage bousculé ?
     this.pushT -= dt; for (let i = 0; i < this.ctrl.numComputedCollisions() && this.pushT < 0; i++) { const c = this.ctrl.computedCollision(i)?.collider; const n = c && this.g.npcs.byCollider(c.handle); if (n) { this.pushT = 2.5; n.bumped(run); } }
     // Animation selon la vitesse réelle
-    const v = Math.min(real, this.speed + 0.3);
+    this.seen += (Math.min(real, this.speed + 0.3) - this.seen) * (1 - Math.exp(-dt * 14)); const v = this.seen;
     if (this.air > 0.12) { this.char.play('run_neutral_01', 0.15); this.char.speed(0.12); }
     else if (v > 2.6) { this.char.play('run_neutral_01', 0.22); this.char.speed(v / this.char.natural / this.char.look.height * 0.92); }
     else if (v > 0.25) { this.char.play('walk_neutral_01', 0.22); this.char.speed(v / this.char.natural / this.char.look.height); }
@@ -148,7 +148,7 @@ export class Player {
   private climb(): boolean {
     const P = this.g.physics, sp = this.speed; if (sp < 0.2) return false; const dx = this.vel.x / sp, dz = this.vel.z / sp;
     for (const d of [0.3, 0.42]) {
-      const x = this.pos.x + dx * d, z = this.pos.z + dz * d, gy = P.groundY(x, z, this.pos.y + 0.9), h = gy === null ? 0 : gy - this.pos.y; if (h < 0.03 || h > 0.48) continue;
+      const x = this.pos.x + dx * d, z = this.pos.z + dz * d, fl = P.floorAt(x, z, this.pos.y + 0.9), gy = fl?.y ?? null, h = gy === null ? 0 : gy - this.pos.y; if (h < 0.03 || h > (this.g.things.byCollider(fl!.handle) ? 0.2 : 0.48)) continue; // on monte les marches, pas les meubles
       const free = (px: number, pz: number) => !P.world.intersectionWithShape({ x: px, y: gy! + 0.9, z: pz }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.63, 0.19), undefined, groups(0xffff, G.STATIC | G.DOOR | G.PLAYER_WALL));
       if (!free(this.pos.x, this.pos.z) || !free(x, z)) continue;
       this.pos.x += dx * 0.05; this.pos.z += dz * 0.05; this.pos.y = gy! + 0.02; this.body.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }, true); this.col.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); this.vel.y = 0; return true;
@@ -160,9 +160,9 @@ export class Player {
   private slip(dt: number) {
     const P = this.g.physics, sp = this.speed; if (sp < 0.2) return; const dx = this.vel.x / sp, dz = this.vel.z / sp, y = this.pos.y + 0.95;
     const free = (px: number, pz: number) => !P.world.intersectionWithShape({ x: px, y, z: pz }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.6, 0.2), undefined, groups(0xffff, G.STATIC | G.DOOR | G.PLAYER_WALL));
-    for (const o of [0.08, 0.16, 0.24]) for (const s of [1, -1]) {
+    for (const o of [0.08, 0.16, 0.24]) for (const s of [this.slid, -this.slid]) {
       const sx = -dz * s, sz = dx * s; if (!free(this.pos.x + sx * o, this.pos.z + sz * o) || !free(this.pos.x + sx * o + dx * 0.3, this.pos.z + sz * o + dz * 0.3)) continue;
-      const k = Math.min(o, dt * 1.2); this.pos.x += sx * k; this.pos.z += sz * k; this.body.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }, true); this.col.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); return;
+      this.slid = s; const k = Math.min(o, dt * 1.2); this.pos.x += sx * k; this.pos.z += sz * k; this.body.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }, true); this.col.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); return;
     }
   }
 
@@ -173,15 +173,36 @@ export class Player {
     const cam = this.g.view.camera, lie = this.state === 'lie', sit = this.state === 'sit', inside = !!this.g.room, h = this.char.look.height;
     const head = new THREE.Vector3(this.pos.x + (lie ? Math.sin(this.lieYaw) * 0.5 : 0), (lie ? this.pos.y + 0.45 : this.y + (sit ? 1.18 : 1.52)) * (lie ? 1 : h), lie ? this.pos.z + Math.cos(this.lieYaw) * 0.5 : this.pos.z);
     if (this.eye) head.copy(this.eye);
-    const k = this.pivot.distanceTo(head) > 3 ? 1 : 1 - Math.exp(-dt * 18); this.pivot.lerp(head, k);
+    const jump = this.pivot.distanceTo(head) > 3, k = jump ? 1 : 1 - Math.exp(-dt * 18); this.pivot.lerp(head, k);
     const dir = this.camDir().negate(), right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw)), P = this.g.physics;
-    const shoulder = this.orbit ? 0 : inside ? 0.44 : 0.42, so = Math.max(0, P.sweep(this.pivot, right, shoulder, 0.13)), start = this.pivot.clone().addScaledVector(right, so);
-    const want = (this.orbit ? 2.6 : (inside ? 1.75 : 2.9) * (lie ? 1.1 : 1)) * this.zoom + (this.running ? 0.35 : 0), free = P.sweep(start, dir, want, 0.13);
-    this.camDist = free < this.camDist ? free : this.camDist + (free - this.camDist) * (1 - Math.exp(-dt * 4.5));
-    cam.position.copy(start).addScaledVector(dir, this.camDist); this.shake *= Math.exp(-dt * 9); cam.position.y -= this.shake;
+    // Seuls les murs arrêtent la caméra. Les meubles, eux, deviennent transparents s'ils gênent (voir ghosts).
+    const T = this.g.things, skip = (h: number) => !!T.byCollider(h) || T.doors.some((d) => Math.abs(d.angle) > 0.25 && d.owns(h)), mask = G.STATIC | G.DOOR;
+    const side = this.orbit ? 0 : inside ? 0.44 : 0.42, room = Math.max(0, P.sweep(this.pivot, right, side + 0.1, 0.12, mask, skip) - 0.1); this.side += (Math.min(side, room) - this.side) * (jump ? 1 : 1 - Math.exp(-dt * 7));
+    const start = this.pivot.clone().addScaledVector(right, Math.min(this.side, room + 0.08));
+    const want = (this.orbit ? 2.6 : (inside ? 1.75 : 2.9) * (lie ? 1.1 : 1)) * this.zoom + (this.running ? 0.35 : 0);
+    // On regarde aussi un peu à gauche et à droite : la caméra commence à avancer avant d'atteindre l'angle du mur.
+    const at = (a: number) => P.sweep(start, dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a), want, 0.12, mask, skip), mid = at(0), free = Math.min(mid, at(0.16) * 1.12, at(-0.16) * 1.12);
+    if (jump) this.camDist = mid; else if (free < this.camDist - 0.02) { this.wait = 0.35; this.camDist += (free - this.camDist) * (1 - Math.exp(-dt * 11)); } else if ((this.wait -= dt) < 0) this.camDist += (free - this.camDist) * (1 - Math.exp(-dt * 2.6));
+    cam.position.copy(start).addScaledVector(dir, Math.min(this.camDist, mid + 0.1)); cam.position.y += 0.36 * (1 - THREE.MathUtils.smoothstep(this.camDist, 0.45, 1.15)) * (lie ? 0 : 1); /* dos au mur : on regarde par-dessus la tête */ this.shake *= Math.exp(-dt * 9); cam.position.y -= this.shake;
     if (cam.position.y < GROUND + 0.12 && !inside) cam.position.y = GROUND + 0.12;
     cam.rotation.set(-this.camPitch, this.camYaw, 0, 'YXZ');
     const fov = this.running ? 67 : 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
-    this.char.opacity(this.camDist < 0.5 || this.eye ? 0 : 1);
+    this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near || this.eye ? 0 : 1);
+    this.ghosts(dt, cam.position);
+  }
+
+  /** Meubles entre la caméra et toi : ils s'effacent en douceur au lieu de pousser la caméra. */
+  private faded = new Map<Item, { v: number; hold: number; swap: [THREE.Mesh, THREE.Material | THREE.Material[], THREE.Material[]][] }>();
+  private ghosts(dt: number, eye: THREE.Vector3) {
+    const to = this.pivot.clone().setY(this.pivot.y - 0.25), dir = to.clone().sub(eye), len = dir.length(), ray = new THREE.Ray(eye, dir.normalize()), hit = new THREE.Vector3();
+    for (const i of this.g.things.items) {
+      if (!i.heavy || i.eaten) continue; const f = this.faded.get(i); if (!f && i.obj.position.distanceToSquared(eye) > 16) continue;
+      const b = i.box(), block = i !== this.held && this.free && (b.distanceToPoint(eye) < 0.14 || (!!ray.intersectBox(b.expandByScalar(-0.04), hit) && hit.distanceTo(eye) < len - 0.15 && len > 0.3)); if (!f && !block) continue;
+      const g = f ?? { v: 1, hold: 0, swap: [] };
+      if (!f) { this.faded.set(i, g); i.obj.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const old = m.material, neu = (Array.isArray(old) ? old : [old]).map((x) => { const c = x.clone(); c.onBeforeCompile = x.onBeforeCompile; c.customProgramCacheKey = x.customProgramCacheKey; c.transparent = true; return c; }); g.swap.push([m, old, neu]); m.material = Array.isArray(old) ? neu : neu[0]; }); }
+      if (block) g.hold = 0.3; else g.hold -= dt; i.ghost = g.hold > 0; g.v += ((i.ghost ? 0.12 : 1) - g.v) * (1 - Math.exp(-dt * 10));
+      if (!i.ghost && g.v > 0.98) { for (const [m, old, neu] of g.swap) { m.material = old; neu.forEach((n) => n.dispose()); } this.faded.delete(i); continue; }
+      for (const [, old, neu] of g.swap) neu.forEach((n, j) => { const o = (Array.isArray(old) ? old[j] : old); n.opacity = g.v * o.opacity; n.depthWrite = g.v > 0.6; if ('envMapIntensity' in o) (n as THREE.MeshStandardMaterial).envMapIntensity = (o as THREE.MeshStandardMaterial).envMapIntensity; });
+    }
   }
 }

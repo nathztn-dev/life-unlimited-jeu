@@ -44,7 +44,7 @@ export class Character {
   }
 
   private build() {
-    const keep = this.current; this.body.clear(); this.actions.clear(); this.mats = []; this.bones = {}; this.current = '';
+    const keep = this.current; this.body.clear(); this.actions.clear(); this.mats = []; this.bones = {}; this.current = ''; this.fixes.clear(); this.lift = 0;
     const src = this.assets.avatars.get(this.look.avatar)!, model = cloneSkinned(src); this.g = this.look.avatar.startsWith('Male') ? 'm' : 'f';
     this.body.add(model);
     model.traverse((o) => {
@@ -100,7 +100,7 @@ export class Character {
   }
 
   /** Les corps n'ont pas tous la même taille : on ajuste la hauteur du bassin pour que les pieds touchent le sol. */
-  private offset = 0;
+  private offset = 0; private lift = 0; private fixes = new Map<THREE.Object3D, THREE.Quaternion>();
   private calibrate(model: THREE.Object3D) {
     model.updateMatrixWorld(true); this.offset = 0;
     const inv = this.body.matrixWorld.clone().invert(), foot = () => Math.min(...['Bip01_L_Foot', 'Bip01_R_Foot'].map((n) => V().setFromMatrixPosition(this.bones[n].matrixWorld).applyMatrix4(inv).y)), rest = foot();
@@ -141,8 +141,10 @@ export class Character {
   speed(s: number) { const a = this.actions.get(this.current); if (a) a.timeScale = s; }
 
   update(dt: number) {
+    // L'animation ne réécrit un os que s'il a bougé : on retire d'abord nos corrections de l'image d'avant, sinon elles s'additionnent (pieds dans le sol).
+    const b = this.bones['Bip01']; for (const [o, q] of this.fixes) o.quaternion.copy(q); this.fixes.clear(); b.position.y -= this.lift;
     this.mixer.update(dt);
-    const b = this.bones['Bip01']; b.position.y += this.offset;
+    this.lift = this.offset; b.position.y += this.lift;
     this.root.updateMatrixWorld(true);
     this.gaze(dt);
     for (const s of ['r', 'l'] as const) {
@@ -164,6 +166,7 @@ export class Character {
   }
   /** Tourne un os dans le repère du monde. */
   private spin(bone: THREE.Object3D, q: THREE.Quaternion) {
+    if (!this.fixes.has(bone)) this.fixes.set(bone, bone.quaternion.clone());
     const pw = bone.parent!.getWorldQuaternion(new THREE.Quaternion()), w = bone.getWorldQuaternion(new THREE.Quaternion());
     bone.quaternion.copy(pw.invert().multiply(q).multiply(w)); bone.updateMatrixWorld(true);
   }

@@ -33,6 +33,7 @@ export class Door {
     this.col = phys.world.createCollider(RAPIER.ColliderDesc.cuboid(size.x / 2, size.y / 2, size.z / 2).setTranslation(size.x / 2, size.y / 2, thickAt).setCollisionGroups(groups(G.DOOR, 0xffff)), this.body);
     this.moveHandle();
   }
+  owns(h: number) { return this.col.handle === h; }
   private quat() { const a = this.baseRot + this.angle; return { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) }; }
   private moveHandle() { this.handle.set(this.size.x * 0.88, Math.min(1.05, this.size.y * 0.6), this.thickAt).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.baseRot + this.angle).add(this.pivot.position); }
   get open() { return Math.abs(this.target) > 0.1; }
@@ -81,6 +82,8 @@ export class Item {
   body: RAPIER.RigidBody; cols: RAPIER.Collider[];
   spawn: THREE.Vector3; spawnQ: THREE.Quaternion;
   held = false; eaten = false; broken = false;
+  /** Effacé parce qu'il se trouve entre la caméra et le joueur : on ne le vise plus. */
+  ghost = false;
   /** true = meuble pas encore déplacé : il ne coûte rien à la physique. */
   fixed = false;
   radius: number; half: THREE.Vector3; center: THREE.Vector3; aim = new THREE.Vector3();

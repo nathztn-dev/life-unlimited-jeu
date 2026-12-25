@@ -87,11 +87,17 @@ export class Physics {
 
   private ball = new Map<number, RAPIER.Ball>();
   /** Lance une boule invisible : sert à la caméra pour ne jamais traverser un mur. */
-  sweep(from: THREE.Vector3, dir: THREE.Vector3, max: number, radius: number, mask = G.STATIC | G.DOOR) {
+  sweep(from: THREE.Vector3, dir: THREE.Vector3, max: number, radius: number, mask = G.STATIC | G.DOOR, skip?: (handle: number) => boolean) {
     let b = this.ball.get(radius);
     if (!b) this.ball.set(radius, (b = new RAPIER.Ball(radius)));
-    const hit = this.world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, dir, b, 0, max, true, undefined, groups(ALL, mask));
+    const hit = this.world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, dir, b, 0, max, true, undefined, groups(ALL, mask), undefined, undefined, skip && ((c) => !skip(c.handle)));
     return hit ? hit.time_of_impact : max;
+  }
+
+  /** Comme groundY, avec le numéro de ce qu'on a trouvé (sol, marche ou meuble). */
+  floorAt(x: number, z: number, from: number) {
+    const h = this.world.castRay(new RAPIER.Ray({ x, y: from, z }, { x: 0, y: -1, z: 0 }), 6, true, undefined, groups(ALL, G.STATIC));
+    return h ? { y: from - h.timeOfImpact, handle: h.collider.handle } : null;
   }
 
   groundY(x: number, z: number, from = 1.5) {

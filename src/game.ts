@@ -154,7 +154,7 @@ export class Game {
   private press: { mouse: boolean; at: number; t: number; tap: Interactable; lift: Item } | null = null;
   /** Le meuble exactement sous le point, à portée de bras. */
   private aimFurniture(): Item | null {
-    const p = this.player, cam = this.view.camera.position, h = this.physics.pick(cam, p.camDir(), 5); if (!h) return null;
+    const p = this.player, cam = this.view.camera.position, h = this.physics.pick(cam, p.camDir(), 5, (c) => !!this.things.byCollider(c)?.ghost); if (!h) return null;
     const i = this.things.byCollider(h.handle); if (!i || !i.heavy || i.eaten) return null; const at = cam.clone().addScaledVector(p.camDir(), h.d); return Math.hypot(at.x - p.pos.x, at.z - p.pos.z) < 1.5 && at.y < p.pos.y + 2.4 ? i : null;
   }
 

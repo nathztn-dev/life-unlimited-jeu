@@ -8,21 +8,24 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | Version | Contenu | Où |
 |---|---|---|
 | 1.6.0 | 2 personnages refaits, 6 maisons ouvertes, douche en ombre chinoise, toilettes et portes corrigées | **en ligne** (`main`, commit 2aa9ffc) |
-| 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 6 nouveaux habitants, 3 voitures, douche manuelle, nouvel accueil, 20 vêtements 3D | **pas en ligne**, branche `ville` |
+| 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 17 nouveaux personnages, 3 voitures, douche manuelle, nouvel accueil, 20 vêtements 3D, cours et contrôles, achats, restaurant, 3 métiers, agenda | **pas en ligne**, branche `ville` |
 
 La ville reste sur la branche `ville` : attendre l'accord avant de toucher à `main`.
 
 Testé sur la 1.7 (navigateur sans écran) : chaque coin de chaque logement est accessible ; une journée entière des 13 habitants sans blocage, étages, travail et voitures garées compris ; le joueur monte et descend tous les escaliers, entre et sort de chaque commerce et des 4 salles de l'école ; trajet en ville avec chaque voiture, arrêt devant un piéton, murs, objets poussés ; douche manuelle complète et douche automatique ; reprise d'une ancienne sauvegarde.
+Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, vol et dette ; boulangerie, cabine d'essayage, repas au restaurant ; une fournée complète, un service de caisse sans erreur, une tournée avec deux colis remis en main propre ; l'agenda ; la journée et la soirée des 24 habitants sans blocage ; rechargement d'une partie en pleine tournée.
 
 ## À faire
 
-**Grand chantier**, par blocs. Bloc 1 codé, à faire tester avant la mise en ligne. Blocs 2 et 3 : pas encore validés.
+**Grand chantier**, par blocs. Blocs 1 et 2 codés, à faire tester avant la mise en ligne. Bloc 3 : pas encore validé.
 
 1. **La ville**
-   - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant (visite seulement) ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
+   - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
    - fait aussi : écran d'accueil, pause et réglages ; 20 vêtements 3D dans l'armoire (homme et femme) ;
    - reste : les retours de test, puis la mise en ligne.
-2. **La vie** : cours de maths et contrôles, planning à prendre en main sur le bureau, métiers, argent, vêtements à essayer et acheter, plus d'habitants.
+2. **La vie**
+   - fait : cours niveau seconde (6 matières) avec contrôle de 10 minutes au plus, notes et remarques, jamais bloquant ; achats en rayon et à la caisse, vêtements à essayer et acheter, repas au restaurant ; métiers (boulanger, caissier, livreur) avec de vrais gestes, une fois par jour chacun ; agenda à prendre sur le bureau ; pas de loyer ;
+   - reste : les retours de test (durée des cours, paies et prix à ajuster).
 3. **Les vacances** : aéroport en ville, avion, petite île avec plage et hôtel de luxe. Des modèles 3D seront fournis pour la plage.
 
 À caser quand on en reparlera : refaire les personnages.
@@ -32,7 +35,7 @@ Plus tard : besoins renforcés (faim, etc.), pouvoirs (l'invisibilité d'abord),
 **Douche manuelle** (faite, réglage dans Échap) : première personne, seulement les mains et les avant-bras ; robinet chaud ou froid (chaud = vapeur, froid = frissons), savon, shampoing, rinçage, hygiène selon ce qui est lavé, sortie en peignoir. De l'extérieur, toujours l'ombre floue. La version automatique reste en option.
 
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
-Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). `money` est sauvegardé mais ne sert à rien. Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
+Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Un trajet complet en fourgonnette pendant une tournée n'a pas été rejoué (conduite et livraison testées séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
 ## Décisions prises
 
@@ -71,6 +74,10 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - `src/world/bath.ts` : douche manuelle, à la première personne (`p.view`). Le corps n'est jamais dessiné : `armsOnly()` dans `character.ts`.
 - `src/entities/cars.ts` : voitures. Réglages dans `SPECS`. Modèles CC BY : garder les crédits dans `CREDITS.md`.
 - `src/world/places.ts` : intérieurs des commerces et de l'école, postes de travail (`posts`). `src/world/goods.ts` : articles des rayons.
+- `src/data/lessons.ts` : leçons, contrôles et emploi du temps. Rien de personnel dedans. `src/systems/school.ts` : déroulé d'un cours, copie, notes. `src/world/board.ts` : tableau.
+- `src/data/articles.ts` : prix et carte du restaurant (toujours des multiples de 10 centimes, sinon la monnaie est impossible à rendre). `src/systems/shops.ts` : achats, vols, dettes, cabine. `src/systems/resto.ts` : service à table.
+- `src/systems/jobs.ts` : métiers et paies ; `baker.ts`, `cashier.ts`, `courier.ts` : un fichier par métier. `poste.ts` : vue « devant un plan de travail ». `src/world/workshop.ts` : tablier, pain, monnaie, colis, consigne.
+- `src/systems/agenda.ts` : agenda (objet `classeur`). `src/ui/surface.ts` : textes écrits dans le monde, avec zones à viser.
 - `src/entities/wash.ts` : gestes de la douche automatique. `src/render/shadowplay.ts` : ombre sur la vitre. `src/world/house.ts` : `takeShower()`.
 - `src/data/plans.ts` : plans de tous les logements (pièces, portes, fenêtres, meubles, escaliers). C'est là qu'on ajoute ou modifie une maison.
 - `src/world/homes.ts` : construit les logements d'après les plans, et trouve les chemins à pied. `src/world/facade.ts` : extérieurs. `src/world/town.ts` : place, commerces, école, immeubles. `src/world/street.ts` : routes, ton jardin, parc.

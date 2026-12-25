@@ -23,10 +23,19 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | Clic long | soulever un meuble (chaise, table, canapé, télé, lit...) |
 | Clic droit | lancer ce que tu tiens |
 | R | tourner ce que tu tiens (basculé, un gros meuble passe les portes) |
-| F | manger, dormir |
+| F | manger, dormir, ouvrir l'agenda, lire une étiquette |
 | Échap | pause et réglages |
 
 **En voiture** : clic sur la portière pour monter. Z avancer, S freiner ou reculer, Q et D tourner, Espace frein à main, H klaxon, E sortir, molette au plus près pour la vue du conducteur.
+
+**À l'école** : assieds-toi à une table au début du cours. Regarde ton agenda pour les horaires. Après la leçon, le contrôle est sur ta table : vise la réponse et clique. Rater un cours donne une mauvaise note, rien de plus.
+
+**Faire ses courses** : prends un panier ou les articles en main, pose-les sur la caisse, puis paie. Partir sans payer laisse une dette, et on s'en souvient.
+
+**Travailler** : mets le tablier accroché derrière le comptoir (boulangerie ou supérette), ou prends une tournée à la consigne à colis, sur la place. Rends le tablier, ou reviens à la consigne, pour être payé. Une fois par jour et par métier.
+- Boulanger : garde le clic et fais rouler la pâte, donne trois coups de lame par baguette, enfourne une vingtaine de minutes, range dans les paniers.
+- Caissier : garde le clic sur un article et passe-le au-dessus de la vitre noire. Prends le billet, choisis la monnaie dans le tiroir, puis clique sur le client.
+- Livreur : charge les colis à l'arrière de la fourgonnette, trouve le numéro, sonne, donne le colis.
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
 
@@ -34,8 +43,12 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 - La ville s'agrandit : un centre avec la place du Marché et sa fontaine, quatre commerces, une école, de nouvelles rues.
 - Chaque maison a maintenant son propre plan. Celles de Karim et Léna et d'Henri ont un étage.
-- Deux nouvelles maisons et deux résidences avec cage d'escalier. Six nouveaux habitants : Linh, Paul, Élise, Omar, Nora et Victor.
-- La supérette, la boulangerie, la boutique de vêtements, le restaurant et l'école se visitent. Certains habitants y travaillent. On ne peut pas encore acheter ni suivre un cours.
+- Deux nouvelles maisons et deux résidences avec cage d’escalier. Dix-sept nouveaux personnages, dont les profs, les élèves de ta classe et les vendeurs.
+- La supérette, la boulangerie, la boutique de vêtements, le restaurant et l'école se visitent. Les habitants y travaillent.
+- L'école : maths, français, histoire, SVT, SES et anglais, niveau seconde. Le prof écrit au tableau, pose une question à la classe, puis donne un contrôle noté.
+- L'argent sert enfin : courses à la supérette, croissants à la boulangerie, vêtements à essayer en cabine, repas servi à table au restaurant.
+- Trois métiers, avec de vrais gestes : boulanger, caissier et livreur.
+- L'agenda, sur le bureau de ta chambre : emploi du temps, notes, paies et dettes.
 - Trois voitures à conduire : une petite citadine près de chez toi, une fourgonnette et une berline au centre. Les habitants s'écartent.
 - Vingt vêtements en 3D pour les personnages 1 et 2 : hauts, doudoune, robe, bas et chaussures, à combiner dans l'armoire de ta chambre. La tenue choisie est sauvegardée.
 - Nouvel écran d'accueil, nouvelle pause et nouveaux réglages.
@@ -72,7 +85,9 @@ La partie est sauvegardée dans ton navigateur.
 - `src/world/bath.ts` : la douche à la main
 - `src/world/homes.ts` : les maisons des voisins (`FREE_ENTRY` : entrée libre ou sur invitation)
 - `src/data/people.ts` : les habitants et leurs répliques
-- `src/systems/` : les besoins
+- `src/data/lessons.ts` : les cours et l'emploi du temps
+- `src/data/articles.ts` : les prix
+- `src/systems/` : les besoins, l'école, les achats, les métiers, l'agenda
 - `src/render/` : la lumière, le ciel, les effets
 - `src/core/` : la physique, les commandes, l'heure, le son, la sauvegarde
 - `src/ui/` : l'affichage et les menus

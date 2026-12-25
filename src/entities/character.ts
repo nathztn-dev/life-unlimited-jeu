@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Assets } from '../core/assets';
+import { coupe, habit, peau, piece, visibles, type Tenue } from './habits';
 
-export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; robe?: string | null };
+export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; robe?: string | null; /** Vêtements choisis (personnages principaux) ; rien = tenue d'origine. */ tenue?: Tenue | null };
 /** Personnages faits d'après les planches de référence : leur texture contient un masque des vêtements (haut = 1, bas = 0,5). */
 const OWN = /_Perso$/;
 
+const blank = (() => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; })();
 const V = () => new THREE.Vector3();
 const TWO_PI = Math.PI * 2;
 export const wrap = (a: number) => ((((a + Math.PI) % TWO_PI) + TWO_PI) % TWO_PI) - Math.PI;
@@ -27,6 +29,9 @@ export class Character {
   private current = ''; private g: 'm' | 'f' = 'm';
   private yaw = 0; private pitch = 0;
   private uTop = { value: new THREE.Color() }; private uBot = { value: new THREE.Color() }; private uOn = { value: new THREE.Vector2() }; private uFlat = { value: 0 }; private uPuff = { value: 0 }; private uRobe = { value: 0 }; private gown: THREE.SkinnedMesh | null = null; private uArms = { value: 0 }; private uFoam = { value: new THREE.Vector2() }; private uSkin = { value: new THREE.Color('#c08a6a') };
+  private uWear = { value: 0 }; private uHide = { value: blank as THREE.Texture }; private uPeau = { value: blank as THREE.Texture }; private worn: THREE.SkinnedMesh[] = []; private wearKey = ''; private heel = 0; private arms = false;
+  /** Appelé quand de nouveaux vêtements viennent d'être enfilés (leurs matériaux sont dans mats). */
+  onWear: (() => void) | null = null;
   onFinish: (() => void) | null = null;
 
   constructor(private assets: Assets, look: Look) { this.root.add(this.body); this.setLook(look); }
@@ -37,11 +42,29 @@ export class Character {
     this.body.scale.setScalar(look.height);
     const top = look.robe ?? look.top, bottom = look.robe ?? look.bottom;
     this.uOn.value.set(top ? 1 : 0, bottom ? 1 : 0); if (top) this.uTop.value.set(top); if (bottom) this.uBot.value.set(bottom);
-    this.uFlat.value = look.robe ? 0.8 : 0; this.uPuff.value = look.robe && !OWN.test(look.avatar) ? 0.016 : 0; if (this.gown) { this.gown.visible = !!look.robe; if (look.robe) (this.gown.material as THREE.MeshStandardMaterial).color.set(look.robe); } this.uRobe.value = look.robe ? 1 : 0;
+    this.uFlat.value = look.robe ? 0.8 : 0; this.uPuff.value = look.robe && !OWN.test(look.avatar) ? 0.016 : 0; if (this.gown) { this.gown.visible = !!look.robe; if (look.robe) (this.gown.material as THREE.MeshStandardMaterial).color.set(look.robe); } this.uRobe.value = look.robe ? 1 : 0; this.wear(); this.refresh();
   }
 
+  /** Enfile la tenue choisie : pièces chargées à la demande, attachées au squelette, corps caché dessous. */
+  private async wear() {
+    const t = OWN.test(this.look.avatar) ? this.look.tenue : null, list = t ? visibles(t) : [], key = this.look.avatar + '|' + list.map((h) => h.id).join(); if (key === this.wearKey) return; this.wearKey = key;
+    if (!list.length) { this.strip(); return; }
+    const got = await Promise.all([peau(this.look.avatar === 'Male_Perso' ? 'h' : 'f'), ...list.map((h) => piece(this.assets, h.id).catch((e) => { console.warn(e); return null; }))]).catch((e) => { console.warn(e); return null; }); if (this.wearKey !== key) return; if (!got) { this.wearKey = ''; return; }
+    const [skin, ...pieces] = got as [THREE.Texture, ...(Awaited<ReturnType<typeof piece>> | null)[]]; this.strip(); this.wearKey = key; const host = this.body.children[0], cv = document.createElement('canvas'); cv.width = cv.height = 512; const cx = cv.getContext('2d')!; cx.globalCompositeOperation = 'lighten'; cx.fillStyle = '#000'; cx.fillRect(0, 0, 512, 512);
+    const haut = list.find((h) => h.slot === 'haut' || h.slot === 'veste'), bas = list.find((h) => h.slot === 'bas');
+    list.forEach((h, i) => {
+      const pc = pieces[i]; if (!pc) return; cx.drawImage(pc.corps, 0, 0, 512, 512); const cut = h.slot === 'bas' ? (haut?.ourlet ?? 9) + 0.035 : h.slot === 'pieds' ? bas?.ourlet ?? 9 : 9;
+      for (const p of pc.parts) { if (p.nom === 'cordon' && h.slot === 'bas' && haut?.ourlet) continue; // cordon caché sous le haut
+        const m = new THREE.SkinnedMesh(p.geo, coupe(p, cut, h.slot === 'bas' && !!haut?.ourlet)); m.bind(new THREE.Skeleton(p.names.map((n) => this.bones[n]), p.inverses), new THREE.Matrix4()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; host.add(m); this.worn.push(m); this.mats.push(m.material as THREE.MeshStandardMaterial);
+      }
+    });
+    const mask = new THREE.CanvasTexture(cv); mask.flipY = false; this.uHide.value = mask; this.uPeau.value = skin; this.heel = habit(this.look.tenue!.pieds)?.leve ?? 0; this.refresh(); this.onWear?.();
+  }
+  private strip() { for (const m of this.worn) { m.removeFromParent(); m.skeleton.dispose(); const k = m.material as THREE.MeshStandardMaterial; k.userData.fini = true; k.dispose(); } this.mats = this.mats.filter((m) => !this.worn.some((w) => w.material === m)); this.worn = []; if (this.uHide.value !== blank) { this.uHide.value.dispose(); this.uHide.value = blank; } this.refresh(); }
+  private refresh() { const on = this.worn.length > 0 && !this.look.robe && !this.arms; for (const m of this.worn) m.visible = on; this.uWear.value = on ? 1 : 0; }
+
   private build() {
-    const keep = this.current; this.body.clear(); this.actions.clear(); this.mats = []; this.bones = {}; this.current = ''; this.fixes.clear(); this.lift = 0; this.gown = null;
+    const keep = this.current; if (this.worn.length) this.strip(); this.body.clear(); this.actions.clear(); this.mats = []; this.bones = {}; this.current = ''; this.fixes.clear(); this.lift = 0; this.gown = null; this.wearKey = '';
     const src = this.assets.avatars.get(this.look.avatar)!, model = cloneSkinned(src); this.g = this.look.avatar.startsWith('Male') ? 'm' : 'f';
     this.body.add(model);
     model.traverse((o) => {
@@ -72,10 +95,11 @@ export class Character {
     this.uSkin.value = m.geometry.userData.skin;
     const own = OWN.test(this.look.avatar), cloth = { value: new THREE.Vector2(...(this.look.avatar.startsWith('Male') ? [0.62, 0.012] : [0.012, 0.012])) };
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uCloth: cloth, uTop: this.uTop, uBot: this.uBot, uOn: this.uOn, uSkin: this.uSkin, uFlat: this.uFlat, uRobe: this.uRobe, uPuff: this.uPuff, uArms: this.uArms, uFoam: this.uFoam });
+      Object.assign(s.uniforms, { uCloth: cloth, uTop: this.uTop, uBot: this.uBot, uOn: this.uOn, uSkin: this.uSkin, uFlat: this.uFlat, uRobe: this.uRobe, uPuff: this.uPuff, uArms: this.uArms, uFoam: this.uFoam, uWear: this.uWear, uHide: this.uHide, uPeau: this.uPeau });
       s.vertexShader = 'attribute vec3 aArm; varying vec3 vArm; attribute vec2 aCloth; varying vec2 vCloth; uniform float uPuff;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth; vArm = aArm;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uPuff * smoothstep(.5,.9, aCloth.x + aCloth.y);');
-      s.fragmentShader = 'varying vec3 vArm; uniform float uArms; uniform vec2 uFoam; varying vec2 vCloth; uniform vec3 uTop, uBot, uSkin; uniform vec2 uOn; uniform float uFlat, uRobe; uniform vec2 uCloth;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        ${own ? `if (uRobe > .5) { if (texture2D(roughnessMap, vMapUv).b > .5) discard; }
+      s.fragmentShader = 'uniform float uWear; uniform sampler2D uHide, uPeau; float nu = 0.; varying vec3 vArm; uniform float uArms; uniform vec2 uFoam; varying vec2 vCloth; uniform vec3 uTop, uBot, uSkin; uniform vec2 uOn; uniform float uFlat, uRobe; uniform vec2 uCloth;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (nu > 0.) normal = normalize(mix(normal, nonPerturbedNormal, nu));').replace('#include <map_fragment>', `#include <map_fragment>
+        ${own ? `if (uWear > .5) { if (texture2D(uHide, vMapUv).r > .5) discard; vec4 p = texture2D(uPeau, vMapUv); nu = smoothstep(.02,.6, p.a); diffuseColor.rgb = mix(diffuseColor.rgb, p.rgb, nu); }
+        else if (uRobe > .5) { if (texture2D(roughnessMap, vMapUv).b > .5) discard; }
         else if (uOn.x + uOn.y > .5) {
           float code = texture2D(roughnessMap, vMapUv).r, t = smoothstep(.75,.85, code) * uOn.x, b = smoothstep(.25,.35, code) * (1.-smoothstep(.65,.75, code)) * uOn.y, l = dot(diffuseColor.rgb, vec3(.3,.59,.11));
           diffuseColor.rgb = mix(diffuseColor.rgb, uTop * clamp(.25 + .75*l/uCloth.x, .3, 1.3), t); diffuseColor.rgb = mix(diffuseColor.rgb, uBot * clamp(.25 + .75*l/uCloth.y, .3, 1.3), b);
@@ -142,7 +166,7 @@ export class Character {
     // L'animation ne réécrit un os que s'il a bougé : on retire d'abord nos corrections de l'image d'avant, sinon elles s'additionnent (pieds dans le sol).
     const b = this.bones['Bip01']; for (const [o, q] of this.fixes) o.quaternion.copy(q); this.fixes.clear(); b.position.y -= this.lift;
     this.mixer.update(dt);
-    this.lift = this.offset; b.position.y += this.lift;
+    this.lift = this.offset + (this.uWear.value ? this.heel : 0); b.position.y += this.lift;
     this.root.updateMatrixWorld(true);
     this.gaze(dt); if (this.pedals) this.stretch();
     for (const s of ['r', 'l'] as const) {
@@ -152,7 +176,7 @@ export class Character {
   }
 
   /** Première personne : on ne dessine que les mains et les avant-bras. */
-  armsOnly(on: boolean) { this.uArms.value = on ? 1 : 0; this.uFoam.value.set(0, 0); this.body.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.castShadow = !on; m.visible = m.geometry.getAttribute('aArm') ? true : m === this.gown ? !!this.look.robe && !on : !on; }); }
+  armsOnly(on: boolean) { this.arms = on; this.uArms.value = on ? 1 : 0; this.uFoam.value.set(0, 0); this.body.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.castShadow = !on; m.visible = m.geometry.getAttribute('aArm') ? true : m === this.gown ? !!this.look.robe && !on : !on; }); this.refresh(); }
   /** Regard vers le sol : les avant-bras s'effacent (0 à 1). */
   armsFade(k: number) { this.uArms.value = 1 + k; }
   /** Mousse sur les bras (0 à 1). */

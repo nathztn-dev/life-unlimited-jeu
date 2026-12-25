@@ -8,7 +8,7 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | Version | Contenu | Où |
 |---|---|---|
 | 1.6.0 | 2 personnages refaits, 6 maisons ouvertes, douche en ombre chinoise, toilettes et portes corrigées | **en ligne** (`main`, commit 2aa9ffc) |
-| 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 6 nouveaux habitants, 3 voitures, douche manuelle | **pas en ligne**, branche `ville` |
+| 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 6 nouveaux habitants, 3 voitures, douche manuelle, nouvel accueil, 20 vêtements 3D | **pas en ligne**, branche `ville` |
 
 La ville reste sur la branche `ville` : attendre l'accord avant de toucher à `main`.
 
@@ -20,6 +20,7 @@ Testé sur la 1.7 (navigateur sans écran) : chaque coin de chaque logement est 
 
 1. **La ville**
    - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant (visite seulement) ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
+   - fait aussi : écran d'accueil, pause et réglages ; 20 vêtements 3D dans l'armoire (homme et femme) ;
    - reste : les retours de test, puis la mise en ligne.
 2. **La vie** : cours de maths et contrôles, planning à prendre en main sur le bureau, métiers, argent, vêtements à essayer et acheter, plus d'habitants.
 3. **Les vacances** : aéroport en ville, avion, petite île avec plage et hôtel de luxe. Des modèles 3D seront fournis pour la plage.
@@ -66,6 +67,7 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - `src/game.ts` : boucle, commandes, sauvegarde. Le jeu est accessible par `window.jeu` pour les tests.
 - `src/entities/player.ts` : déplacements, caméra, vue fixe (`eye`), gestes (`gestures`), `hurry()` pour écourter.
 - `src/entities/character.ts` : modèle, animations, mains guidées (`reach`), regard (`lookAt`), peignoir.
+- `src/entities/habits.ts` : catalogue des vêtements (`HABITS`), chargés à la demande depuis `public/models/habits/` : `<id>.glb`, `<id>_corps.webp` (peau à cacher dessous), `<id>.webp` (photo de l'armoire). `h_peau` et `f_peau` : peau à la place de l'ancienne tenue. `character.ts` les enfile (`wear()`) ; `look.tenue` vide = tenue d'origine. Les logos sont voulus : ne pas les enlever ni les changer sans demande (`MARQUES`). Scripts de fabrication hors du dépôt.
 - `src/world/bath.ts` : douche manuelle, à la première personne (`p.view`). Le corps n'est jamais dessiné : `armsOnly()` dans `character.ts`.
 - `src/entities/cars.ts` : voitures. Réglages dans `SPECS`. Modèles CC BY : garder les crédits dans `CREDITS.md`.
 - `src/world/places.ts` : intérieurs des commerces et de l'école, postes de travail (`posts`). `src/world/goods.ts` : articles des rayons.

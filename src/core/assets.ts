@@ -35,6 +35,8 @@ export class Assets {
     ]);
   }
   ready() { return Promise.all(this.pending); }
+  /** Modèle chargé à la demande, en cours de partie. */
+  async glb(path: string) { return (await this.gltf.loadAsync(path)).scene; }
 
   private tex(file: string, srgb: boolean, o: MatOpts) {
     let t!: THREE.Texture;

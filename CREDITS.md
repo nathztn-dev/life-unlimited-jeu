@@ -7,6 +7,7 @@
   - « Italian compact car - Low poly model » : https://sketchfab.com/3d-models/1fc5596cd7124e4ebb2e23b1d4439fc6
   - « French delivery van » : https://sketchfab.com/3d-models/a350a422d200485ea57778dc42139edc
   - « Generic sedan 2010 - Low poly model » : https://sketchfab.com/3d-models/7fd6e15785fa4aa9bfd6e31eb7c97ba6
+- Vêtements et chaussures : modélisés pour le projet (scripts locaux et simulation de tissu dans Blender). Pieds des sandales et des talons : MakeHuman, licence CC0. Les logos Nike et Essentials appartiennent à leurs marques, sans lien avec le projet ; `MARQUES` dans `src/entities/habits.ts` les retire tous.
 - Police de l'accueil : Cormorant (https://github.com/CatharsisFonts/Cormorant), licence SIL OFL 1.1. Image de l'accueil : créée pour le projet avec ChatGPT.
 - Moteur : three.js, Rapier, postprocessing, N8AO, Vite, TypeScript (licences dans `node_modules` après installation).
 

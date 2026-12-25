@@ -1,6 +1,7 @@
 // Écran titre, pause et armoire (personnalisation).
 import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
+import { depart, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
 import { Home } from './home';
 export const VERSION = '1.7.0';
 export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number };
@@ -19,10 +20,10 @@ export class Menu {
       <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="${s.volume}"><label for="sens">Sensibilité de la souris</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="${s.sens}"></div>
       <div class="help"><section><h3>À pied</h3><p><kbd>ZQSD</kbd>se déplacer</p><p><kbd>Maj</kbd>courir</p><p><kbd>Espace</kbd>sauter</p><p><kbd>Molette</kbd>zoom</p></section><section><h3>Les objets</h3><p><kbd>Clic</kbd>utiliser, prendre, poser</p><p><kbd>Clic long</kbd>soulever un meuble</p><p><kbd>Clic droit</kbd>lancer</p><p><kbd>R</kbd>tourner</p><p><kbd>F</kbd>manger, dormir</p></section><section><h3>En voiture</h3><p><kbd>Espace</kbd>frein à main</p><p><kbd>H</kbd>klaxon</p><p><kbd>E</kbd>sortir</p></section></div>
       <p class="gpu">Version ${VERSION}<span data-gpu></span></p></div></div>`);
-    this.ward = html(`<div class="ward"><h2>Ton personnage</h2>
-      <div class="row"><button data-prev aria-label="Précédent">‹</button><span data-n></span><button data-next aria-label="Suivant">›</button></div>
-      <label>Haut</label><div class="sw" data-k="top"></div><label>Bas</label><div class="sw" data-k="bottom"></div>
-      <label for="hgt">Taille</label><input id="hgt" type="range" min="0.92" max="1.06" step="0.01"><button class="main" data-ok>C'est moi</button></div>`);
+    this.ward = html(`<div class="ward" role="dialog" aria-label="Armoire"><header><h2 class="script">Ton armoire</h2><div class="row"><button data-prev aria-label="Personnage précédent">‹</button><span data-n></span><button data-next aria-label="Personnage suivant">›</button></div></header>
+      <div class="rail" data-rail></div>
+      <div class="teintes"><h3>Haut</h3><div class="sw" data-k="top"></div><h3>Bas</h3><div class="sw" data-k="bottom"></div></div>
+      <footer><label for="hgt">Taille</label><input id="hgt" type="range" min="0.92" max="1.06" step="0.01"><button class="main" data-ok>C'est moi</button></footer></div>`);
     document.body.append(this.el, this.ward, this.sheet);
     const $ = (q: string, r = this.el) => r.querySelector(q) as HTMLElement;
     for (const r of [document.getElementById('home')!, this.el]) {
@@ -42,7 +43,23 @@ export class Menu {
   /** Page des réglages, commune à l'accueil et à la pause. */
   private settings(v: boolean) { this.sheet.classList.toggle('on', v); if (v) (this.sheet.querySelector('[data-back]') as HTMLElement).focus({ preventScroll: true }); }
   private marks() { for (const [k, v] of [['q', this.s.quality], ['s', this.s.shower]]) this.sheet.querySelectorAll<HTMLElement>(`[data-${k}]`).forEach((b) => { const on = b.dataset[k] === v; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }); }
-  private change(send = true) { const W = this.ward; (W.querySelector('[data-n]') as HTMLElement).textContent = `Personnage ${AVATARS.indexOf(this.look.avatar) + 1} / ${AVATARS.length}`; (W.querySelector('#hgt') as HTMLInputElement).value = String(this.look.height); W.querySelectorAll<HTMLElement>('.sw').forEach((r) => r.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('sel', (this.look[r.dataset.k as 'top'] ?? '') === b.dataset.c))); if (send) this.cb.look(this.look); }
+  private racks = '';
+  /** Penderie : une rangée de vêtements par emplacement, en photos. */
+  private rail() {
+    const R = this.ward.querySelector('[data-rail]') as HTMLElement, a = this.look.avatar, g = garde(a); this.ward.classList.toggle('perso', !!g.length); if (!g.length) { this.racks = ''; return; }
+    if (this.racks !== a) {
+      this.racks = a; R.replaceChildren(); const tile = (label: string, img: string | null, data: string) => { const b = document.createElement('button'); b.className = 'piece'; b.dataset.p = data; b.title = label; b.setAttribute('aria-label', label); if (img) { const i = new Image(96, 96); i.src = `models/habits/${img}.webp`; i.alt = ''; i.draggable = false; b.append(i); } else b.textContent = label; return b; };
+      const all = tile("Tenue d'origine", null, ''); all.className = 'origine'; all.onclick = () => { this.look.tenue = null; this.change(); }; R.append(all);
+      for (const [slot, titre] of [['haut', 'Haut'], ['veste', 'Par-dessus'], ['bas', 'Bas'], ['pieds', 'Chaussures']] as [Slot, string][]) {
+        const L = g.filter((h) => h.slot === slot); if (!L.length) continue; const row = html(`<section data-s="${slot}"><h3>${titre}<span></span></h3><div></div></section>`), box = row.lastElementChild!;
+        for (const h of L) { const b = tile(h.nom, h.id, h.id); b.onclick = () => this.put(h); box.append(b); } R.append(row);
+      }
+    }
+    const t = this.look.tenue ?? null, on = t ? [t.haut, t.bas, t.pieds, t.veste] : ['']; R.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => { const s = on.includes(b.dataset.p!); b.classList.toggle('sel', s); b.setAttribute('aria-pressed', String(s)); });
+    R.querySelectorAll<HTMLElement>('section').forEach((r) => { const off = r.dataset.s === 'bas' && !!habit(t?.haut)?.entier && !t?.veste; r.querySelector('span')!.textContent = off ? '' : habit(t?.[r.dataset.s as Slot])?.nom ?? ''; r.classList.toggle('off', off); });
+  }
+  private put(h: Habit) { const t = { ...(this.look.tenue ?? depart(this.look.avatar)) }; if (h.slot === 'veste') t.veste = t.veste === h.id ? null : h.id; else { t[h.slot] = h.id; if (h.slot === 'haut') t.veste = null; if (h.slot === 'bas' && habit(t.haut)?.entier) t.haut = depart(this.look.avatar).haut; } this.look.tenue = t; this.change(); }
+  private change(send = true) { const W = this.ward; this.look.tenue = valide(this.look.avatar, this.look.tenue); this.rail(); (W.querySelector('[data-n]') as HTMLElement).textContent = `${AVATARS.indexOf(this.look.avatar) + 1} / ${AVATARS.length}`; (W.querySelector('#hgt') as HTMLInputElement).value = String(this.look.height); W.querySelectorAll<HTMLElement>('.sw').forEach((r) => r.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('sel', (this.look[r.dataset.k as 'top'] ?? '') === b.dataset.c))); if (send) this.cb.look(this.look); }
   /** Avancement du chargement (0 à 1), ou message d'erreur. */
   progress(t: string, k?: number) { this.home.$('[data-load]').textContent = t; if (k !== undefined) this.home.$('.load i').style.setProperty('--k', String(k)); }
   ready(saved: boolean, gpu: string, when: string) {

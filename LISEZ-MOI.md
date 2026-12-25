@@ -37,6 +37,8 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Deux nouvelles maisons et deux résidences avec cage d'escalier. Six nouveaux habitants : Linh, Paul, Élise, Omar, Nora et Victor.
 - La supérette, la boulangerie, la boutique de vêtements, le restaurant et l'école se visitent. Certains habitants y travaillent. On ne peut pas encore acheter ni suivre un cours.
 - Trois voitures à conduire : une petite citadine près de chez toi, une fourgonnette et une berline au centre. Les habitants s'écartent.
+- Vingt vêtements en 3D pour les personnages 1 et 2 : hauts, doudoune, robe, bas et chaussures, à combiner dans l'armoire de ta chambre. La tenue choisie est sauvegardée.
+- Nouvel écran d'accueil, nouvelle pause et nouveaux réglages.
 - La douche se fait à la main : eau chaude ou froide, savon, shampoing, rinçage. La douche automatique reste possible dans Échap.
 
 ## Nouveau dans la V1.6
@@ -66,6 +68,7 @@ La partie est sauvegardée dans ton navigateur.
 - `src/world/town.ts` : la place, les commerces, l'école, les résidences
 - `src/world/places.ts` : l'intérieur des commerces et de l'école
 - `src/entities/cars.ts` : les voitures
+- `src/entities/habits.ts` : les vêtements (`MARQUES` : afficher ou retirer les logos)
 - `src/world/bath.ts` : la douche à la main
 - `src/world/homes.ts` : les maisons des voisins (`FREE_ENTRY` : entrée libre ou sur invitation)
 - `src/data/people.ts` : les habitants et leurs répliques

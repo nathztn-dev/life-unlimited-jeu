@@ -58,7 +58,7 @@ export class Game {
     for (const i of this.things.items) i.rest();
     this.things.onNoise = (p, i) => this.npcs?.noise(p, i);
     for (const i of this.things.items) if (!i.heavy) this.things.add({ id: 'objet-' + i.id, pos: i.aim, reach: 1.75, label: () => (i.eaten || i.held || !this.player.free || this.player.held ? null : 'Prendre ' + i.kind.label), use: () => this.player.take(i) });
-    await this.assets.ready(); this.light.bind(); this.bindChar(this.player.char.mats, true);
+    await this.assets.ready(); this.light.bind(); this.bindChar(this.player.char.mats, true); this.player.char.onWear = () => { this.assets.insideMats.forEach((m) => { if (m.userData.fini) this.assets.insideMats.delete(m); }); this.bindChar(this.player.char.mats, this.inside); for (const m of this.player.char.mats) m.needsUpdate = true; };
     this.applySettings(this.settings);
     if (save) this.load(save); else this.wakeInBed();
     this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);

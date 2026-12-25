@@ -94,7 +94,7 @@ export class Life {
     let path = this.h.grid.route(p, end); if (!path) return false; path.push(end); this.stuck = 0; this.pose = null; let tries = 0, squeeze = 0;
     while (path.length) {
       const t: THREE.Vector3 = path[0], dx = t.x - p.x, dz = t.z - p.z, l = Math.hypot(dx, dz), last = path.length === 1; if (l < (last ? 0.05 : 0.16)) { path.shift(); continue; }
-      const wall = this.h.doors.find((d) => { const c = d.pivot.position; return Math.abs(p.z - c.z) < 0.75 && p.x > c.x - 0.4 && p.x < c.x + 1.3 && (p.z - c.z) * (t.z - c.z) < 0; });
+      const wall = this.h.doors.find((d) => { const q = this.h.fromDoor(d, p); return Math.abs(q.z) < 0.75 && Math.abs(q.x) < 0.85 && q.z * this.h.fromDoor(d, t).z < 0; });
       if (wall && Math.abs(wall.angle) < 1.15) { const pr = this.h.privates.find((k) => k.door === wall); if (pr?.busy && pr.busy !== this.id) return false; if (!wall.open) wall.toggle(); this.moving = 0; yield; continue; }
       const pl = this.g.player.pos, pd = Math.hypot(pl.x - p.x, pl.z - p.z);
       squeeze -= this.dt; if (squeeze <= 0 && pd < 0.55 && ((pl.x - p.x) * dx + (pl.z - p.z) * dz) / (pd * l + 1e-6) > 0.3) { // tu es sur le passage
@@ -174,7 +174,14 @@ export class Life {
   }
   /** Entre, ferme la porte ; derrière, la personne n'est plus dessinée. */
   private *lockIn(pr: PrivateRoom, s: Spot): Step<boolean> {
-    if (!(yield* this.go(s.pos, s.face))) return false; this.shut = null; if (pr.door.open) pr.door.toggle(); let t = 0; while (Math.abs(pr.door.angle) > 0.03 && t < 3 && !this.instant) { t += this.dt; yield; } if (this.instant) pr.door.set(0);
+    if (!(yield* this.go(s.pos, s.face))) return false; this.shut = null; let t = 0;
+    // Tu es dans l'ouverture ou juste devant : il prévient et te laisse reculer, la porte ne se ferme pas sur toi
+    if (pr.door.open && !this.instant && this.h.playerAt(pr.door)) {
+      this.n.say(pr.id === 'wc' ? pick(['J’en ai pour deux minutes, tu peux reculer ?', 'J’étais là avant toi ! Tu peux reculer ?']) : 'Je vais me doucher, tu peux reculer ?');
+      yield* this.turn(this.h.out > 0 ? 0 : Math.PI); yield* this.hold(6, null, { until: () => !this.h.playerAt(pr.door) });
+      if (this.h.playerAt(pr.door, 0.75)) { this.shut = pr; return false; }
+    }
+    if (pr.door.open) pr.door.toggle(); while (Math.abs(pr.door.angle) > 0.03 && t < 3 && !this.instant) { t += this.dt; yield; } if (this.instant) pr.door.set(0);
     if (this.occupied(pr)) { pr.door.toggle(); this.n.say(pick(['Euh… tu peux sortir, s’il te plaît ?', 'Je peux avoir la pièce pour moi ?'])); yield* this.hold(4); return false; }
     this.instant = false; this.priv = pr; pr.busy = this.id; this.hidden = true; return true;
   }
@@ -182,11 +189,11 @@ export class Life {
   private *unlock(): Step { const p = this.priv; if (!p) return; this.hidden = false; p.busy = null; this.priv = null; this.shut = p; yield; }
   private *toilet(): Step {
     this.lastWc = this.g.clock.minutes; this.doing = 'toilettes'; const pr = this.h.privates[1], s = this.spot('wc')!; if (!(yield* this.reserve('wc')) || this.occupied(pr) || !(yield* this.lockIn(pr, s))) return; let n = 0;
-    yield* this.hold(15, (t) => { if (Math.floor(t / 4) !== n) { n = Math.floor(t / 4); this.g.sound.whistle(this.h.heard(this.n.pos), n); } }); this.g.sound.flush(this.h.heard(this.n.pos)); yield* this.hold(1.2); this.n.facing = 0; yield* this.unlock(); yield* this.hands();
+    yield* this.hold(15, (t) => { if (Math.floor(t / 4) !== n) { n = Math.floor(t / 4); this.g.sound.whistle(this.h.heard(this.n.pos), n); } }); this.g.sound.flush(this.h.heard(this.n.pos)); yield* this.hold(1.2); this.n.facing = this.h.out > 0 ? 0 : Math.PI; yield* this.unlock(); yield* this.hands();
   }
   private *shower(): Step<boolean> {
     this.doing = 'douche'; const pr = this.h.privates[0], s = this.spot('douche')!; yield* this.dress('peignoir'); this.doing = 'douche'; if (!(yield* this.reserve('sdb')) || this.occupied(pr) || !(yield* this.lockIn(pr, s))) { yield* this.dress(this.g.clock.hour > 19.5 ? 'pyjama' : 'jour'); this.release(); yield* this.phone(6); return false; } let n = 0;
-    this.h.showerOn = true; this.h.steam.pos.set(s.pos.x, 0.4, s.pos.z + 1.6); this.h.steam.on = true;
+    this.h.showerOn = true; this.h.steam.pos.set(s.pos.x, 0.4, s.pos.z + 1.6 * this.h.out); this.h.steam.on = true;
     try { yield* this.hold(20, (t) => { if (Math.floor(t / 3) !== n) { n = Math.floor(t / 3); this.g.sound.whistle(this.h.heard(this.n.pos), n); } }); } finally { this.h.showerOn = false; this.h.steam.on = false; }
     yield* this.unlock(); yield* this.teeth(); this.reset(); this.release(); yield* this.dress(this.g.clock.hour > 19.5 || this.g.clock.hour < 5 ? 'pyjama' : 'jour'); return true;
   }
@@ -228,8 +235,8 @@ export class Life {
     const paused = n.pause > 0 && this.posture === 'stand' && !this.hidden && !this.instant; if (n.pause > 0) n.pause -= dt;
     if (!paused) { const r = this.gen?.next(); if (this.gone) { const to = this.gone; this.gone = ''; n.outside(to); return; } if (r?.done) this.gen = this.main(true); } else { this.moving = 0; n.facing += wrap(Math.atan2(pl.x - n.pos.x, pl.z - n.pos.z) - n.facing) * (1 - Math.exp(-dt * 5)); C.reach.r = C.reach.l = null; for (const o of this.props.values()) o.visible = false; }
     // Porte des toilettes / salle de bain refermée derrière soi
-    if (!this.priv) this.shut = this.h.privates.find((k) => n.pos.x > k.room.x0 && n.pos.x < k.room.x1 && n.pos.z < k.room.z1 - 0.3) ?? this.shut;
-    if (this.shut && this.shut !== this.priv) { const s = this.shut, c = s.door.pivot.position; if (n.pos.z > c.z + 0.7 && !this.occupied(s)) { if (s.door.open) s.door.toggle(); this.shut = null; } }
+    if (!this.priv) this.shut = this.h.privates.find((k) => n.pos.x > k.room.x0 && n.pos.x < k.room.x1 && this.h.fromDoor(k.door, n.pos).z < -0.3) ?? this.shut;
+    if (this.shut && this.shut !== this.priv) { const s = this.shut, q = this.h.fromDoor(s.door, n.pos); if (q.z > 0 && Math.hypot(q.x, q.z) > 0.8 && !this.occupied(s) && !this.h.playerAt(s.door)) { if (s.door.open) s.door.toggle(); this.shut = null; } }
     // Lumière allumée en entrant quand il fait sombre, éteinte en partant
     const room = this.h.roomOf(n.pos)?.name ?? this.room, dark = this.g.clock.hour < 7.3 || this.g.clock.hour > 18.6;
     if (room !== this.room || dark !== this.wasDark) { const old = this.room; this.room = room; if (dark && !this.asleep) this.lights(true, room); for (const r of dark ? [old] : [old, room]) if (r && (r !== room || !dark) && !this.mates.some((k) => k.room === r && !k.asleep) && this.h.roomOf(pl)?.name !== r) this.lights(false, r); this.wasDark = dark; }

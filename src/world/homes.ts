@@ -14,7 +14,7 @@ export type SpotKind = 'dormir' | 'cuisiner' | 'manger' | 'canape' | 'wc' | 'dou
 export type Spot = { id: string; kind: SpotKind; pos: THREE.Vector3; face: number; who?: string; on?: Item;
   /** Où se placer avant de s'installer (au bord du lit, devant la chaise). */
   near?: THREE.Vector3 };
-export type PrivateRoom = { id: 'douche' | 'wc'; door: Door; room: Room; busy: string | null };
+export type PrivateRoom = { id: 'douche' | 'wc'; door: Door; room: Room; busy: string | null; /** Voyant du verrou : vert = libre, rouge = occupé. */ light: THREE.Mesh };
 
 const H = 2.6, CELL = 0.2;
 /** Pour l'instant on entre partout librement. Mets « false » pour qu'il faille toquer et être invité. */
@@ -108,6 +108,10 @@ export class Home {
   get welcome() { return FREE_ENTRY || this.invited; }
   /** Place le repère dans le coin de cette maison. */
   private org(dz = 0) { const o = this.o; if (o.flip) this.house.org(o.x + 12, o.z + 9 - dz, true); else this.house.org(o.x, o.z + dz); }
+  /** Position par rapport à une porte intérieure : x le long du mur, z > 0 côté couloir (même sens dans les maisons retournées). */
+  fromDoor(d: Door, p: THREE.Vector3) { const c = d.pivot.position, s = this.out; return { x: (p.x - c.x) * s - 0.43, z: (p.z - c.z) * s }; }
+  /** Le joueur est-il dans l'ouverture ou juste devant ? */
+  playerAt(d: Door, r = 1.2) { const q = this.fromDoor(d, this.g.player.pos); return Math.hypot(q.x, q.z) < r; }
   private world(x: number, z: number) { const o = this.o; return o.flip ? new THREE.Vector3(o.x + 12 - x, 0, o.z + 9 - z) : new THREE.Vector3(o.x + x, 0, o.z + z); }
   /** Endroit où l'habitant t'accueille. */
   get hall() { return this.world(6.9, 6.8); }
@@ -144,7 +148,7 @@ export class Home {
       for (const [u, w, y, hh] of [[a + 0.022, 0.044, 1.04, 2.08], [a + 0.928, 0.044, 1.04, 2.08], [a + 0.475, 0.95, 2.06, 0.044]]) b.box(frame, u, y, 4.5, w, hh, 0.14);
       for (const s of [-1, 1]) for (const [u, w, y, hh] of [[a - 0.03, 0.07, 1.07, 2.14], [a + 0.98, 0.07, 1.07, 2.14], [a + 0.475, 1.08, 2.115, 0.07]]) b.box(frame, u, y, 4.5 + s * 0.076, w, hh, 0.02);
       const lw = 0.854, d = this.t.door(new Door(did, P, this.t.sound, h.at(a + 0.048, 0.01, 4.5), P.turn, new THREE.Vector3(lw, 2.02, 0.045), h.leaf(lw, 2.02, '#efece4', false, false), 1.5, 1)); this.doors.push(d);
-      const p: PrivateRoom | null = pr ? { id: id === 'sdb' ? 'douche' : 'wc', door: d, room: pr, busy: null } : null; if (p) this.privates.push(p);
+      const p: PrivateRoom | null = pr ? { id: id === 'sdb' ? 'douche' : 'wc', door: d, room: pr, busy: null, light: this.latch(d) } : null; if (p) this.privates.push(p);
       this.t.add({ id: 'porte-' + did, pos: d.handle, reach: 1.7, label: () => (p?.busy ? 'Toquer (occupé)' : (d.open ? 'Fermer la ' : 'Ouvrir la ') + name), use: () => { if (p?.busy) { this.t.sound.knock(); const n = this.g.npcs.list.find((k) => k.p.id === p.busy); setTimeout(() => n && this.g.hud.toast(`${n.p.name} : « ${p.id === 'wc' ? 'Occupé !' : 'Je suis sous la douche, deux minutes !'} »`), 700); } else d.toggle(this.g.player.pos); } });
     }
     // Fenêtres (en coordonnées du monde)
@@ -273,7 +277,7 @@ export class Home {
     b.box(cer, 6.42, 0.43, 3.25, 0.58, 0.86, 0.6, { solid: true }); h.mesh(new THREE.TorusGeometry(0.17, 0.03, 12, 36), chrome, 6.125, 0.45, 3.25, Math.PI / 2); h.mesh(new THREE.CircleGeometry(0.16, 32), A.plain('#20262b', 0.1, 0.2, true), 6.124, 0.45, 3.25, -Math.PI / 2);
     for (const [z, c] of [[1.7, '#b0695a'], [2.25, '#5d7f8c']] as const) b.box(A.mat('terry_cloth', { size: 0.4, flat: true, color: c, inside: true }), 4.44, 1.3, z, 0.03, 0.8, 0.42);
     h.rug(5.9, 1.0, 0.7, 0.5, '#e9edf0');
-    this.org(2.36); const seat = h.toilet(b, 7.42); t.add({ id: k + 'toilettes', pos: h.at(7.42, 0.5, 0.45), reach: 1.8, sight: false, label: () => (this.g.player.free ? 'Utiliser les toilettes' : null), use: () => { this.g.player.sit(seat.clone(), 0, 'wc'); this.g.needs.set('vessie', 100); } }); this.org(); void P;
+    this.org(2.36); const seat = h.toilet(b, 7.42), turn = P.turn; t.add({ id: k + 'toilettes', pos: h.at(7.42, 0.5, 0.45), reach: 1.8, sight: false, label: () => (this.g.player.free ? 'Utiliser les toilettes' : null), use: () => { this.g.player.sit(seat.clone(), turn, 'wc'); this.g.needs.set('vessie', 100); } }); this.org(); void P;
     this.spot('wc', 'wc', 7.4, 3.75, Math.PI); this.spot('douche', 'douche', 5.75, 1.6, Math.PI); this.spot('lavabo', 'laver', 5.95, 2.1, Math.PI / 2);
   }
   basin!: { on: boolean; water: THREE.Mesh };
@@ -285,11 +289,19 @@ export class Home {
     if (!up) { this.g.hud.toast(here.length ? 'Personne ne répond… ça dort, là-dedans.' : 'Personne ne répond.'); return; }
     up.life!.door = 60; this.g.hud.toast(`${up.mem.talks ? up.p.name : 'Une voix'} : « ${up.life!.hidden ? 'Une minute, j’arrive !' : 'J’arrive !'} »`);
   }
+  /** Petit voyant rond au-dessus de la poignée, visible des deux côtés. */
+  private latch(d: Door) {
+    const A = this.t.assets, g = new THREE.CylinderGeometry(0.017, 0.017, 0.056, 20), ring = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.05, 24), A.plain('#b9b6ae', 0.28, 1, true)), m = new THREE.Mesh(g, this.free);
+    for (const k of [ring, m]) { k.rotation.x = Math.PI / 2; k.position.set(0.8, 1.2, 0); d.pivot.add(k); } void this.engaged; return m;
+  }
+  private get free() { return this.t.assets.plain('#2f9e57', 0.4, 0, true, { emissive: '#1f8a48', emissiveIntensity: 0.5 }); }
+  private get engaged() { return this.t.assets.plain('#cf2e2e', 0.4, 0, true, { emissive: '#c01f1f', emissiveIntensity: 0.6 }); }
   private away = 0;
   /** Renvoie le volume des bruits d'eau entendus par le joueur. */
   update(dt: number) {
     const p = this.g.player.pos, c = this.world(6, 4.5), d = Math.hypot(p.x - c.x, p.z - c.z), here = this.inside(p); this.near = d < 32; this.group.visible = this.near; if (!this.near) return 0;
     const show = here || d < (this.deco.visible ? 17.5 : 16.5); this.deco.visible = show;
+    for (const r of this.privates) r.light.material = r.busy ? this.engaged : this.free;
     this.tv.mat.emissiveIntensity = this.tv.on ? 1.5 : 0; this.steam.update(dt); this.pan.update(dt);
     const D = this.front.pivot.position, far = Math.hypot(p.x - D.x, p.z - D.z), busy = this.g.npcs.list.some((n) => n.p.home === this.id && (n.life?.doing === 'sort' || (!n.life?.inside && n.pos.distanceTo(D) < 4)));
     // La porte se referme derrière toi, à l'aller comme au retour

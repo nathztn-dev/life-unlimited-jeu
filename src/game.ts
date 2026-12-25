@@ -36,7 +36,7 @@ export class Game {
 
   async start() {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('life-unlimited-reglages') ?? '{}')); } catch { /* réglages par défaut */ }
-    let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) this.look = save.look;
+    let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) { const now: Record<string, string> = { Male_Adult_01: 'Male_Perso', Female_Adult_12: 'Female_Perso' }; this.look = save.look; this.look.avatar = now[this.look.avatar] ?? this.look.avatar; if (!AVATARS.includes(this.look.avatar)) this.look.avatar = AVATARS[0]; }
     this.menu = new Menu({ play: () => this.play(), tidy: () => { this.player.stand(); this.things.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); location.reload(); }, settings: (s) => this.applySettings(s), look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe() }, this.settings, { ...this.look });
     this.assets.onProgress = (d, t) => this.menu.progress(`Construction de la ville… ${Math.round((d / t) * 100)} %`);
     this.assets.anisotropy = Math.min(8, this.view.gl.capabilities.getMaxAnisotropy());

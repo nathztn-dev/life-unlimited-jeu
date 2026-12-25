@@ -209,14 +209,14 @@ export class Life {
 
   // ---------- La porte ----------
   private *answer(): Step {
-    this.doing = 'ouvre'; const s = this.spot('porte')!, F = this.h.front, m = this.n.mem, pl = () => this.g.player.pos, gone = () => pl().distanceTo(F.pivot.position) > 5; yield* this.go(s.pos, 0); if (gone()) { this.door = 0; return; }
+    this.doing = 'ouvre'; const s = this.spot('porte')!, F = this.h.front, m = this.n.mem, pl = () => this.g.player.pos, gone = () => pl().distanceTo(F.pivot.position) > 5; yield* this.go(s.pos, s.face); if (gone()) { this.door = 0; return; }
     if (!F.open) F.toggle(); yield* this.hold(0.8); const angry = m.relation < -25 || m.stole.length > 0, late = this.g.clock.hour > 22.5 || this.g.clock.hour < 6.5, sleeper = this.mates.find((k) => k.asleep), met = m.talks > 0;
     if (angry) { this.n.say(m.stole.length ? 'Toi ? Tu me rends mes affaires, et après on verra.' : 'Non. Pas aujourd’hui.'); yield* this.hold(3, null, { anim: 'gestic_talk_angry_02' }); if (F.open) F.toggle(); this.door = 0; return; }
     this.n.say((met ? '' : `Salut ! Moi, c’est ${this.n.p.name}. `) + (late && sleeper ? `Entre, mais doucement : ${sleeper.n.p.name} dort.` : pick(['Entre, fais comme chez toi !', 'Oh, de la visite ! Entre.', 'Entre, entre, il fait bon.']))); m.talks++; this.h.invited = true; this.hello = true; this.n.feel(2);
     yield* this.hold(1.4, null, { anim: 'gestic_talk_neutral_01' }); const W = this.h.hall; yield* this.go(W, Math.atan2(F.pivot.position.x - W.x, F.pivot.position.z - W.z)); yield* this.hold(9, () => { this.look = this.g.player.char.headPos(); }, { until: () => this.h.inside(pl()) || gone() }); this.door = 0; if (gone() && F.open) F.toggle();
   }
   private *exit(): Step {
-    yield* this.dress('jour'); this.doing = 'sort'; const F = this.h.front, D = F.pivot.position; yield* this.go(new THREE.Vector3(D.x + 0.5, 0, D.z - 1.1), 0); if (!F.open) F.toggle(); while (Math.abs(F.angle) < 1.1) yield; const n = this.n; this.moving = 1.2; n.facing = 0; while (n.pos.z < D.z + 1.5) { n.pos.z += 1.2 * this.dt; n.pos.x += (D.x + 0.5 - n.pos.x) * Math.min(1, this.dt * 4); this.y = n.pos.z > D.z + 0.2 ? -0.1 : 0; yield; } this.gone = this.leaving; this.leaving = '';
+    yield* this.dress('jour'); this.doing = 'sort'; const F = this.h.front, D = F.pivot.position, o = this.h.out, cx = D.x + 0.5 * o, face = o > 0 ? 0 : Math.PI; yield* this.go(new THREE.Vector3(cx, 0, D.z - 1.1 * o), face); if (!F.open) F.toggle(); while (Math.abs(F.angle) < 1.1) yield; const n = this.n; this.moving = 1.2; n.facing = face; for (let k = -1; k < 1.5; ) { k = (n.pos.z - D.z) * o; n.pos.z += 1.2 * this.dt * o; n.pos.x += (cx - n.pos.x) * Math.min(1, this.dt * 4); this.y = k > 0.2 ? -0.1 : 0; yield; } this.gone = this.leaving; this.leaving = '';
   }
 
   // ---------- Chaque image ----------

@@ -90,6 +90,8 @@ export class Home {
   invited = false; showerOn = false;
   near = true; private deco = new THREE.Group();
   get id() { return this.o.id; }
+  /** Sens de la rue : +1 (z croissant) ou -1 (maisons d'en face). */
+  get out() { return this.o.flip ? -1 : 1; }
 
   constructor(private g: Game, private t: Things, private light: Lighting, private house: House, public o: HomeStyle) {
     const scene = t.scene, first = t.items.length; t.scene = house.into = this.group; t.owner = o.rooms[0].who; scene.add(this.group);

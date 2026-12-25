@@ -1,4 +1,4 @@
-# Life Unlimited (V1.4)
+# Life Unlimited (V1.5)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -25,6 +25,12 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | R | tourner ce que tu tiens (basculé, un gros meuble passe les portes) |
 | F | manger, dormir |
 | Échap | pause et réglages |
+
+## Nouveau dans la V1.5
+
+- Deux personnages refaits en 3D d'après les planches de référence du projet : visage, coiffure, tenue et baskets. Ce sont les personnages 1 et 2 de l'armoire. Le premier est celui de départ, la deuxième est aussi Léna, la colocataire de Karim.
+- Un vrai peignoir en 3D pour la douche.
+- Les habitants des maisons d'en face sortent par la bonne porte, dans le bon sens.
 
 ## Nouveau dans la V1.4
 - Les 6 maisons des voisins ont un intérieur complet : entre où tu veux, sans restriction.

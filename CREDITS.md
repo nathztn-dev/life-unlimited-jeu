@@ -2,6 +2,7 @@
 
 - Objets, textures et végétation : Poly Haven (https://polyhaven.com), licence CC0. Fichiers allégés pour le jeu.
 - Personnages et animations : Microsoft Rocketbox (https://github.com/microsoft/Microsoft-Rocketbox), licence MIT ci-dessous. Fichiers convertis et allégés.
+- Personnages « Perso » : faits d'après les planches du projet. Forme 3D : TripoSG (MIT). Agrandissement des images : Real-ESRGAN (BSD 3-Clause) et GFPGAN (Apache 2.0). Squelette et animations : Rocketbox.
 - Moteur : three.js, Rapier, postprocessing, N8AO, Vite, TypeScript (licences dans `node_modules` après installation).
 
 ## Licence de Microsoft Rocketbox

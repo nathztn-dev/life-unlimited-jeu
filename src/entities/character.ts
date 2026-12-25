@@ -4,11 +4,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { Assets } from '../core/assets';
 
 export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; robe?: string | null };
-/** Allure d'origine de certains personnages (d'après les planches de référence) : vêtements, cheveux, peau. */
-const STYLE: Record<string, { top: string; bottom: string; hair?: [number, number, number]; skin?: [number, number, number]; bare?: boolean }> = {
-  Male_Adult_01: { top: '#f1f1ef', bottom: '#1d1e21', hair: [0.33, 0.2, 0.1], bare: true },
-  Female_Adult_12: { top: '#1b1c1f', bottom: '#1b1c1f', hair: [0.075, 0.04, 0.024], skin: [0.8, 0.7, 0.62] },
-};
+/** Personnages faits d'après les planches de référence : leur texture contient un masque des vêtements (haut = 1, bas = 0,5). */
+const OWN = /_Perso$/;
 
 const V = () => new THREE.Vector3();
 const TWO_PI = Math.PI * 2;
@@ -29,7 +26,7 @@ export class Character {
   private actions = new Map<string, THREE.AnimationAction>();
   private current = ''; private g: 'm' | 'f' = 'm';
   private yaw = 0; private pitch = 0;
-  private uTop = { value: new THREE.Color() }; private uBot = { value: new THREE.Color() }; private uOn = { value: new THREE.Vector2() }; private uFlat = { value: 0 }; private uPuff = { value: 0 }; private uHair = { value: new THREE.Vector3(1, 1, 1) }; private uTan = { value: new THREE.Vector3(1, 1, 1) }; private uSkin = { value: new THREE.Color('#c08a6a') };
+  private uTop = { value: new THREE.Color() }; private uBot = { value: new THREE.Color() }; private uOn = { value: new THREE.Vector2() }; private uFlat = { value: 0 }; private uPuff = { value: 0 }; private uRobe = { value: 0 }; private gown: THREE.SkinnedMesh | null = null; private uSkin = { value: new THREE.Color('#c08a6a') };
   onFinish: (() => void) | null = null;
 
   constructor(private assets: Assets, look: Look) { this.root.add(this.body); this.setLook(look); }
@@ -38,13 +35,13 @@ export class Character {
     const same = this.look?.avatar === look.avatar; this.look = { ...look };
     if (!same) this.build();
     this.body.scale.setScalar(look.height);
-    const st = STYLE[look.avatar], top = look.robe ?? look.top ?? st?.top, bottom = look.robe ?? look.bottom ?? st?.bottom;
+    const top = look.robe ?? look.top, bottom = look.robe ?? look.bottom;
     this.uOn.value.set(top ? 1 : 0, bottom ? 1 : 0); if (top) this.uTop.value.set(top); if (bottom) this.uBot.value.set(bottom);
-    this.uFlat.value = look.robe ? 0.8 : st && !look.top ? 0.35 : 0; this.uPuff.value = look.robe ? 0.016 : 0; this.uHair.value.set(...(st?.hair ?? [0, 0, 0])); this.uTan.value.set(...(st?.skin ?? [1, 1, 1]));
+    this.uFlat.value = look.robe ? 0.8 : 0; this.uPuff.value = look.robe && !OWN.test(look.avatar) ? 0.016 : 0; if (this.gown) { this.gown.visible = !!look.robe; if (look.robe) (this.gown.material as THREE.MeshStandardMaterial).color.set(look.robe); } this.uRobe.value = look.robe ? 1 : 0;
   }
 
   private build() {
-    const keep = this.current; this.body.clear(); this.actions.clear(); this.mats = []; this.bones = {}; this.current = ''; this.fixes.clear(); this.lift = 0;
+    const keep = this.current; this.body.clear(); this.actions.clear(); this.mats = []; this.bones = {}; this.current = ''; this.fixes.clear(); this.lift = 0; this.gown = null;
     const src = this.assets.avatars.get(this.look.avatar)!, model = cloneSkinned(src); this.g = this.look.avatar.startsWith('Male') ? 'm' : 'f';
     this.body.add(model);
     model.traverse((o) => {
@@ -52,28 +49,16 @@ export class Character {
       const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return;
       m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
       const mat = (m.material as THREE.MeshStandardMaterial).clone(); m.material = mat; this.mats.push(mat);
-      if (/head/i.test(mat.name)) { mat.roughness = 0.55; this.tint(mat, false); } else if (/opacity/i.test(mat.name)) { if (this.look.avatar === 'Male_Adult_01') mat.side = THREE.FrontSide; this.tint(mat, true); } else if (/body/i.test(mat.name)) this.dress(m, mat);
+      if (OWN.test(this.look.avatar)) { if (mat.name === 'body') this.dress(m, mat); else if (mat.name === 'robe') { this.gown = m; mat.roughness = 0.95; m.visible = false; } } else if (/head/i.test(mat.name)) mat.roughness = 0.55; else if (/body/i.test(mat.name)) this.dress(m, mat);
     });
     this.mixer = new THREE.AnimationMixer(model); this.mixer.addEventListener('finished', () => { const f = this.onFinish; this.onFinish = null; f?.(); });
     this.calibrate(model); this.play(keep || 'idle_breathe_01', 0);
   }
 
-  /** Couleur des cheveux (et du teint) : seuls les pixels sombres du haut de la texture sont des cheveux. */
-  private tint(mat: THREE.MeshStandardMaterial, all: boolean) {
-    mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uHair: this.uHair, uTan: this.uTan });
-      s.fragmentShader = 'uniform vec3 uHair, uTan;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        ${all ? 'if (uHair.r > 0.) diffuseColor.rgb = uHair * (.3 + 2.6*sqrt(min(.09, dot(diffuseColor.rgb, vec3(.3,.59,.11)))));' : `{ vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.3,.59,.11)), eye = step(vMapUv.x,.37)*step(.58,vMapUv.y);
-          float h = smoothstep(.17,.07,l) * max(step(vMapUv.y,.56), step(.48,vMapUv.x)*step(.72,vMapUv.y));
-          diffuseColor.rgb = mix(mix(c*uTan, uHair.r > 0. ? uHair*(.3 + 2.6*sqrt(min(l,.09))) : c, h), c, eye); }`}`);
-    };
-    mat.customProgramCacheKey = () => (all ? 'cheveux' : 'tete');
-  }
-
   /** Vêtements recolorables : on repère haut / bas grâce au squelette, et on protège la peau grâce à sa couleur. */
   private dress(m: THREE.SkinnedMesh, mat: THREE.MeshStandardMaterial) {
     if (!m.geometry.getAttribute('aCloth')) {
-      const short = !!STYLE[this.look.avatar], bare = !!STYLE[this.look.avatar]?.bare, kind = m.skeleton.bones.map((b) => ((short && /Calf/.test(b.name)) || (bare && /Forearm/.test(b.name)) ? 0 : /Thigh|Calf|Pelvis/.test(b.name) ? 2 : /Foot|Toe|Hand|Finger|Neck|Head/.test(b.name) ? 0 : 1)), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, a = new Float32Array(si.count * 2);
+      const kind = m.skeleton.bones.map((b) => (/Thigh|Calf|Pelvis/.test(b.name) ? 2 : /Foot|Toe|Hand|Finger|Neck|Head/.test(b.name) ? 0 : 1)), si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, a = new Float32Array(si.count * 2);
       for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) { const t = kind[si.getComponent(i, k)], w = sw.getComponent(i, k); if (t === 1) a[i * 2] += w; if (t === 2) a[i * 2 + 1] += w; }
       m.geometry.setAttribute('aCloth', new THREE.BufferAttribute(a, 2));
       // Couleur de peau moyenne, lue sur les mains
@@ -83,20 +68,25 @@ export class Character {
       m.geometry.userData.skin = n ? new THREE.Color().setRGB(s[0] / n / 255, s[1] / n / 255, s[2] / n / 255, THREE.SRGBColorSpace) : new THREE.Color('#c08a6a');
     }
     this.uSkin.value = m.geometry.userData.skin;
+    const own = OWN.test(this.look.avatar), cloth = { value: new THREE.Vector2(...(this.look.avatar.startsWith('Male') ? [0.62, 0.012] : [0.012, 0.012])) };
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uTop: this.uTop, uBot: this.uBot, uOn: this.uOn, uSkin: this.uSkin, uFlat: this.uFlat, uWide: { value: STYLE[this.look.avatar] ? 1 : 0 }, uPuff: this.uPuff, uTan: this.uTan });
+      Object.assign(s.uniforms, { uCloth: cloth, uTop: this.uTop, uBot: this.uBot, uOn: this.uOn, uSkin: this.uSkin, uFlat: this.uFlat, uRobe: this.uRobe, uPuff: this.uPuff });
       s.vertexShader = 'attribute vec2 aCloth; varying vec2 vCloth; uniform float uPuff;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uPuff * smoothstep(.5,.9, aCloth.x + aCloth.y);');
-      s.fragmentShader = 'varying vec2 vCloth; uniform vec3 uTop, uBot, uSkin; uniform vec2 uOn; uniform float uFlat, uWide; uniform vec3 uTan;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-        if (uOn.x + uOn.y > .5) {
+      s.fragmentShader = 'varying vec2 vCloth; uniform vec3 uTop, uBot, uSkin; uniform vec2 uOn; uniform float uFlat, uRobe; uniform vec2 uCloth;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+        ${own ? `if (uRobe > .5) { if (texture2D(roughnessMap, vMapUv).b > .5) discard; }
+        else if (uOn.x + uOn.y > .5) {
+          float code = texture2D(roughnessMap, vMapUv).r, t = smoothstep(.75,.85, code) * uOn.x, b = smoothstep(.25,.35, code) * (1.-smoothstep(.65,.75, code)) * uOn.y, l = dot(diffuseColor.rgb, vec3(.3,.59,.11));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uTop * clamp(.25 + .75*l/uCloth.x, .3, 1.3), t); diffuseColor.rgb = mix(diffuseColor.rgb, uBot * clamp(.25 + .75*l/uCloth.y, .3, 1.3), b);
+        }` : `if (uOn.x + uOn.y > .5) {
           vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.3,.59,.11));
           vec3 a = normalize(c+.004), k = normalize(uSkin+.004);
           float skin = smoothstep(.09,.045, distance(a,k)) * smoothstep(.12,.3, l/max(dot(uSkin,vec3(.3,.59,.11)),.01));
-          float st = max(skin, uWide * smoothstep(.22,.13, distance(a,k)) * smoothstep(.12,.3, l/max(dot(uSkin,vec3(.3,.59,.11)),.01))), t = smoothstep(.45,.55, vCloth.x) * uOn.x, b = smoothstep(.45,.55, vCloth.y) * uOn.y;
-          float shade = mix(.35 + .9*pow(l, .55), 1., uFlat); c = mix(c, c*uTan, skin);
-          diffuseColor.rgb = mix(c, uTop*shade, t*(1.-st)); diffuseColor.rgb = mix(diffuseColor.rgb, uBot*shade, b*(1.-skin));
-        }`);
+          float t = smoothstep(.45,.55, vCloth.x) * uOn.x, b = smoothstep(.45,.55, vCloth.y) * uOn.y;
+          float shade = mix(.35 + .9*pow(l, .55), 1., uFlat);
+          diffuseColor.rgb = mix(c, uTop*shade, t*(1.-skin)); diffuseColor.rgb = mix(diffuseColor.rgb, uBot*shade, b*(1.-skin));
+        }`}`);
     };
-    mat.customProgramCacheKey = () => 'habits';
+    mat.customProgramCacheKey = () => (own ? 'habits-perso' : 'habits');
   }
 
   /** Les corps n'ont pas tous la même taille : on ajuste la hauteur du bassin pour que les pieds touchent le sol. */

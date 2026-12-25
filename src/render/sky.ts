@@ -61,7 +61,7 @@ export class Sky {
     const envMat = mat.clone(); envMat.uniforms = { ...this.u, forEnv: { value: 1 } }; envMat.vertexShader = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position*50.,1.); }`;
     this.envMesh = new THREE.Mesh(geo, envMat); this.envMesh.frustumCulled = false; this.envScene.add(this.envMesh);
     this.pmrem = new THREE.PMREMGenerator(renderer);
-    this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.05;
+    this.sun.castShadow = true; this.sun.shadow.bias = -0.0016; this.sun.shadow.normalBias = 0.05;
     scene.add(this.sun, this.sun.target);
     scene.fog = new THREE.FogExp2('#cfd9e2', 0.0036);
   }

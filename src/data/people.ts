@@ -27,7 +27,7 @@ export const PEOPLE: Person[] = [
     day: [{ from: 0, place: 'maison' }, { from: 7.6, place: 'jardin' }, { from: 9.5, place: 'balade' }, { from: 11, place: 'banc0' }, { from: 12.2, place: 'maison' }, { from: 15, place: 'parler' }, { from: 17.5, place: 'jardin' }, { from: 19.5, place: 'maison' }] },
   { id: 'karim', name: 'Karim', home: 'diallo', look: L('Male_Adult_12', 1.02), pitch: 120, mood: 'chaleureux', friends: ['jules', 'claire', 'lena'], life: KARIM, bio: 'Mécanicien, toujours partant pour discuter.',
     day: [{ from: 0, place: 'maison' }, { from: 9.6, place: 'travail' }, { from: 12, place: 'banc2' }, { from: 13.5, place: 'travail' }, { from: 16.2, place: 'parler' }, { from: 17.3, place: 'maison' }] },
-  { id: 'lena', name: 'Léna', home: 'diallo', look: L('Female_Adult_12', 1), pitch: 235, mood: 'energique', friends: ['karim'], life: LENA, bio: 'Colocataire de Karim, vit la nuit et ne sort jamais.',
+  { id: 'lena', name: 'Léna', home: 'diallo', look: L('Female_Perso', 1), pitch: 235, mood: 'energique', friends: ['karim'], life: LENA, bio: 'Colocataire de Karim, vit la nuit et ne sort jamais.',
     day: [{ from: 0, place: 'maison' }] },
   { id: 'jules', life: LIVES.jules, name: 'Jules', home: 'petit', look: L('Male_Adult_04', 1), pitch: 135, mood: 'energique', friends: ['karim', 'sofia'], bio: 'Étudiant en musique.',
     day: [{ from: 0, place: 'maison' }, { from: 7.8, place: 'balade' }, { from: 9.5, place: 'travail' }, { from: 14, place: 'banc3' }, { from: 16, place: 'balade' }, { from: 17, place: 'parler' }, { from: 19.5, place: 'banc1' }, { from: 22, place: 'maison' }] },

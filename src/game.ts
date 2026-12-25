@@ -46,7 +46,7 @@ export class Game {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('life-unlimited-reglages') ?? '{}')); } catch { /* réglages par défaut */ }
     let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) { const now: Record<string, string> = { Male_Adult_01: 'Male_Perso', Female_Adult_12: 'Female_Perso' }; this.look = save.look; this.look.avatar = now[this.look.avatar] ?? this.look.avatar; if (!AVATARS.includes(this.look.avatar)) this.look.avatar = AVATARS[0]; }
     this.menu = new Menu({ play: () => this.play(), tidy: () => { this.player.stand(); this.things.tidy(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); location.reload(); }, settings: (s) => this.applySettings(s), look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe() }, this.settings, { ...this.look });
-    this.assets.onProgress = (d, t) => this.menu.progress(`Construction de la ville… ${Math.round((d / t) * 100)} %`);
+    this.assets.onProgress = (d, t) => this.menu.progress('La ville se réveille…', d / t);
     this.assets.anisotropy = Math.min(8, this.view.gl.capabilities.getMaxAnisotropy());
     const [phys] = await Promise.all([Physics.create(), this.assets.load(PROPS, [...new Set([...AVATARS, ...PEOPLE.map((p) => p.look.avatar)])])]);
     this.physics = phys; const scene = this.view.scene;
@@ -62,7 +62,7 @@ export class Game {
     this.applySettings(this.settings);
     if (save) this.load(save); else this.wakeInBed();
     this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
-    this.menu.ready(!!save, this.view.gpuName); this.last = performance.now(); this.view.gl.setAnimationLoop((t) => this.loop(t));
+    this.menu.ready(!!save, this.view.gpuName, this.when); this.last = performance.now(); this.view.gl.setAnimationLoop((t) => this.loop(t));
     addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); if (this.mode === 'play') this.pause(); } });
     this.input.onLockLost = () => { if (this.mode === 'play') this.pause(); };
   }
@@ -82,8 +82,10 @@ export class Game {
   private applied = '';
 
   // ---------- États du jeu ----------
+  /** « Mardi, 21:00 » */
+  get when() { const m = Math.floor(this.clock.minutes); return `${this.clock.dayName}, ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
   play() { const first = this.mode === 'title'; this.mode = 'play'; this.menu.show(false); this.hud.show(true); this.sound.start(); this.input.enabled = true; this.input.lock(); this.view.canvas.focus(); if (first && this.player.state === 'lie') this.hud.toast('Bonjour ! Avance pour sortir du lit.'); }
-  pause() { this.mode = 'pause'; this.sound.engine(0, 0); this.sound.skid(0); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.show(true, true); this.hud.show(false); this.save(); }
+  pause() { this.mode = 'pause'; this.sound.engine(0, 0); this.sound.skid(0); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.show(true, true, this.when); this.hud.show(false); this.save(); }
   openWardrobe() { this.robe(false); this.mode = 'wardrobe'; this.player.stand(); this.input.enabled = false; this.input.unlock(); this.player.orbit = true; this.player.vel.set(0, 0, 0); this.player.warp(this.house.bed.front, -Math.PI / 2 - 0.35); this.player.camYaw = -Math.PI / 2 - 0.2; this.player.camPitch = 0.1; this.player.char.play('idle_breathe_01'); this.menu.wardrobe(true, this.look); this.hud.show(false); }
   closeWardrobe() { this.menu.wardrobe(false); this.player.orbit = false; this.save(); this.mode = 'title'; this.play(); }
 
@@ -115,6 +117,7 @@ export class Game {
   // ---------- Boucle ----------
   private loop(t: number) {
     const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw);
+    if (this.mode === 'title') return; // l'accueil couvre tout : on laisse la carte graphique tranquille
     this.tick(dt); this.view.render(dt); this.input.endFrame();
   }
   /** Si l'ordinateur peine, on propose de baisser la qualité (sans l'imposer). */

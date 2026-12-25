@@ -79,7 +79,7 @@ export class Lighting {
     const lit = Math.min(1, rooms.filter((l) => l.kind === 'room' && near(l) < 30).length);
     this.lampMix += (lit - this.lampMix) * k;
     const amb = 0.035 + this.sky.day * 0.66 + this.lampMix * 0.3;
-    this.assets.insideMats.forEach((m) => (m.envMapIntensity = amb));
+    this.assets.insideMats.forEach((m) => { m.envMapIntensity = amb; if (!m.envMap) { m.envMap = this.roomEnv; m.needsUpdate = true; } }); // les objets créés en cours de partie aussi
     // L'œil s'habitue : un peu plus clair à l'intérieur et la nuit.
     const target = (inside ? 1.7 : 1.05) + (1 - this.sky.day) * (inside ? 0.3 : 0.9);
     this.exposure += (target - this.exposure) * (1 - Math.exp(-dt * 1.6));

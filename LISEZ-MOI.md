@@ -51,6 +51,7 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - L'agenda, sur le bureau de ta chambre : emploi du temps, notes, paies et dettes.
 - Trois voitures à conduire : une petite citadine près de chez toi, une fourgonnette et une berline au centre. Les habitants s'écartent.
 - Vingt vêtements en 3D pour les personnages 1 et 2 : hauts, doudoune, robe, bas et chaussures, à combiner dans l'armoire de ta chambre. La tenue choisie est sauvegardée.
+- Un short de bain pour le personnage 1, à acheter chez Fil & Coton (35 €) : l'enfiler met torse nu et pieds nus.
 - Nouvel écran d'accueil, nouvelle pause et nouveaux réglages.
 - La douche se fait à la main : eau chaude ou froide, savon, shampoing, rinçage. La douche automatique reste possible dans Échap.
 

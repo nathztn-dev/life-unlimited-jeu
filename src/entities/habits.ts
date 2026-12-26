@@ -12,6 +12,10 @@ export type Habit = {
   /** Talon ou semelle : le personnage est relevé d'autant (mètres). */
   leve?: number;
   rugosite?: number;
+  /** Maillot : l'enfiler met torse et pieds nus (un haut ou des chaussures remis ensuite se gardent avec). */
+  bain?: boolean;
+  /** Peau, pas un vêtement : ni vendu, ni proposé dans l'armoire. */
+  peau?: boolean;
 };
 /** Tenue choisie : un identifiant par emplacement. null = la tenue d'origine du personnage. */
 export type Tenue = { haut: string; bas: string; pieds: string; veste: string | null };
@@ -23,7 +27,8 @@ export const HABITS: Habit[] = [
   { id: 'h_tee_blanc', nom: 'T-shirt blanc', slot: 'haut', prix: 19, ourlet: 0.914 }, { id: 'h_tee_noir', nom: 'T-shirt noir', slot: 'haut', prix: 19, ourlet: 0.914 },
   { id: 'h_sweat_gris', nom: 'Sweat gris', slot: 'haut', prix: 65, ourlet: 0.92 }, { id: 'h_sweat_blanc', nom: 'Sweat blanc', slot: 'haut', prix: 59, ourlet: 0.92 },
   { id: 'h_chemise', nom: 'Chemise blanche', slot: 'haut', prix: 39, ourlet: 0.905 }, { id: 'h_doudoune', nom: 'Doudoune noire', slot: 'veste', prix: 120, ourlet: 0.92, rugosite: 0.52 },
-  { id: 'h_jogging', nom: 'Jogging gris', slot: 'bas', prix: 45, ourlet: 0.075 }, { id: 'h_short', nom: 'Short noir', slot: 'bas', prix: 29 },
+  { id: 'h_jogging', nom: 'Jogging gris', slot: 'bas', prix: 45, ourlet: 0.075 }, { id: 'h_short', nom: 'Short noir', slot: 'bas', prix: 29 }, { id: 'h_bain', nom: 'Short de bain', slot: 'bas', prix: 35, bain: true, rugosite: 0.72 },
+  { id: 'h_torse', nom: 'Torse nu', slot: 'haut', prix: 0, peau: true, rugosite: 0.56 }, { id: 'h_pieds', nom: 'Pieds nus', slot: 'pieds', prix: 0, peau: true, rugosite: 0.56 },
   { id: 'h_baskets', nom: 'Baskets blanches', slot: 'pieds', prix: 110, rugosite: 0.5 },
   { id: 'f_tee_blanc', nom: 'T-shirt blanc', slot: 'haut', prix: 15, ourlet: 0.965 }, { id: 'f_hoodie_rose', nom: 'Sweat à capuche rose', slot: 'haut', prix: 45, ourlet: 0.93 },
   { id: 'f_hoodie_marine', nom: 'Sweat à capuche marine', slot: 'haut', prix: 45, ourlet: 0.93 }, { id: 'f_brassiere', nom: 'Brassière de sport', slot: 'haut', prix: 25, rugosite: 0.8 },
@@ -33,18 +38,18 @@ export const HABITS: Habit[] = [
 ];
 export const habit = (id: string | null | undefined) => HABITS.find((h) => h.id === id);
 /** Vêtements d'un personnage (h ou f). */
-export const garde = (avatar: string) => (avatar === 'Male_Perso' ? HABITS.filter((h) => h.id[0] === 'h') : avatar === 'Female_Perso' ? HABITS.filter((h) => h.id[0] === 'f') : []);
+export const garde = (avatar: string) => (avatar === 'Male_Perso' ? HABITS.filter((h) => h.id[0] === 'h' && !h.peau) : avatar === 'Female_Perso' ? HABITS.filter((h) => h.id[0] === 'f') : []);
 /** Première tenue proposée quand on quitte la tenue d'origine. */
 export const depart = (avatar: string): Tenue => (avatar === 'Male_Perso' ? { haut: 'h_tee_blanc', bas: 'h_jogging', pieds: 'h_baskets', veste: null } : { haut: 'f_tee_blanc', bas: 'f_jean', pieds: 'f_baskets', veste: null });
 /** Enfile une pièce : ce qu'elle remplace s'enlève (une veste déjà mise se retire). */
 export function enfile(avatar: string, tenue: Tenue | null | undefined, h: Habit): Tenue {
-  const t = { ...(tenue ?? depart(avatar)) }; if (h.slot === 'veste') t.veste = t.veste === h.id ? null : h.id; else { t[h.slot] = h.id; if (h.slot === 'haut') t.veste = null; if (h.slot === 'bas' && habit(t.haut)?.entier) t.haut = depart(avatar).haut; } return t;
+  const t = { ...(tenue ?? depart(avatar)) }; if (h.slot === 'veste') t.veste = t.veste === h.id ? null : h.id; else { t[h.slot] = h.id; if (h.slot === 'haut') t.veste = null; if (h.bain) { t.haut = 'h_torse'; t.pieds = 'h_pieds'; t.veste = null; } else if (h.slot === 'bas') { const d = depart(avatar), k = habit(t.haut); if (k?.entier || k?.peau) t.haut = d.haut; if (habit(t.pieds)?.peau) t.pieds = d.pieds; } } return t;
 }
 /** Pièces réellement visibles : une veste fermée cache le haut, une robe remplace le bas. */
 export function visibles(t: Tenue) { const robe = habit(t.haut)?.entier && !t.veste; return [t.veste ?? t.haut, ...(robe ? [] : [t.bas]), t.pieds].map(habit).filter((h): h is Habit => !!h); }
 /** Une tenue sauvegardée doit correspondre au personnage et au catalogue. */
 export function valide(avatar: string, t?: Tenue | null): Tenue | null {
-  const g = garde(avatar); if (!t || !g.length) return null; const d = depart(avatar), ok = (id: string | null | undefined, s: Slot) => g.some((h) => h.id === id && h.slot === s);
+  const g = garde(avatar); if (!t || !g.length) return null; const d = depart(avatar), nu = avatar === 'Male_Perso' && !!habit(t.bas)?.bain, ok = (id: string | null | undefined, s: Slot) => g.some((h) => h.id === id && h.slot === s) || (nu && !!habit(id)?.peau && habit(id)!.slot === s);
   return { haut: ok(t.haut, 'haut') ? t.haut : d.haut, bas: ok(t.bas, 'bas') ? t.bas : d.bas, pieds: ok(t.pieds, 'pieds') ? t.pieds : d.pieds, veste: ok(t.veste, 'veste') ? t.veste : null };
 }
 
@@ -60,7 +65,7 @@ export function piece(assets: Assets, id: string) {
       const parts: Part[] = [];
       g.traverse((o) => {
         const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const mat = m.material as THREE.MeshStandardMaterial; if (mat.name === 'logo') { if (!MARQUES) return; mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; mat.transparent = true; mat.alphaTest = 0.02; mat.depthWrite = false; }
-        mat.roughness = habit(id)?.rugosite ?? 0.92; if (mat.name !== 'logo') mat.side = THREE.DoubleSide; if (mat.map) mat.map.anisotropy = assets.anisotropy; if (mat.normalMap) mat.normalMap.anisotropy = assets.anisotropy; m.geometry.computeBoundingBox();
+        mat.roughness = mat.name === 'peau' ? 0.56 : habit(id)?.rugosite ?? 0.92; if (mat.name !== 'logo') mat.side = THREE.DoubleSide; if (mat.map) mat.map.anisotropy = assets.anisotropy; if (mat.normalMap) mat.normalMap.anisotropy = assets.anisotropy; m.geometry.computeBoundingBox();
         parts.push({ nom: mat.name, geo: m.geometry, mat, names: m.skeleton.bones.map((b) => b.name), inverses: m.skeleton.boneInverses, y0: m.userData.y0 ?? 0, y1: m.userData.y1 ?? 1 });
       });
       return { parts, corps };

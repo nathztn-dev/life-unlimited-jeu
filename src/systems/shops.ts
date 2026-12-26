@@ -160,5 +160,5 @@ export class Shops {
     this.own(this.g.look.tenue);
   }
   /** Le minimum que chacun possède : une première tenue, et ce qu'il porte déjà. */
-  own(t?: Tenue | null) { for (const id of [...Object.values(depart('Male_Perso')), ...Object.values(depart('Female_Perso')), ...(t ? Object.values(t) : [])]) if (id && !this.data.habits.includes(id)) this.data.habits.push(id); }
+  own(t?: Tenue | null) { for (const id of [...Object.values(depart('Male_Perso')), ...Object.values(depart('Female_Perso')), ...(t ? Object.values(t) : [])]) if (id && !habit(id)?.peau && !this.data.habits.includes(id)) this.data.habits.push(id); }
 }

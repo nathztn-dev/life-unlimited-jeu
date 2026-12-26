@@ -9,7 +9,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 |---|---|---|
 | 1.6.0 | 2 personnages refaits, 6 maisons ouvertes, douche en ombre chinoise, toilettes et portes corrigées | ancienne version, commit 2aa9ffc |
 | 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 17 nouveaux personnages, 3 voitures, douche manuelle, nouvel accueil, 20 vêtements 3D, cours et contrôles, achats, restaurant, 3 métiers, agenda | remplacée par la 1.7.1 |
-| 1.7.1 | Short de bain pour le personnage 1 (torse et pieds nus), chez Fil & Coton et dans l’armoire | **en ligne** (`main`) |
+| 1.7.1 | Short de bain pour le personnage 1 (torse et pieds nus), chez Fil & Coton et dans l’armoire | remplacée par la 1.7.2, commit aaf2351 |
+| 1.7.2 | Personnage 1 refait, rendu de la peau, des cheveux et des tissus, clignement des yeux, vêtements repris, 2 shorts de bain et 5 une-pièce, mains posées en position assise | **en ligne** (`main`) |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -34,6 +35,10 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
 Plus tard : besoins renforcés (faim, etc.), pouvoirs (l'invisibilité d'abord), relations, restrictions d'entrée dans les maisons (`FREE_ENTRY` dans `src/world/homes.ts`).
 
 **Douche manuelle** (faite, réglage dans Échap) : première personne, seulement les mains et les avant-bras ; robinet chaud ou froid (chaud = vapeur, froid = frissons), savon, shampoing, rinçage, hygiène selon ce qui est lavé, sortie en peignoir. De l'extérieur, toujours l'ombre floue. La version automatique reste en option.
+
+Testé sur la 1.7.2 (navigateur sans écran) : démarrage sans erreur et toutes les tenues affichées debout sur les deux personnages. Le reste du jeu n'a pas été rejoué.
+
+Reste sur la 1.7.2 : comparer la fluidité avec la 1.7.1 ; peignoir coupé droit aux épaules ; petit vide sous l'ourlet de la jupe en position assise ; décider si on garde les 4 une-pièce ajoutés (`f_maillot_anneau`, `_noir`, `_rayures`, `_leopard`), qui ne suivent pas les modèles fournis.
 
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
@@ -72,6 +77,7 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - `src/entities/player.ts` : déplacements, caméra, vue fixe (`eye`), gestes (`gestures`), `hurry()` pour écourter.
 - `src/entities/character.ts` : modèle, animations, mains guidées (`reach`), regard (`lookAt`), peignoir.
 - `src/entities/habits.ts` : catalogue des vêtements (`HABITS`), chargés à la demande depuis `public/models/habits/` : `<id>.glb`, `<id>_corps.webp` (peau à cacher dessous), `<id>.webp` (photo de l'armoire). `h_peau` et `f_peau` : peau à la place de l'ancienne tenue. `h_bain` (`bain: true`) met `h_torse` et `h_pieds` (`peau: true`, jamais vendus ni proposés) ; un autre bas remet un haut et des chaussures. `character.ts` les enfile (`wear()`) ; `look.tenue` vide = tenue d'origine. Les logos sont voulus : ne pas les enlever ni les changer sans demande (`MARQUES`). Scripts de fabrication hors du dépôt.
+- `src/entities/chair.ts` : éclairage de la peau et des cheveux. `plage: true` dans `HABITS` : rayon « Vêtements de plage ».
 - `src/world/bath.ts` : douche manuelle, à la première personne (`p.view`). Le corps n'est jamais dessiné : `armsOnly()` dans `character.ts`.
 - `src/entities/cars.ts` : voitures. Réglages dans `SPECS`. Modèles CC BY : garder les crédits dans `CREDITS.md`.
 - `src/world/places.ts` : intérieurs des commerces et de l'école, postes de travail (`posts`). `src/world/goods.ts` : articles des rayons.

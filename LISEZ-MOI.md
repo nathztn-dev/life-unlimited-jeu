@@ -55,6 +55,12 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Nouvel écran d'accueil, nouvelle pause et nouveaux réglages.
 - La douche se fait à la main : eau chaude ou froide, savon, shampoing, rinçage. La douche automatique reste possible dans Échap.
 
+## Nouveau dans la V1.7.2
+
+- Personnage 1 refait ; peau, cheveux et tissus mieux rendus pour les deux personnages, clignement des yeux.
+- Rayon « Vêtements de plage » dans l'armoire et chez Fil & Coton : deux nouveaux shorts de bain (palmiers, fleurs) et cinq maillots une-pièce.
+- Mains mieux posées quand le personnage 2 est assis.
+
 ## Nouveau dans la V1.6
 
 - La douche se voit en ombre chinoise sur la vitre : la silhouette se lave les cheveux, le visage, les bras et les épaules, dans un ordre qui change. Bruit de l’eau, vapeur qui s’échappe par le haut. E ou clic pour sortir plus tôt.

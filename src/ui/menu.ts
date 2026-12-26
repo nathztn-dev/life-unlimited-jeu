@@ -3,7 +3,7 @@ import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
 import { enfile, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
 import { Home } from './home';
-export const VERSION = '1.7.1';
+export const VERSION = '1.7.2';
 export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number };
 export const AVATARS = ['Male_Perso', 'Female_Perso', 'Male_Adult_17', 'Male_Adult_10', 'Male_Adult_16', 'Male_Adult_04', 'Female_Adult_01', 'Female_Adult_17', 'Female_Adult_05'];
 const COLORS = ['#22262b', '#e8e6e0', '#7b8490', '#a3262e', '#c8662b', '#d9b13b', '#3f6b45', '#2b6f86', '#27407a', '#6b4a7f', '#c98ba0', '#7a5a3e'];
@@ -50,14 +50,14 @@ export class Menu {
     const mine = g.filter((h) => this.cb.owns(h.id)), key = a + mine.length; if (this.racks !== key) {
       this.racks = key; R.replaceChildren(); const tile = (label: string, img: string | null, data: string) => { const b = document.createElement('button'); b.className = 'piece'; b.dataset.p = data; b.title = label; b.setAttribute('aria-label', label); if (img) { const i = new Image(96, 96); i.src = `models/habits/${img}.webp`; i.alt = ''; i.draggable = false; b.append(i); } else b.textContent = label; return b; };
       const all = tile("Tenue d'origine", null, ''); all.className = 'origine'; all.onclick = () => { this.look.tenue = null; this.change(); }; R.append(all);
-      for (const [slot, titre] of [['haut', 'Haut'], ['veste', 'Par-dessus'], ['bas', 'Bas'], ['pieds', 'Chaussures']] as [Slot, string][]) {
-        const L = mine.filter((h) => h.slot === slot); if (!L.length) continue; const row = html(`<section data-s="${slot}"><h3>${titre}<span></span></h3><div></div></section>`), box = row.lastElementChild!;
+      for (const [slot, titre] of [['haut', 'Haut'], ['veste', 'Par-dessus'], ['bas', 'Bas'], ['pieds', 'Chaussures'], ['plage', 'Vêtements de plage']] as [Slot | 'plage', string][]) {
+        const L = mine.filter((h) => (slot === 'plage' ? h.plage : h.slot === slot && !h.plage)); if (!L.length) continue; const row = html(`<section data-s="${slot}"><h3>${titre}<span></span></h3><div></div></section>`), box = row.lastElementChild!;
         for (const h of L) { const b = tile(h.nom, h.id, h.id); b.onclick = () => this.put(h); box.append(b); } R.append(row);
       }
       if (mine.length < g.length) R.append(html('<p class="boutique">D’autres vêtements t’attendent chez Fil & Coton, place du Marché.</p>'));
     }
     const t = this.look.tenue ?? null, on = t ? [t.haut, t.bas, t.pieds, t.veste] : ['']; R.querySelectorAll<HTMLElement>('[data-p]').forEach((b) => { const s = on.includes(b.dataset.p!); b.classList.toggle('sel', s); b.setAttribute('aria-pressed', String(s)); });
-    R.querySelectorAll<HTMLElement>('section').forEach((r) => { const off = r.dataset.s === 'bas' && !!habit(t?.haut)?.entier && !t?.veste; r.querySelector('span')!.textContent = off ? '' : habit(t?.[r.dataset.s as Slot])?.nom ?? ''; r.classList.toggle('off', off); });
+    R.querySelectorAll<HTMLElement>('section').forEach((r) => { const off = r.dataset.s === 'bas' && !!habit(t?.haut)?.entier && !t?.veste; const k = r.dataset.s, w = k === 'plage' ? on.map(habit).find((h) => h?.plage) : habit(t?.[k as Slot]); r.querySelector('span')!.textContent = off || (k !== 'plage' && w?.plage) ? '' : w?.nom ?? ''; r.classList.toggle('off', off); });
   }
   private put(h: Habit) { this.look.tenue = enfile(this.look.avatar, this.look.tenue, h); this.change(); }
   private change(send = true) { const W = this.ward; this.look.tenue = valide(this.look.avatar, this.look.tenue); this.rail(); (W.querySelector('[data-n]') as HTMLElement).textContent = `${AVATARS.indexOf(this.look.avatar) + 1} / ${AVATARS.length}`; (W.querySelector('#hgt') as HTMLInputElement).value = String(this.look.height); W.querySelectorAll<HTMLElement>('.sw').forEach((r) => r.querySelectorAll<HTMLElement>('button').forEach((b) => b.classList.toggle('sel', (this.look[r.dataset.k as 'top'] ?? '') === b.dataset.c))); if (send) this.cb.look(this.look); }

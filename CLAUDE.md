@@ -3,26 +3,26 @@
 Simulateur de vie 3D réaliste en monde ouvert, dans le navigateur. Three.js, Rapier, TypeScript, Vite.
 Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'origine des personnages.
 
-## État (25 décembre 2026)
+## État (26 décembre 2026)
 
 | Version | Contenu | Où |
 |---|---|---|
-| 1.6.0 | 2 personnages refaits, 6 maisons ouvertes, douche en ombre chinoise, toilettes et portes corrigées | **en ligne** (`main`, commit 2aa9ffc) |
-| 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 17 nouveaux personnages, 3 voitures, douche manuelle, nouvel accueil, 20 vêtements 3D, cours et contrôles, achats, restaurant, 3 métiers, agenda | **pas en ligne**, branche `ville` |
+| 1.6.0 | 2 personnages refaits, 6 maisons ouvertes, douche en ombre chinoise, toilettes et portes corrigées | ancienne version, commit 2aa9ffc |
+| 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 17 nouveaux personnages, 3 voitures, douche manuelle, nouvel accueil, 20 vêtements 3D, cours et contrôles, achats, restaurant, 3 métiers, agenda | **en ligne** (`main`) |
 
-La ville reste sur la branche `ville` : attendre l'accord avant de toucher à `main`.
+La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
 Testé sur la 1.7 (navigateur sans écran) : chaque coin de chaque logement est accessible ; une journée entière des 13 habitants sans blocage, étages, travail et voitures garées compris ; le joueur monte et descend tous les escaliers, entre et sort de chaque commerce et des 4 salles de l'école ; trajet en ville avec chaque voiture, arrêt devant un piéton, murs, objets poussés ; douche manuelle complète et douche automatique ; reprise d'une ancienne sauvegarde.
 Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, vol et dette ; boulangerie, cabine d'essayage, repas au restaurant ; une fournée complète, un service de caisse sans erreur, une tournée avec deux colis remis en main propre ; l'agenda ; la journée et la soirée des 24 habitants sans blocage ; rechargement d'une partie en pleine tournée.
 
 ## À faire
 
-**Grand chantier**, par blocs. Blocs 1 et 2 codés, à faire tester avant la mise en ligne. Bloc 3 : pas encore validé.
+**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 : pas encore validé.
 
 1. **La ville**
    - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
    - fait aussi : écran d'accueil, pause et réglages ; 20 vêtements 3D dans l'armoire (homme et femme) ;
-   - reste : les retours de test, puis la mise en ligne.
+   - reste : les retours de test.
 2. **La vie**
    - fait : cours niveau seconde (6 matières) avec contrôle de 10 minutes au plus, notes et remarques, jamais bloquant ; achats en rayon et à la caisse, vêtements à essayer et acheter, repas au restaurant ; métiers (boulanger, caissier, livreur) avec de vrais gestes, une fois par jour chacun ; agenda à prendre sur le bureau ; pas de loyer ;
    - reste : les retours de test (durée des cours, paies et prix à ajuster).
@@ -35,7 +35,7 @@ Plus tard : besoins renforcés (faim, etc.), pouvoirs (l'invisibilité d'abord),
 **Douche manuelle** (faite, réglage dans Échap) : première personne, seulement les mains et les avant-bras ; robinet chaud ou froid (chaud = vapeur, froid = frissons), savon, shampoing, rinçage, hygiène selon ce qui est lavé, sortie en peignoir. De l'extérieur, toujours l'ombre floue. La version automatique reste en option.
 
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
-Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Un trajet complet en fourgonnette pendant une tournée n'a pas été rejoué (conduite et livraison testées séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
+Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
 ## Décisions prises
 

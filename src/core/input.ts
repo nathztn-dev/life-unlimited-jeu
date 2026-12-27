@@ -49,7 +49,8 @@ export class Input {
   /** Touche enfoncée ou relâchée par la manette. */
   enfonce(c: string) { this.pressed.add(c); this.down.add(c); if (c.startsWith('Mouse')) { this.since = performance.now(); this.lasted = -1; } }
   relache(c: string) { this.down.delete(c); if (c.startsWith('Mouse')) this.lasted = performance.now() - this.since; }
-  private duo(a: string[], b: string[]) { return (this.is(...a) ? 1 : 0) - (this.is(...b) ? 1 : 0); }
+  /** Les flèches font marcher ou conduire (faux quand le téléphone les utilise). */ fleches = true;
+  private duo(a: string[], b: string[]) { if (!this.fleches) { a = a.slice(0, 1); b = b.slice(0, 1); } return (this.is(...a) ? 1 : 0) - (this.is(...b) ? 1 : 0); }
   /** Où l'on veut aller : x vers la droite, z vers l'arrière, longueur k de 0 à 1. */
   get marche() { let x = this.duo(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']), z = this.duo(['KeyS', 'ArrowDown'], ['KeyW', 'ArrowUp']); if (x || z) return { x, z, k: 1 }; if (!this.enabled) return { x: 0, z: 0, k: 0 }; ({ x, z } = this.stick); return { x, z, k: Math.min(1, Math.hypot(x, z)) }; }
   /** Conduite : 1 accélère, −1 freine ou recule. */ get gaz() { return this.duo(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) || (this.enabled ? this.stick.gaz : 0); }

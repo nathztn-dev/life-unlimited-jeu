@@ -23,6 +23,9 @@ export class Hud {
   money(t: string, on: boolean) { if (this.purse.textContent !== t) this.purse.textContent = t; this.purse.classList.toggle('on', on); }
   show(v: boolean) { this.root.classList.toggle('on', v); }
   toast(t: string) { const e = el('toast', this.toasts); e.textContent = this.mots(t); setTimeout(() => e.classList.add('out'), 3600); setTimeout(() => e.remove(), 4200); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove(); }
+  private notifs = el('notifs', this.root);
+  /** Message reçu sur le téléphone. */
+  notif(nom: string, txt: string, teinte: string) { const e = el('notif', this.notifs), r = el('rond', e, 'i'); r.style.background = teinte; r.textContent = nom[0]; const d = el('txt', e); el('', d, 'b').textContent = nom; el('', d, 'span').textContent = this.mots(txt); setTimeout(() => e.classList.add('out'), 7500); setTimeout(() => e.remove(), 8100); while (this.notifs.children.length > 2) this.notifs.firstChild!.remove(); }
   hint(t: string) { if (performance.now() - this.lastHint > 6000) { this.lastHint = performance.now(); this.toast(t); } }
   setPlace(t: string) { if (this.place.textContent !== t) { this.place.textContent = t; this.place.classList.remove('pop'); void this.place.offsetWidth; this.place.classList.add('pop'); } }
   setKeys(k: [string, string][]) { const h = k.map(([a, b]) => `<span>${this.touche(a)}${b}</span>`).join(''); if (h !== this.keyText) { this.keys.innerHTML = this.keyText = h; this.meter.style.setProperty('--touches', Math.max(0, this.keys.offsetHeight - 26) + 'px'); } }

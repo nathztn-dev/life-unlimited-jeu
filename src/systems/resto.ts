@@ -61,7 +61,7 @@ export class Resto {
   private check() {
     const s = this.bill, x = s.ctx, W = s.W; x.fillStyle = '#fbfaf4'; x.fillRect(0, 0, W, s.H); write(x, 'Le Tilleul', 62, 86, 64, PEN, '#6b2f2a'); write(x, 'Addition', 30, 190, 44, HAND, '#333'); write(x, eur(this.due), 30, 260, 70, HAND, '#1d2430'); write(x, 'Merci et', 30, 390, 40, HAND, '#777'); write(x, 'à bientôt !', 30, 440, 40, HAND, '#777'); s.dirty(); const f = this.fwd(), r = f.clone().cross(new THREE.Vector3(0, 1, 0)); this.lay(s, this.spot.clone().addScaledVector(r, 0.19).addScaledVector(f, -0.02), 0.2);
   }
-  private pay() { const g = this.g; if (g.money < this.due) { g.hud.toast(`Il te manque ${eur(this.due - g.money)}.`); return; } g.shops.pay(this.due); this.due = 0; this.bill.mesh.visible = false; this.phase = 'rien'; const n = this.waiter(); if (n) { n.feel(3); n.say('Merci ! C’était bon ?'); n.greet = 2; } g.needs.add('social', 6); this.idle = 25; g.save(); }
+  private pay() { const g = this.g; if (g.money < this.due) { g.hud.toast(`Il te manque ${eur(this.due - g.money)}.`); return; } g.shops.pay(this.due, 'Le Tilleul'); this.due = 0; this.bill.mesh.visible = false; this.phase = 'rien'; const n = this.waiter(); if (n) { n.feel(3); n.say('Merci ! C’était bon ?'); n.greet = 2; } g.needs.add('social', 6); this.idle = 25; g.save(); }
 
   /** Il quitte le restaurant : rend ce qui n'a pas été payé. */
   quit() { this.shut(); const owed = this.dishes.length ? this.due : 0; this.due = 0; this.queue = []; this.run?.stop(); this.run = null; this.clear(); this.phase = 'rien'; this.bill.mesh.visible = this.card.mesh.visible = false; this.seat.id = ''; this.bite = 0; return owed; }

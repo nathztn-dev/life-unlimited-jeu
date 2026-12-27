@@ -19,6 +19,10 @@ export class Courier {
     for (const p of this.points) g.things.add({ id: 'livrer-' + p.id, pos: p.pos, reach: 1.9, sight: false, label: () => this.doorLabel(p.id), use: () => this.door(p.id, p.pos, p.n) });
   }
   private get van() { return this.g.cars.list.find((c) => c.s.id === 'fourgonnette')!; }
+  /** Adresses qui restent à livrer (pour la carte), et celle du colis en cours. */
+  get cibles() { return this.g.jobs.on === 'livreur' ? this.list.filter((c) => c.etat !== 'livre').map((c) => this.lieu(c)) : []; }
+  get cible() { const c = this.g.jobs.on === 'livreur' ? this.held() ?? this.next : null; return c && c.etat !== 'livre' ? this.lieu(c) : null; }
+  private lieu(c: Colis) { const k = this.g.homes.of(c.home).gate.c; return { id: c.home, nom: c.nom, x: k.x, z: k.z }; }
   private held() { const h = this.g.player.held; return this.list.find((c) => c.i === h) ?? null; }
   loaded(i: Item) { return this.list.some((c) => c.i === i && c.etat === 'charge'); }
   get gain() { const l = this.list.filter((c) => c.etat === 'livre'); return l.length ? l.reduce((a, c) => a + c.v, 0) + (this.home ? 4 : 0) : 0; }

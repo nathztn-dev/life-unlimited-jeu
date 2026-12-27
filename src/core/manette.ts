@@ -3,18 +3,21 @@
 import type { Input } from './input';
 
 /** Ce que fait le joueur : la même touche n'a pas le même rôle partout. */
-export type Contexte = 'rien' | 'menu' | 'pied' | 'porte' | 'assis' | 'volant' | 'jet' | 'sousmarin' | 'devant' | 'douche' | 'peche' | 'ligne' | 'prise';
+export type Contexte = 'rien' | 'menu' | 'carte' | 'pied' | 'porte' | 'assis' | 'volant' | 'jet' | 'sousmarin' | 'telephone' | 'telvolant' | 'devant' | 'douche' | 'peche' | 'ligne' | 'prise';
 export type Marque = 'ps' | 'xbox';
 type Code = string;
 // Numéros du standard : 0 ✕/A, 1 ◯/B, 2 □/X, 3 △/Y, 4 L1, 5 R1, 6 L2, 7 R2, 8 Create/View, 9 Options/Menu, 10 et 11 clics des sticks, 12 à 15 croix (haut, bas, gauche, droite), 17 pavé tactile
 const TOUCHES: Record<Contexte, Record<number, Code[]>> = {
   rien: {}, menu: {},
-  pied: { 0: ['Space'], 2: ['KeyF'], 3: ['KeyE'], 7: ['Mouse0'] },
-  porte: { 0: ['Space'], 2: ['KeyF'], 3: ['KeyE'], 4: ['KeyR'], 7: ['Mouse2'] },
-  assis: { 0: ['KeyP'], 1: ['KeyE'], 2: ['KeyF'], 3: ['KeyE'], 7: ['Mouse0'] },
-  volant: { 0: ['Space'], 1: ['KeyF'], 3: ['KeyE'], 10: ['KeyH'] },
-  jet: { 3: ['KeyE'] },
-  sousmarin: { 0: ['Space'], 1: ['KeyF'], 3: ['KeyE'], 5: ['ShiftLeft'] },
+  carte: { 0: ['Mouse0'], 1: ['KeyM'], 2: ['Mouse2'], 3: ['KeyM'] },
+  pied: { 12: ['KeyT'], 0: ['Space'], 2: ['KeyF'], 3: ['KeyE'], 7: ['Mouse0'] },
+  porte: { 12: ['KeyT'], 0: ['Space'], 2: ['KeyF'], 3: ['KeyE'], 4: ['KeyR'], 7: ['Mouse2'] },
+  assis: { 12: ['KeyT'], 0: ['KeyP'], 1: ['KeyE'], 2: ['KeyF'], 3: ['KeyE'], 7: ['Mouse0'] },
+  volant: { 12: ['KeyT'], 0: ['Space'], 1: ['KeyF'], 3: ['KeyE'], 10: ['KeyH'] },
+  jet: { 12: ['KeyT'], 3: ['KeyE'] },
+  sousmarin: { 12: ['KeyT'], 0: ['Space'], 1: ['KeyF'], 3: ['KeyE'], 5: ['ShiftLeft'] },
+  telephone: { 0: ['Enter'], 1: ['Backspace'], 2: ['KeyT'], 3: ['KeyR'], 7: ['Enter'], 12: ['ArrowUp'], 13: ['ArrowDown'], 14: ['ArrowLeft'], 15: ['ArrowRight'] },
+  telvolant: { 0: ['Enter'], 1: ['Backspace'], 2: ['KeyT'], 12: ['ArrowUp'], 13: ['ArrowDown'], 14: ['ArrowLeft'], 15: ['ArrowRight'] },
   devant: { 0: ['Mouse0', 'Space'], 1: ['KeyE', 'KeyF'], 2: ['Mouse2'], 3: ['KeyE'], 7: ['Mouse0'] },
   douche: { 0: ['Mouse0'], 1: ['KeyF'], 2: ['Mouse2'], 3: ['KeyE'], 7: ['Mouse0'] },
   peche: { 0: ['Space'], 1: ['KeyE'], 3: ['KeyE'], 7: ['Mouse0'] },
@@ -33,7 +36,7 @@ const lire = (p: Gamepad) => {
 };
 
 export class Manette {
-  /** Manette en service (null = clavier et souris). */ marque: Marque | null = null; private avant: boolean[] = []; private tenus = new Map<number, Code[]>(); private course = false; private lache = 0; private angle: number | null = null; private pad: Gamepad | null = null; private repete = 0; /** Après avoir mouliné, le regard ne repart qu'une fois le stick lâché. */ private bloque = false; private vibreT = 0;
+  /** Manette en service (null = clavier et souris). */ marque: Marque | null = null; private avant: boolean[] = []; private tenus = new Map<number, Code[]>(); private course = false; private lache = 0; private angle: number | null = null; private pad: Gamepad | null = null; private repete = 0; /** Après avoir mouliné, le regard ne repart qu'une fois le stick lâché. */ private bloque = false; private vibreT = 0; private croix = false;
   constructor(private input: Input, private g: { contexte: () => Contexte; vise: () => boolean; menu: () => { racine: HTMLElement; retour: () => void; reprendre: () => void; onglet?: (d: number) => void } | null; perdue: () => void; change: () => void }) {
     input.onClavier = () => this.passe(null); input.vibre = (fort, doux, ms) => this.vibre(fort, doux, ms);
     addEventListener('gamepaddisconnected', (e) => { if (this.marque && (!this.pad || e.gamepad.index === this.pad.index)) { this.lacheTout(); this.passe(null); this.pad = null; g.perdue(); } });
@@ -51,15 +54,17 @@ export class Manette {
     // Boutons : on garde ce que chacun a enfoncé, même si le rôle change entre-temps
     for (const [i, L] of [...this.tenus]) if (!bas[i]) { L.forEach((k) => I.relache(k)); this.tenus.delete(i); }
     if (M) { this.navigue(M, neuf, bas, G, dt); if (D[1]) M.racine.scrollTop += D[1] * 1100 * dt; }
-    else if (X !== 'rien') for (let i = 0; i < bas.length; i++) if (neuf(i)) { if (i === 10 && (X === 'pied' || X === 'porte')) { this.course = !this.course; continue; } const L = i === 2 && bas[13] ? ['KeyV'] : TOUCHES[X][i] ?? PARTOUT[i]; if (L) { L.forEach((k) => I.enfonce(k)); this.tenus.set(i, L); } }
+    else if (X !== 'rien') for (let i = 0; i < bas.length; i++) if (neuf(i)) { if (i === 10 && (X === 'pied' || X === 'porte' || X === 'telephone')) { this.course = !this.course; continue; } const L = i === 2 && bas[13] ? ['KeyV'] : TOUCHES[X][i] ?? PARTOUT[i]; if (L) { L.forEach((k) => I.enfonce(k)); this.tenus.set(i, L); } }
+    // Croix bas toute seule : la grande carte (avec □ / X, c'est le changement de vue)
+    if (neuf(13)) this.croix = /^(pied|porte|assis|volant|jet|sousmarin)$/.test(X); if (bas[13] && bas[2]) this.croix = false; if (this.croix && !bas[13]) { this.croix = false; if (!M) { I.enfonce('KeyM'); I.relache('KeyM'); } }
     // Courir : un clic, jusqu'à ce qu'on lâche le stick
-    const marche = X === 'pied' || X === 'porte' || X === 'peche' || X === 'assis', volant = X === 'volant' || X === 'jet' || X === 'sousmarin'; this.lache = G[2] < 0.3 ? this.lache + dt : 0; if (this.course && (this.lache > 0.25 || !marche)) { this.course = false; I.relache('ShiftLeft'); } if (this.course) I.down.add('ShiftLeft');
+    const marche = X === 'pied' || X === 'telephone' || X === 'porte' || X === 'peche' || X === 'assis', volant = X === 'volant' || X === 'telvolant' || X === 'jet' || X === 'sousmarin'; this.lache = G[2] < 0.3 ? this.lache + dt : 0; if (this.course && (this.lache > 0.25 || !marche)) { this.course = false; I.relache('ShiftLeft'); } if (this.course) I.down.add('ShiftLeft');
     I.stick.x = marche || volant ? G[0] : 0; I.contre = X === 'ligne' ? G[0] : 0; I.stick.z = marche ? G[1] : 0; I.stick.gaz = volant ? (b[7] ?? 0) - (b[6] ?? 0) : 0; if (Math.abs(I.stick.gaz) < 0.05) I.stick.gaz = 0; if (volant) I.stick.x = Math.sign(G[0]) * Math.abs(G[0]) ** 1.4;
     // Stick droit : le regard, plus lent quand on vise quelque chose ; ligne à l'eau, c'est le moulinet
     if (X === 'ligne') this.bloque = true; else if (D[2] < 0.2) this.bloque = false; const tourne = X === 'ligne', u = Math.atan2(D[1], D[0]); let w = 0; if (tourne && D[2] > 0.45) { if (this.angle !== null) w = Math.abs(Math.atan2(Math.sin(u - this.angle), Math.cos(u - this.angle))) / (Math.PI * 2 * Math.max(dt, 0.004)); this.angle = u; } else this.angle = null; I.moulin += (w - I.moulin) * (1 - Math.exp(-dt * 7)); if (I.moulin < 0.01) I.moulin = 0;
-    if (I.enabled && !this.bloque && !M && X !== 'rien') { let [x, y, k] = D; if (X === 'devant' || X === 'douche') { const s = mort(a[0] + a[2], a[1] + a[3], 0.14); [x, y, k] = s; } const v = 1500 * k ** 1.3 * dt * (this.g.vise() ? 0.5 : 1) * (X === 'devant' ? 0.75 : 1); if (k) { I.mouseX += (x / k) * v; I.mouseY += (y / k) * v * 0.72; } }
+    if (I.enabled && !this.bloque && !M && X !== 'rien') { let [x, y, k] = D; if (X === 'devant' || X === 'douche' || X === 'carte') { const s = mort(a[0] + a[2], a[1] + a[3], 0.14); [x, y, k] = s; } const v = 1500 * k ** 1.3 * dt * (this.g.vise() ? 0.5 : 1) * (X === 'devant' ? 0.75 : 1); if (k) { I.mouseX += (x / k) * v; I.mouseY += (y / k) * v * 0.72; } }
     // Croix haut et bas : zoom, quand on est devant un tableau ou une copie
-    if (X === 'devant') { const s = +!!bas[13] - +!!bas[12]; if (!s) this.repete = 0; else if ((this.repete -= dt) <= 0) { this.repete = 0.11; I.wheel += s; } }
+    if (X === 'devant' || X === 'carte') { const s = +!!(bas[13] || (X === 'carte' && bas[6])) - +!!(bas[12] || (X === 'carte' && bas[7])); if (!s) this.repete = 0; else if ((this.repete -= dt) <= 0) { this.repete = 0.11; I.wheel += s; } }
     this.avant = bas;
   }
 
@@ -86,7 +91,7 @@ export class Manette {
   touche(t: string) {
     if (!this.marque) return `<kbd>${t}</kbd>`; const X = this.g.contexte(), T = TOUCHES[X], cherche = (c: Code) => { const L = Object.keys(T).map(Number).filter((i) => T[i].includes(c)); return L.length ? L : null; }, un = (c: Code, long = false) => { const L = cherche(c); return L ? (long && L.includes(7) ? 7 : L.includes(3) && c === 'KeyE' && X !== 'devant' ? 3 : L[0]) : -1; }, dit = (i: number, mot = '') => (i < 0 ? `<kbd>${t}</kbd>` : (mot ? `<i>${mot}</i>` : '') + this.bouton(i));
     if (X === 'ligne' && (t === 'Maintenir' || t === 'Relâcher')) return t === 'Maintenir' ? '<i>Tourner</i><kbd>stick droit ↻</kbd>' : '<i>Arrêter</i><kbd>stick droit</kbd>';
-    if (t === 'Clic') return dit(X === 'peche' || X === 'ligne' ? 7 : un('Mouse0') >= 0 && X !== 'pied' && X !== 'assis' ? un('Mouse0') : un('KeyE')); if (/^(Clic maintenu|Maintenir|Appuyer|Relâcher?)$/.test(t)) return dit(un('Mouse0', true), t === 'Clic maintenu' ? 'Maintenir' : t); if (t.startsWith('Clic sur ')) return dit(un('Mouse0', true)) + `<i>${t.slice(5)}</i>`; if (t === 'Z Q S D') return X === 'pied' ? '<kbd>stick gauche</kbd>' : this.bouton(7) + this.bouton(6); if (t === 'Molette') return X === 'devant' ? '<kbd>croix ↕</kbd>' : `<kbd>croix ↓</kbd>${this.bouton(2)}`;
+    if (t === 'Clic') return dit(X === 'peche' || X === 'ligne' ? 7 : un('Mouse0') >= 0 && X !== 'pied' && X !== 'assis' ? un('Mouse0') : un('KeyE')); if (/^(Clic maintenu|Maintenir|Appuyer|Relâcher?)$/.test(t)) return dit(un('Mouse0', true), t === 'Clic maintenu' ? 'Maintenir' : t); if (t.startsWith('Clic sur ')) return dit(un('Mouse0', true)) + `<i>${t.slice(5)}</i>`; if (t === 'Z Q S D') return X === 'pied' ? '<kbd>stick gauche</kbd>' : this.bouton(7) + this.bouton(6); if (X === 'telephone' || X === 'telvolant') { const k = ({ Clic: 0, 'Clic droit': 1, R: 3, Molette: -2 } as Record<string, number>)[t]; if (k !== undefined) return k < 0 ? '<kbd>croix ↕</kbd>' : this.bouton(k); } if (t === 'T') return '<kbd>croix ↑</kbd>'; if (t === 'M' && X !== 'carte') return '<kbd>croix ↓</kbd>'; if (t === 'Molette') return X === 'carte' ? this.bouton(6) + this.bouton(7) : X === 'devant' ? '<kbd>croix ↕</kbd>' : `<kbd>croix ↓</kbd>${this.bouton(2)}`;
     return dit(un(({ 'Clic droit': 'Mouse2', Espace: 'Space', Maj: 'ShiftLeft' } as Record<string, Code>)[t] ?? 'Key' + t));
   }
   /** Messages et répliques qui parlent du clavier ou de la souris. */

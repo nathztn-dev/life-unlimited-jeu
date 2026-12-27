@@ -3,7 +3,7 @@ import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
 import { enfile, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
 import { Home } from './home';
-export const VERSION = '1.10.0';
+export const VERSION = '1.11.0';
 export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number };
 export const AVATARS = ['Male_Perso', 'Female_Perso', 'Male_Adult_17', 'Male_Adult_10', 'Male_Adult_16', 'Male_Adult_04', 'Female_Adult_01', 'Female_Adult_17', 'Female_Adult_05'];
 const COLORS = ['#22262b', '#e8e6e0', '#7b8490', '#a3262e', '#c8662b', '#d9b13b', '#3f6b45', '#2b6f86', '#27407a', '#6b4a7f', '#c98ba0', '#7a5a3e'];
@@ -13,12 +13,12 @@ const seg = (k: string, list: string[]) => `<div class="seg">${list.map((q) => `
 
 export class Menu {
   private el: HTMLElement; private ward: HTMLElement; private sheet: HTMLElement; private home = new Home();
-  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; /** Aller sur l'île ou en revenir. */ voyage: () => void; /** Bouton d'essai : de l'argent facile. */ argent: () => void; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
-    this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-tidy>Tout ranger et réparer</button><button data-ile>Partir sur l’île</button><button data-argent>Recevoir 500 € (essai)</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
+  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; carte: () => void; /** Aller sur l'île ou en revenir. */ voyage: () => void; /** Bouton d'essai : de l'argent facile. */ argent: () => void; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
+    this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-carte>Carte</button><button data-tidy>Tout ranger et réparer</button><button data-ile>Partir sur l’île</button><button data-argent>Recevoir 500 € (essai)</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
     this.sheet = html(`<div class="sheet" role="dialog" aria-label="Réglages"><div class="page"><header><h2 class="script">Réglages</h2><button data-back>Retour</button></header>
       <div class="set"><label>Qualité graphique</label>${seg('q', ['basse', 'moyenne', 'haute'])}<label>Douche</label>${seg('s', ['manuelle', 'automatique'])}
       <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="${s.volume}"><label for="sens">Sensibilité (souris, stick)</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="${s.sens}"></div>
-      <div class="help"><section><h3>À pied</h3><p><kbd>ZQSD</kbd>se déplacer</p><p><kbd>Maj</kbd>courir</p><p><kbd>Espace</kbd>sauter</p><p><kbd>Molette</kbd>zoom</p></section><section><h3>Les objets</h3><p><kbd>Clic</kbd>utiliser, prendre, poser</p><p><kbd>Clic long</kbd>soulever un meuble</p><p><kbd>Clic droit</kbd>lancer</p><p><kbd>R</kbd>tourner</p><p><kbd>F</kbd>manger, dormir</p></section><section><h3>En voiture</h3><p><kbd>Espace</kbd>frein à main</p><p><kbd>H</kbd>klaxon</p><p><kbd>F</kbd>phares</p><p><kbd>E</kbd>sortir</p></section><section class="large"><h3>Manette, comme dans GTA</h3><div data-pad></div></section></div>
+      <div class="help"><section><h3>À pied</h3><p><kbd>ZQSD</kbd>se déplacer</p><p><kbd>Maj</kbd>courir</p><p><kbd>Espace</kbd>sauter</p><p><kbd>Molette</kbd>zoom</p><p><kbd>M</kbd>carte et GPS</p><p><kbd>T</kbd>téléphone</p></section><section><h3>Les objets</h3><p><kbd>Clic</kbd>utiliser, prendre, poser</p><p><kbd>Clic long</kbd>soulever un meuble</p><p><kbd>Clic droit</kbd>lancer</p><p><kbd>R</kbd>tourner</p><p><kbd>F</kbd>manger, dormir</p></section><section><h3>En voiture</h3><p><kbd>Espace</kbd>frein à main</p><p><kbd>H</kbd>klaxon</p><p><kbd>F</kbd>phares</p><p><kbd>E</kbd>sortir</p></section><section class="large"><h3>Manette, comme dans GTA</h3><div data-pad></div></section></div>
       <p class="gpu">Version ${VERSION}<span data-gpu></span></p></div></div>`);
     this.ward = html(`<div class="ward" role="dialog" aria-label="Armoire"><header><h2 class="script">Ton armoire</h2><div class="row"><button data-prev aria-label="Personnage précédent">‹</button><span data-n></span><button data-next aria-label="Personnage suivant">›</button></div></header>
       <div class="rail" data-rail></div>
@@ -30,7 +30,7 @@ export class Menu {
       $('[data-play]', r).onclick = () => cb.play(); $('[data-set]', r).onclick = () => this.settings(true); let sure = 0;
       $('[data-new]', r).onclick = (e) => { const b = e.currentTarget as HTMLElement; if (!sure) { b.textContent = 'Effacer ta partie ?'; sure = window.setTimeout(() => { sure = 0; b.textContent = 'Nouvelle vie'; }, 3500); } else { clearTimeout(sure); cb.reset(); } };
     }
-    $('[data-tidy]').onclick = () => cb.tidy(); $('[data-ile]').onclick = () => cb.voyage(); $('[data-argent]').onclick = () => cb.argent(); $('[data-back]', this.sheet).onclick = () => this.settings(false); this.sheet.onclick = (e) => { if (e.target === this.sheet) this.settings(false); };
+    $('[data-tidy]').onclick = () => cb.tidy(); $('[data-carte]').onclick = () => cb.carte(); $('[data-ile]').onclick = () => cb.voyage(); $('[data-argent]').onclick = () => cb.argent(); $('[data-back]', this.sheet).onclick = () => this.settings(false); this.sheet.onclick = (e) => { if (e.target === this.sheet) this.settings(false); };
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.sheet.classList.contains('on')) this.settings(false); });
     this.sheet.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => { this.s.quality = b.dataset.q as Quality; this.marks(); cb.settings(this.s); }));
     this.sheet.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => (b.onclick = () => { this.s.shower = b.dataset.s as Settings['shower']; this.marks(); cb.settings(this.s); }));
@@ -47,7 +47,7 @@ export class Menu {
   /** Page des réglages, commune à l'accueil et à la pause. */
   private settings(v: boolean) { this.sheet.classList.toggle('on', v); if (v) (this.sheet.querySelector('[data-back]') as HTMLElement).focus({ preventScroll: true }); }
   /** Rappel des boutons de la manette, avec les dessins de la bonne marque. */
-  manette(b: (i: number) => string) { (this.sheet.querySelector('[data-pad]') as HTMLElement).innerHTML = ([['<kbd>stick gauche</kbd>', 'bouger'], [b(10), 'courir, klaxon'], [b(0), 'sauter, frein à main'], [b(3), 'interagir, monter, sortir'], [b(2), 'manger, dormir'], [b(1), 'retour, phares'], [b(7) + b(6), 'accélérer, freiner'], [b(7), 'lancer un objet'], [b(11), 'regarder derrière'], ['<kbd>croix ↓</kbd>' + b(2), 'changer de vue'], ['<kbd>stick droit ↻</kbd>', 'mouliner'], [b(9), 'pause']] as [string, string][]).map(([k, t]) => `<p>${k}${t}</p>`).join(''); }
+  manette(b: (i: number) => string) { (this.sheet.querySelector('[data-pad]') as HTMLElement).innerHTML = ([['<kbd>stick gauche</kbd>', 'bouger'], [b(10), 'courir, klaxon'], [b(0), 'sauter, frein à main'], [b(3), 'interagir, monter, sortir'], [b(2), 'manger, dormir'], [b(1), 'retour, phares'], [b(7) + b(6), 'accélérer, freiner'], [b(7), 'lancer un objet'], [b(11), 'regarder derrière'], ['<kbd>croix ↑</kbd>', 'téléphone'], ['<kbd>croix ↓</kbd>', 'carte et GPS'], ['<kbd>croix ↓</kbd>' + b(2), 'changer de vue'], ['<kbd>stick droit ↻</kbd>', 'mouliner'], [b(9), 'pause']] as [string, string][]).map(([k, t]) => `<p>${k}${t}</p>`).join(''); }
   private marks() { for (const [k, v] of [['q', this.s.quality], ['s', this.s.shower]]) this.sheet.querySelectorAll<HTMLElement>(`[data-${k}]`).forEach((b) => { const on = b.dataset[k] === v; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }); }
   private racks = '';
   /** Penderie : une rangée de vêtements par emplacement, en photos. */

@@ -147,7 +147,7 @@ export class Voyage {
       default: return [];
     }
   }
-  private achete() { const g = this.g, a = this.agents.billets; if (g.money < BILLET) { a.say(`Il te manque ${eur(BILLET - g.money)}. Le billet t’attend, reviens quand tu veux !`); return; } this.tend('passeport', a, () => { g.shops.pay(BILLET); this.data.billet = true; a.say('Voilà ton billet, aller et retour. Le retour est ouvert : tu rentres quand tu veux.'); this.passe('enregistrement'); }); }
+  private achete() { const g = this.g, a = this.agents.billets; if (g.money < BILLET) { a.say(`Il te manque ${eur(BILLET - g.money)}. Le billet t’attend, reviens quand tu veux !`); return; } this.tend('passeport', a, () => { g.shops.pay(BILLET, 'Air Lagon, aller-retour'); this.data.billet = true; a.say('Voilà ton billet, aller et retour. Le retour est ouvert : tu rentres quand tu veux.'); this.passe('enregistrement'); }); }
   /** Pose la valise : pesée, étiquette, puis départ sur le tapis. */
   private pose() { const [x, y, z] = this.ici.balance, v = this.valise; this.bagage = 'balance'; this.pese = 0; v.poignee(false); v.root.position.copy(this.at(x, z, y)); v.root.rotation.set(0, PI / 2, 0); this.g.sound.thud(3); this.route = this.ici.soute.map(([a, b]) => this.at(a, b, y)); }
   /** Tend un papier à un agent, qui le regarde et le rend. */

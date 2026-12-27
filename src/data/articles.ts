@@ -12,7 +12,7 @@ export const ARTICLES: Record<string, Article> = {
   // Boulangerie
   'Baguette': A('la baguette', 1.1, 22, false, 0.25), 'Pain de campagne': A('le pain de campagne', 3.2, 30, false, 0.6), 'Croissant': A('le croissant', 1.2, 16, false, 0.08), 'Tartelette': A('la tartelette', 3.5, 20, false, 0.12), 'Gâteau': A('le gâteau aux carottes', 14, 45, false, 0.8),
 };
-/** Billet d'avion aller-retour pour l'île. */
+/** Billet d'avion aller-retour pour l'île : 3 à 4 jours de travail. Une journée avec les trois métiers rapporte 101 € au mieux (pains 48, caisse 25, colis 28), plutôt 75 € en vrai. */
 export const BILLET = 290;
 export const eur = (n: number) => (Math.abs(n - Math.round(n)) < 0.005 ? String(Math.round(n)) : n.toFixed(2).replace('.', ',')) + ' €';
 

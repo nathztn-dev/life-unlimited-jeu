@@ -3,7 +3,7 @@
 Simulateur de vie 3D réaliste en monde ouvert, dans le navigateur. Three.js, Rapier, TypeScript, Vite.
 Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'origine des personnages.
 
-## État (26 décembre 2026)
+## État (27 décembre 2026)
 
 | Version | Contenu | Où |
 |---|---|---|
@@ -12,6 +12,7 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.7.1 | Short de bain pour le personnage 1 (torse et pieds nus), chez Fil & Coton et dans l’armoire | remplacée par la 1.7.2, commit aaf2351 |
 | 1.7.2 | Personnage 1 refait, rendu de la peau, des cheveux et des tissus, clignement des yeux, vêtements repris, 2 shorts de bain et 5 une-pièce, mains posées en position assise | remplacée par la 1.8.0, commit 487cea2 |
 | 1.8.0 | Bloc 3, première partie : l'île (plage, mer où l'on nage, vacanciers), aller et retour par le menu Échap, bouton d'essai +500 € | **en ligne** (`main`) |
+| 1.9.0 | Bloc 3, suite : hôtel, aéroport de la ville, vol de 12 minutes, aéroport de l'île, retour, billet à 290 € | branche `ville`, **pas en ligne** : à essayer, puis à décider |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -20,7 +21,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
 
 ## À faire
 
-**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 : l'île est en ligne, la suite est prête à lancer.
+**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 : l'île est en ligne ; la suite (1.9.0) est codée sur `ville`, à essayer avant la mise en ligne.
 
 1. **La ville**
    - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
@@ -31,7 +32,8 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
    - reste : les retours de test (durée des cours, paies et prix à ajuster).
 3. **Les vacances** (plan validé, dans cet ordre)
    - fait : l'île (plage, mer, ponton, paillote, poste de secours, 20 vacanciers), la nage, sauvegarde sur place, bouton d'essai +500 € ;
-   - reste : l'hôtel, l'aéroport avec guide et douane, l'avion, le retour et le billet. Tout est décrit dans **`PROMPT-NUIT.md`**, à lancer seulement après un « vas-y » ;
+   - fait aussi (1.9.0, pas en ligne) : hôtel, aéroport avec guide, avion, arrivée et bagages, retour quand on veut, billet. Détail et limites dans **`PROMPT-NUIT.md`** ;
+   - reste : les retours de test ;
    - retours sur l'île, à l'oral : nombre d'arbres jugé bon ; fluidité et nage pas encore commentées ;
    - plus tard : jet-ski, sous-marin, animations au restaurant.
 
@@ -46,6 +48,8 @@ Testé sur la 1.7.2 (navigateur sans écran) : démarrage sans erreur et toutes 
 Reste sur la 1.7.2 : comparer la fluidité avec la 1.7.1 ; peignoir coupé droit aux épaules ; petit vide sous l'ourlet de la jupe en position assise ; décider si on garde les 4 une-pièce ajoutés (`f_maillot_anneau`, `_noir`, `_rayures`, `_leopard`), qui ne suivent pas les modèles fournis.
 
 Testé sur la 1.8.0 (navigateur sans écran) : aller et retour par le menu, sauvegarde et reprise sur l'île, nage, ponton et échelle, limite des bouées, transat et serviette, nuit sur la plage, vacanciers selon l'heure, ballon, escalier du poste de secours, aucune absence à l'école ; en ville, seulement s'asseoir, marcher et monter en voiture.
+
+Testé sur la 1.9.0 (navigateur sans écran), à pied et en visant vraiment : aéroport de la ville, montée à bord, ceinture, toilettes, repas commencé, un vol entier (11 min 44), vol passé, arrivée sur l'île, valise attrapée, bateau, retour complet jusqu'au jardin ; sauvegarde et reprise en vol et aux bagages ; ancienne partie de la 1.8.0 ; nuit et qualité « Basse » ; hôtel (dormir, armoire, salle d'eau, piscine, tous les sièges). Le début de l'aéroport (navette, billet, enregistrement) a été testé à part.
 
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
@@ -86,6 +90,11 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - `src/world/relief.ts` : forme de l'île (`rivage`, `sol`, `vague`, `LIMITE` de baignade). L'île est dans la même scène, à x = 3000, créée au premier voyage ; la ville est cachée pendant le séjour.
 - `src/world/island.ts` : l'île (décor, transats, bouées, `eau()` pour savoir où l'on nage, `CLAIRIERE` gardée libre pour l'hôtel). `src/world/flora.ts` : plantes, vrais modèles de près et images de loin (`NB` : nombre par espèce, `loin` : distance). `src/render/sea.ts` : la mer.
 - `src/entities/vacancier.ts` : les vacanciers (`GENS`, rôles, horaires, répliques).
+- `src/world/hotel.ts` : l'hôtel du Lagon (chambre, piscine, restaurant en décor).
+- `src/systems/voyage.ts` : le voyage (`g.vol`) : étapes (`ETAPES`), guide, agents, valise, textes de Salomé, `data` sauvegardée (`cote` : aéroport de la ville ou de l'île). `src/systems/vol.ts` : le vol (`pose(t)` : trajectoire, `EVENTS` : annonces, `saute()` : passer).
+- `src/world/aeroport.ts` (ville) et `src/world/escale.ts` (île) : même interface, `src/world/aerogare.ts`. `avion.ts` : la cabine. `bagages.ts` : valise, tapis, bateau. `paysage.ts`, `atoll.ts`, `altitude.ts` : ce qu'on voit autour et du ciel. Tout est créé au premier voyage.
+- `src/entities/voyageur.ts` : guide, agents et passagers. Lumières de nuit : matières `inside` obligatoires pour être éclairées par les lampes d'intérieur.
+- `decor(z)` dans `src/game.ts` : montre la ville, l'île ou l'aéroport, et rend la mémoire graphique des endroits quittés.
 - `src/game.ts` : boucle, commandes, sauvegarde. Le jeu est accessible par `window.jeu` pour les tests.
 - `src/entities/player.ts` : déplacements, caméra, vue fixe (`eye`), gestes (`gestures`), `hurry()` pour écourter.
 - `src/entities/character.ts` : modèle, animations, mains guidées (`reach`), regard (`lookAt`), peignoir.

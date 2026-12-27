@@ -121,12 +121,19 @@ export class Game {
   /** Montre un seul endroit : la ville, l'île, ou l'aéroport et l'avion. */
   decor(z: 'ville' | 'ile' | 'aero') {
     const S = this.view.scene, L = this.light; if (z === this.lieu) return; if (this.lieu === 'ville') { const garde = new Set<THREE.Object3D>([...this.ile.groupes, ...this.vol.groupes, this.player.char.root, ...this.sky.objets, ...L.objets]); this.caches = S.children.filter((c) => c.visible && !garde.has(c)); this.caches.forEach((c) => (c.visible = false)); } if (z === 'ville') { this.caches.forEach((c) => (c.visible = true)); this.caches = []; }
-    this.lieu = z; this.ile.montre(z === 'ile'); this.vol.montre(z === 'aero'); (S.fog as THREE.FogExp2).density = { ville: 0.0036, ile: 0.00105, aero: 0.00042 }[z]; this.view.camera.far = { ville: 420, ile: 1900, aero: 7000 }[z]; this.view.camera.updateProjectionMatrix();
+    this.lieu = z; this.ile.montre(z === 'ile'); this.vol.montre(z === 'aero'); (S.fog as THREE.FogExp2).density = { ville: 0.0036, ile: 0.00105, aero: 0.00042 }[z]; this.view.camera.far = { ville: 420, ile: 1900, aero: 7000 }[z]; this.view.camera.updateProjectionMatrix(); this.allege(z);
+  }
+  /** Prépare l'affichage pendant l'écran noir, seulement pour ce qui est montré : sinon chaque trajet préparerait aussi les autres endroits, pour rien. */
+  private precompile() { const S = this.view.scene, tout = S.children; S.children = tout.filter((c) => c.visible); let p: Promise<unknown>; try { p = this.view.gl.compileAsync(S, this.view.camera); } finally { S.children = tout; } return p.catch(() => null); }
+  /** Rend à la carte graphique les images de l'île ou de l'aéroport qu'on vient de quitter ; elles reviennent toutes seules au prochain voyage. */
+  private allege(z: 'ville' | 'ile' | 'aero') {
+    const partis = new Set<THREE.Object3D>([...(z === 'ile' ? [] : this.ile.groupes), ...(z === 'aero' ? [] : this.vol.groupes)]), lis = (L: THREE.Object3D[]) => { const T = new Set<THREE.Texture>(); for (const o of L) o.traverse((m) => { const M = (m as THREE.Mesh).material; if (M) for (const x of Array.isArray(M) ? M : [M]) for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture && !(v as THREE.Texture).isRenderTargetTexture) T.add(v as THREE.Texture); }); return T; };
+    const garde = lis(this.view.scene.children.filter((c) => !partis.has(c))); for (const t of lis([...partis])) if (!garde.has(t)) t.dispose();
   }
   /** Fondu au noir pendant qu'on change d'endroit. */
   async passe(texte: string, f: () => Promise<void> | void, mot = '') {
     this.mode = 'sleep'; this.input.enabled = false; this.input.down.clear(); this.hud.fade(true, texte); const t0 = performance.now(); await new Promise((r) => setTimeout(r, 500));
-    try { await f(); this.tick(0.016); await this.view.gl.compileAsync(this.view.scene, this.view.camera).catch(() => null); } catch (e) { console.warn(e); mot = ''; this.hud.toast('Le voyage n’a pas marché. Vérifie ta connexion et réessaie.'); }
+    try { await f(); this.tick(0.016); await this.precompile(); } catch (e) { console.warn(e); mot = ''; this.hud.toast('Le voyage n’a pas marché. Vérifie ta connexion et réessaie.'); }
     await new Promise((r) => setTimeout(r, Math.max(0, 1600 - (performance.now() - t0)))); this.mode = 'play'; this.input.enabled = true; this.save(); this.hud.fade(false); if (mot) this.hud.toast(mot);
   }
   /** Arrive à la maison ou sur la plage. */

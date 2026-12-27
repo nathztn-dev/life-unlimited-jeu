@@ -1,9 +1,38 @@
 # Prompt de la nuit : la suite des vacances
 
-**État : relu et complété à l'oral, pas encore lancé. Ne rien coder avant un « vas-y » clair.**
+**État : fait dans la nuit du 26 au 27 décembre 2026 (version 1.9.0, branche `ville`). Pas en ligne : la mise en ligne se décide après essai.**
 
-Pour le lancer, dans une nouvelle conversation :
-> Lis CLAUDE.md et PROMPT-NUIT.md dans life-unlimited-jeu, puis vas-y.
+## Rapport du matin
+
+**Ce qui marche** (testé sans écran, à pied, en visant vraiment)
+- Hôtel : accueil, chambre 2 (dormir, armoire, salle d'eau), piscine, restaurant en décor.
+- Aller : navette en face du jardin, billet (290 €), enregistrement, valise, sécurité, passeport, embarquement, avec Salomé à chaque étape.
+- Vol : 11 min 44 en entier, ou bouton « Passer le vol » (touche P). Ceinture, film, repas, toilettes, promenade dans l'allée.
+- Arrivée : passeport, valise à attraper sur le tapis, douane, bateau jusqu'au ponton de la plage.
+- Retour : bateau au bout du ponton, mêmes étapes, puis navette jusqu'au jardin. Le billet est alors utilisé.
+- Sauvegarde et reprise en route, nuit, qualité « Basse », anciennes parties.
+
+**Fluidité**
+- La ville n'est pas plus lourde que la version en ligne (mêmes triangles, 6 dessins de plus sur 1 200, même temps de chargement).
+- Aéroports, avion, île et hôtel demandent moins de triangles que la ville, en « Moyenne » et en « Basse ».
+- La mémoire graphique ne grossit pas d'un voyage à l'autre ; après un voyage, elle reste plus haute qu'au début.
+
+**Pas vérifié**
+- Sur un vrai ordinateur : fluidité, sons (avion, annonces), durée des écrans noirs, Safari.
+- Le repas mangé jusqu'au bout.
+- Les 3 à 4 jours de travail pour le billet : calculés d'après les paies (101 € par jour au mieux, environ 75 € estimés), pas joués.
+
+**Défauts connus**
+- Visages immobiles, comme partout dans le jeu.
+- Des bagages et quelques panneaux restent sombres la nuit à l'aéroport de l'île.
+
+**Ce qui reste**
+- Essayer la version, puis décider de la mise en ligne.
+- Plus tard : jet-ski, sous-marin, animations du restaurant.
+
+---
+
+Le programme tel qu'il avait été validé :
 
 ## Ce qu'il faut faire, dans cet ordre
 

@@ -1,4 +1,4 @@
-# Life Unlimited (V1.8)
+# Life Unlimited (V1.9)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -39,9 +39,19 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
 
+## Nouveau dans la V1.9
+
+- L'aéroport des Tilleuls : monte dans la navette, à l'arrêt en face de ton jardin. Salomé t'accompagne et t'explique chaque étape : billet, enregistrement, valise, sécurité, passeport, embarquement.
+- L'avion : attache ta ceinture, regarde un film, mange, lève-toi, va aux toilettes. Le vol dure environ 12 minutes. Le bouton en bas à droite (ou la touche P) le passe.
+- L'aéroport de l'île : passeport, valise à attraper sur le tapis, douane, puis le bateau pour la plage.
+- L'hôtel du Lagon : ta chambre (numéro 2) avec lit, armoire et salle d'eau, et une piscine où l'on nage.
+- Le retour, quand tu veux : reprends le bateau au bout du ponton de l'île.
+- Le billet aller-retour coûte 290 €, soit 3 à 4 jours de travail avec les trois métiers.
+- Pour essayer sans prendre l'avion : Échap, puis « Partir sur l'île », comme avant.
+
 ## Nouveau dans la V1.8
 
-- Une île où partir en vacances : Échap, puis « Partir sur l'île ». Pour revenir : Échap, puis « Rentrer en ville ». L'aéroport et l'avion arrivent plus tard.
+- Une île où partir en vacances : Échap, puis « Partir sur l'île ». Pour revenir : Échap, puis « Rentrer en ville ».
 - On nage dans la mer : avance dans l'eau, le personnage se met à nager tout seul. Au ponton, l'échelle permet de remonter.
 - Transats et serviettes pour s'installer, un ballon, une paillote, et des vacanciers à qui parler.
 - Pas d'absence à l'école pendant les vacances.
@@ -99,7 +109,9 @@ La partie est sauvegardée dans ton navigateur.
 - `src/entities/habits.ts` : les vêtements (`MARQUES` : afficher ou retirer les logos)
 - `src/world/bath.ts` : la douche à la main
 - `src/world/homes.ts` : les maisons des voisins (`FREE_ENTRY` : entrée libre ou sur invitation)
-- `src/world/island.ts` : l'île
+- `src/world/island.ts` : l'île ; `src/world/hotel.ts` : l'hôtel
+- `src/world/aeroport.ts` et `src/world/escale.ts` : l'aéroport de la ville et celui de l'île ; `src/world/avion.ts` : l'avion
+- `src/systems/voyage.ts` : les étapes du voyage ; `src/systems/vol.ts` : le vol
 - `src/data/people.ts` : les habitants et leurs répliques
 - `src/data/lessons.ts` : les cours et l'emploi du temps
 - `src/data/articles.ts` : les prix

@@ -11,7 +11,9 @@ Il faut Playwright et Chromium (déjà là dans une session cloud ; `export NODE
 3. `node outils/essai.cjs neuf outils/exemples/plage.cjs` : recharge une partie neuve (environ 20 s), puis lance le script. `suite` à la place de `neuf` : continue dans la partie ouverte.
 4. `python3 outils/planche.py planche 3 n1 n2 n3` : réunit les images de `outils/sortie/`.
 
-Un script exporte `async (p, shot) => { … }` : `p` est la page, `shot('nom')` enregistre une image. Dans la page : `jeu` (le jeu), `pas(n, dt)` (avance de n images), `vue(x, y, z, tx, ty, tz)` (caméra sur l'île). `ile.page.js` ajoute `D()` (aller sur l'île à 11 h), `gens(role, n)` et `pres(vacancier, …)`.
+Un script exporte `async (p, shot) => { … }` : `p` est la page, `shot('nom')` enregistre une image. Dans la page : `jeu` (le jeu), `pas(n, dt)` (avance de n images), `vue(x, y, z, tx, ty, tz)` (caméra sur l'île). `ile.page.js` ajoute `D()` (aller sur l'île à 11 h), `gens(role, n)` et `pres(vacancier, …)`. `marche.page.js` : `va(x, z)` (marcher), `vise(id)`, `clic()`. `aero.page.js` : `A(cote, billet)` (aller à l'aéroport), `arrive(cote)`, `bord()` (attaché en 4A), `vol(t)` (aller à la seconde t du vol), `chemin([[x, z], …])`, `fais(/texte/)` (viser et cliquer), `ou()`.
+
+Voyage complet, en morceaux d'environ une minute : `aeroport.cjs`, `avion.cjs`, `arrivee.cjs`, `retour.cjs`, `retour2.cjs`. Hôtel : `hotel.cjs`.
 
 Pour tester le site construit : servir `docs/` et donner son adresse en 3e argument de `essai.cjs`.
 
@@ -19,6 +21,7 @@ Pour tester le site construit : servir `docs/` et donner son adresse en 3e argum
 - La qualité haute en 1280 × 720 sature la mémoire et bloque le navigateur : la tester en 640 × 360. Après un blocage, relancer `navigateur.cjs`.
 - La première image après un saut de caméra peut montrer une bande sombre. Elle n'apparaît ni à l'arrivée ni en marchant.
 - Ne pas modifier `src/` pendant un essai : la page se recharge.
+- `essai.cjs` coupe la capture de la souris : sans écran, elle fait tourner le navigateur en rond et remplit la mémoire.
 
 ## Préparer des modèles gratuits
 

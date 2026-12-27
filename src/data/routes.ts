@@ -21,4 +21,6 @@ export function trajet(de: P2, a: P2): P2[] {
   const [e, f] = RUES[r1], fin = D[e] + loin(NOEUDS[e], p1) <= D[f] + loin(NOEUDS[f], p1) ? e : f, L: P2[] = [p1]; for (let c = fin; c >= 0; c = av[c]) L.unshift(NOEUDS[c]); L.unshift(p0);
   return L.filter((q, i) => !i || loin(q, L[i - 1]) > 0.05);
 }
+/** Distance de chaque nœud jusqu'à un point, par les rues. */
+export function distances(a: P2): number[] { const [r, p] = surRue(a), D = NOEUDS.map(() => Infinity); for (const n of RUES[r]) D[n] = loin(p, NOEUDS[n]); for (let k = 0; k < NOEUDS.length; k++) for (const [i, j] of RUES) { const l = loin(NOEUDS[i], NOEUDS[j]); D[i] = Math.min(D[i], D[j] + l); D[j] = Math.min(D[j], D[i] + l); } return D; }
 export const longueur = (L: P2[]) => L.reduce((s, q, i) => (i ? s + loin(q, L[i - 1]) : 0), 0);

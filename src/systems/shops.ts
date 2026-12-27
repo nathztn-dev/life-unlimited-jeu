@@ -12,13 +12,13 @@ import { Errand } from './errand';
 
 export type Contenu = { art: string; f: Forme; du: boolean };
 /** Ce qu'un objet vendu sait de lui-même. du = magasin où il faut encore le payer. */
-export type Vente = { art: string; f?: Forme; du: string | null; stock?: Stock; sac?: Contenu[]; panier?: boolean; habit?: string; vus?: THREE.Object3D[] };
+export type Vente = { art: string; f?: Forme; du: string | null; stock?: Stock; sac?: Contenu[]; panier?: boolean; habit?: string; vus?: THREE.Object3D[]; /** Volé dans ce magasin. */ vol?: string };
 type Shop = 'superette' | 'boulangerie' | 'mode' | 'restaurant';
 export const NOMS: Record<Shop, string> = { superette: 'Supérette du Marché', boulangerie: 'La Mie Dorée', mode: 'Fil & Coton', restaurant: 'Le Tilleul' };
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)], cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export class Shops {
-  data = { n: 0, achats: [] as { id: string; art: string; f?: Forme; sac?: Contenu[] }[], /** Ce qu'on doit à chaque magasin (parti sans payer). */ ardoise: {} as Record<string, number>, /** Vêtements achetés. */ habits: [] as string[] };
+  data = { n: 0, achats: [] as { id: string; art: string; f?: Forme; sac?: Contenu[] }[], /** Ce qu'on doit à chaque magasin (parti sans payer). */ ardoise: {} as Record<string, number>, /** Vêtements achetés. */ habits: [] as string[], /** Vêtements pris sans payer : magasin, vêtement. */ voles: [] as [string, string][] };
   shop: Shop | null = null; private aim: Stock | null = null; private aimPos = new THREE.Vector3(0, -50, 0); private out = 0; private since = 0; private told = false; errands: Errand[] = []; private basket!: Item;
   private scan: { shop: Shop; list: number[]; sum: number; t: number; done: boolean; total: number } | null = null;
   /** Vêtements portés mais pas payés, et tenue d'avant. */ private worn: string[] = []; private before: { t: Tenue | null | undefined } | null = null; private racks = new Map<string, { o: THREE.Object3D; gone: boolean }>(); private hung = false; private mirror: Reflector | null = null; private flashT = 0;
@@ -116,7 +116,11 @@ export class Shops {
     if (got.length) g.hud.toast(`${cap(got.join(', '))} : ${got.length > 1 ? 'rangés' : 'rangé'} dans ton armoire.`); this.eaten = 0; if (this.data.ardoise[s]) { const theft = !!n?.mem.stole.includes('ardoise-' + s); this.regle(s); n?.say(theft ? 'Merci d’être revenu payer. On n’en parle plus.' : 'Merci, bonne journée !'); } else if (n) { n.feel(2); n.say(pick(['Merci, bonne journée !', 'Merci ! À bientôt.', 'Et voilà. Passe une bonne journée !'])); } if (n) { n.greet = 3; n.gestT = 1.6; } g.save();
   }
   /** Efface ce qu'on doit à un magasin, une fois payé. */
-  regle(s: string) { delete this.data.ardoise[s]; for (const k of this.g.npcs.list) { const j = k.mem.stole.indexOf('ardoise-' + s); if (j >= 0) { k.mem.stole.splice(j, 1); k.feel(14); } } }
+  regle(s: string) { this.data.voles = this.data.voles.filter((k) => k[0] !== s); for (const i of this.g.things.items) if (i.vente?.vol === s) i.vente.vol = undefined; delete this.data.ardoise[s]; for (const k of this.g.npcs.list) { const j = k.mem.stole.indexOf('ardoise-' + s); if (j >= 0) { k.mem.stole.splice(j, 1); k.feel(14); } } }
+  /** La police reprend ce qui a été volé dans ces magasins. */
+  saisit(L: string[]) {
+    for (const i of [...this.g.things.items]) if (i.vente?.vol && L.includes(i.vente.vol)) this.kill(i); const V = this.data.voles.filter((k) => L.includes(k[0])).map((k) => k[1]); if (!V.length) return; this.data.habits = this.data.habits.filter((h) => !V.includes(h)); const t = this.g.look.tenue; if (t && Object.values(t).some((h) => h && V.includes(h))) this.g.dress(depart(this.g.look.avatar));
+  }
   /** Dépense (ou gagne si négatif) de l'argent. */
   pay(n: number, txt?: string) { this.g.tel?.note(txt ?? (n < 0 ? 'Argent reçu' : this.shop ? NOMS[this.shop] : 'Achat'), -n); this.g.money = Math.max(0, Math.round((this.g.money - n) * 100) / 100); this.flashT = 6; this.g.sound.coins(); }
 
@@ -136,9 +140,9 @@ export class Shops {
 
   // ---------- Sortir sans payer ----------
   private leave(s: Shop) {
-    const g = this.g, held = g.player.held; let sum = s === 'restaurant' ? g.resto.quit() : 0; for (const i of this.mine((v) => v.du === s || !!v.panier)) { const v = i.vente!; if (i === held) { if (v.sac) { sum += v.sac.filter((c) => c.du).reduce((a, c) => a + this.price(c.art), 0); v.sac.forEach((c) => (c.du = false)); } else if (v.du) sum += this.price(v.art); v.du = null; if (v.habit) this.data.habits.push(v.habit); } else if (v.panier) { for (const c of v.sac!) this.shelve(c.art, s); this.empty(i); i.restore(); } else if (v.habit) { this.showRack(v.habit, true); this.kill(i); } else { if (v.stock) v.stock.show(true); else if (v.sac) for (const c of v.sac) this.shelve(c.art, s); else this.shelve(v.art, s); this.kill(i); } }
-    if (s === 'mode' && this.worn.length) { for (const w of this.worn) { sum += this.price(w); this.data.habits.push(w); } this.worn = []; this.before = null; g.look.tenue = g.player.char.look.tenue; } this.scan = null; g.hud.dial(''); const debt = this.eaten; this.eaten = 0; sum += debt; if (sum <= 0) return; const old = (this.data.ardoise[s] ?? 0) - debt; this.data.ardoise[s] = Math.round((old + sum) * 100) / 100;
-    const n = this.seller(s); if (n) { if (!n.mem.stole.includes('ardoise-' + s)) n.mem.stole.push('ardoise-' + s); n.feel(-22); n.anger = 5; n.say('Hé ! Tu n’as pas payé !'); g.hud.toast(`${n.p.name} t’a vu partir sans payer ${eur(sum)}. Tu peux encore revenir régler.`); } else g.hud.toast(`Tu es parti sans payer ${eur(sum)}. Personne ne t’a vu… cette fois.`);
+    const g = this.g, held = g.player.held; let sum = s === 'restaurant' ? g.resto.quit() : 0; for (const i of this.mine((v) => v.du === s || !!v.panier)) { const v = i.vente!; if (i === held) { if (v.sac) { sum += v.sac.filter((c) => c.du).reduce((a, c) => a + this.price(c.art), 0); v.sac.forEach((c) => (c.du = false)); } else if (v.du) sum += this.price(v.art); v.du = null; v.vol = s; if (v.habit) { this.data.habits.push(v.habit); this.data.voles.push([s, v.habit]); } } else if (v.panier) { for (const c of v.sac!) this.shelve(c.art, s); this.empty(i); i.restore(); } else if (v.habit) { this.showRack(v.habit, true); this.kill(i); } else { if (v.stock) v.stock.show(true); else if (v.sac) for (const c of v.sac) this.shelve(c.art, s); else this.shelve(v.art, s); this.kill(i); } }
+    if (s === 'mode' && this.worn.length) { for (const w of this.worn) { sum += this.price(w); this.data.habits.push(w); this.data.voles.push([s, w]); } this.worn = []; this.before = null; g.look.tenue = g.player.char.look.tenue; } this.scan = null; g.hud.dial(''); const debt = this.eaten; this.eaten = 0; sum += debt; if (sum <= 0) return; const old = (this.data.ardoise[s] ?? 0) - debt; this.data.ardoise[s] = Math.round((old + sum) * 100) / 100;
+    const n = this.seller(s); if (n) { if (!n.mem.stole.includes('ardoise-' + s)) n.mem.stole.push('ardoise-' + s); n.feel(-22); n.anger = 5; n.say(pick(['Hé ! T’as pas payé, là !', 'Oh ! Reviens ici, t’as rien payé !', 'Eh oh ! Et mon argent ?!'])); g.police.alerte(n, sum, s); } else g.hud.toast(`Tu es parti sans payer ${eur(sum)}. Personne ne t’a vu… cette fois.`);
   }
   /** Mangé sur place et pas encore payé (déjà compté dans l'ardoise). */ private eaten = 0;
   private shelve(art: string, s: string) { this.g.town.places.stock.find((k) => k.gone && k.art === art && k.shop === s)?.show(true); }

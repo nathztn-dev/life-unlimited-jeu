@@ -77,6 +77,9 @@ export class Sound {
   }
   skid(v: number) { if (!this.ctx) return; if (!this.tyres) { if (!v) return; [this.tyres] = this.loop('bandpass', 1500, 0); } this.tyres.gain.setTargetAtTime(v * 0.1, this.ctx.currentTime, 0.07); }
   horn(k = 1, v = 1) { for (const f of [392, 494]) { this.tone(f * k, 0.5, 0.1 * v, 'sawtooth'); this.tone(f * k * 2, 0.45, 0.02 * v, 'square'); } }
+  private pinpon?: { o: OscillatorNode; o2: OscillatorNode; g: GainNode; p: StereoPannerNode }; private ton = -1;
+  /** Sirène à deux tons : vol = 0 à 1, cote = -1 à 1. */
+  sirene(vol: number, cote: number) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime; if (!this.pinpon) { if (!vol) return; const g = c.createGain(), p = c.createStereoPanner(), f = c.createBiquadFilter(), o = c.createOscillator(), o2 = c.createOscillator(); f.type = 'lowpass'; f.frequency.value = 1500; o.type = 'square'; o2.type = 'triangle'; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(p).connect(this.master); o.start(); o2.start(); this.pinpon = { o, o2, g, p }; } const s = this.pinpon, k = Math.floor(t / 0.55) % 2; if (k !== this.ton) { this.ton = k; const hz = k ? 435 : 580; s.o.frequency.setTargetAtTime(hz, t, 0.008); s.o2.frequency.setTargetAtTime(hz * 1.004, t, 0.008); } s.g.gain.setTargetAtTime(vol * 0.075, t, 0.12); s.p.pan.setTargetAtTime(cote, t, 0.1); }
   /** Déclencheur d'appareil photo. */ declic() { this.burst(3400, 1.5, 0.035, 0.4); this.burst(1800, 1.5, 0.05, 0.35, 'bandpass', 0.07); }
   beep() { this.tone(1760, 0.07, 0.05, 'square', 1760); }
   coins() { for (let i = 0; i < 4; i++) this.tone(3100 + Math.random() * 1600, 0.16, 0.035, 'triangle', 2900, i * 0.055 + Math.random() * 0.02); }

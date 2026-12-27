@@ -15,7 +15,7 @@ type Step = THREE.Vector3 & { way?: THREE.Vector3[] };
 const MEET: [number, number, string[]][] = [[4.5, 40.2, ['henri', 'monique']], [9.5, 41.5, ['karim', 'jules', 'sofia']], [98.6, 38.6, ['linh', 'omar', 'nora', 'victor']], [89.2, 38.4, ['adam', 'chloe']]];
 
 /** Réseau de chemins piétons (trottoirs, passage piéton, parc) + recherche du plus court chemin. */
-class Paths {
+export class Paths {
   nodes: Node[] = [];
   add(x: number, z: number, walk = true) { this.nodes.push({ p: new THREE.Vector3(x, 0, z), links: [], walk }); return this.nodes.length - 1; }
   link(a: number, b: number) { this.nodes[a].links.push(b); this.nodes[b].links.push(a); }

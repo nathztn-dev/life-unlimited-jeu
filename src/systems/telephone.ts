@@ -156,7 +156,7 @@ export class Telephone {
   /** Bord de la rue la plus proche d'un point. */
   private trottoir([x, z]: P2): P2 { const [, q, d] = surRue([x, z]); if (d < 0.5) return [q[0], q[1] - 5.2]; const k = 5.3 / d; return [q[0] + (x - q[0]) * k, q[1] + (z - q[1]) * k]; }
   private taxi(nom: string, q: P2, prix: number) {
-    const g = this.g, p = g.player; if (g.money < prix) { g.hud.toast(`Il te manque ${eur(prix - g.money)} pour cette course.`); return; } if (g.jobs.on && g.jobs.on !== 'livreur') { g.hud.toast('Termine ton service d’abord.'); return; } this.ferme();
+    const g = this.g, p = g.player; if (g.money < prix) { g.hud.toast(`Il te manque ${eur(prix - g.money)} pour cette course.`); return; } if (g.police.actif) { g.hud.toast('Aucun taxi ne s’arrêtera avec la police derrière toi.'); return; } if (g.jobs.on && g.jobs.on !== 'livreur') { g.hud.toast('Termine ton service d’abord.'); return; } this.ferme();
     void g.passe('En taxi…', () => { if (g.cars.mine) g.cars.leave(true); p.stand(); p.warp(new V(q[0], (g.physics.groundY(q[0], q[1], 1.2) ?? -0.15) + 0.03, q[1]), 0); g.shops.pay(prix, 'Taxi'); g.skip(4); p.char.play('idle_breathe_01', 0); }, `Course vers « ${nom} » : ${eur(prix)}.`);
   }
   private regle(s: string, e: number) { const g = this.g; if (g.money < e) { g.hud.toast(`Il te manque ${eur(e - g.money)}.`); return; } g.shops.regle(s); g.shops.pay(e, DETTES[s] ?? s); this.recoit(DETTES[s] ?? s, 'Paiement bien reçu. Merci, on n’en parle plus.'); g.save(); }

@@ -31,6 +31,7 @@ import { Carte } from './ui/carte';
 import { Telephone } from './systems/telephone';
 import { Trafic } from './entities/trafic';
 import { Police } from './systems/police';
+import { Parole } from './entities/parole';
 import { paresseux, Tri } from './render/tri';
 import { Manette, type Contexte } from './core/manette';
 import { AVATARS, Menu, type Settings } from './ui/menu';
@@ -49,7 +50,7 @@ export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
   school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
-  /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; private tri!: Tri;
+  /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; parole = new Parole(this); private tri!: Tri;
   /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
@@ -159,7 +160,7 @@ export class Game {
     await new Promise((r) => setTimeout(r, Math.max(0, 1600 - (performance.now() - t0)))); this.mode = 'play'; this.input.enabled = true; this.save(); this.hud.fade(false); if (mot) this.hud.toast(mot);
   }
   /** Arrive à la maison ou sur la plage. */
-  chez(z: 'ville' | 'ile') { const p = this.player; p.stand(); this.robe(false); this.decor(z); if (z === 'ville') { p.warp(new THREE.Vector3(7.2, 0.05, 13), 0); this.school.conge(); this.npcs.sync(); this.restock(); } else p.warp(this.ile.arrivee, 0); p.camYaw = Math.PI; p.camPitch = 0.08; p.zoom = 1; p.char.play('idle_breathe_01', 0); }
+  chez(z: 'ville' | 'ile') { const p = this.player; p.stand(); this.robe(false); this.decor(z); if (z === 'ville') { this.parole.retour = this.clock.minutes; p.warp(new THREE.Vector3(7.2, 0.05, 13), 0); this.school.conge(); this.npcs.sync(); this.restock(); } else p.warp(this.ile.arrivee, 0); p.camYaw = Math.PI; p.camPitch = 0.08; p.zoom = 1; p.char.play('idle_breathe_01', 0); }
   /** Raccourci du menu pause, pour les essais : l'île tout de suite, ou la maison. */
   async voyage() {
     const dehors = !!this.loin; this.play(); if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }

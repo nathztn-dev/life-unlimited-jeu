@@ -10,7 +10,7 @@ export type Zone = 'rue' | 'hall' | 'surete' | 'police' | 'salle' | 'piste' | 'b
 const VOISINES: Record<Zone, Zone[]> = { rue: ['hall'], hall: ['rue', 'surete'], surete: ['hall', 'police'], police: ['surete', 'salle'], salle: ['police', 'piste'], piste: ['salle', 'bagages', 'halle', 'bord'], bagages: ['hall', 'piste'], bord: ['piste'], halle: ['piste', 'route'], route: ['halle'] };
 /** Allure : personnage, haut, bas, voix. */
 export type Allure = [string, string | null, string | null, number];
-const MOTS = ['Tu pars où, toi ? Nous, on va à l’île !', 'J’ai toujours un peu peur au décollage, mais après c’est magnifique.', 'J’ai vérifié mon passeport trois fois ce matin.', 'Prends un siège côté hublot, tu ne le regretteras pas.', 'Ma valise faisait 22 kilos… de justesse !', 'Les avions, je pourrais les regarder toute la journée.'];
+const MOTS = ['Tu vas sur l’île, toi aussi ? J’ai trop hâte.', 'J’ai peur en avion. Voilà, c’est dit.', 'J’ai vérifié mon passeport trois fois. Attends, je revérifie.', 'Ma valise faisait 22 kilos 9. J’ai transpiré.', 'Debout à quatre heures du mat’. J’en peux plus.', 'J’ai mis de la crème solaire dans l’avion, au cas où.', 'Tu crois qu’on mange bien, à bord ?', 'Y a pas de réseau ici ou c’est moi ?'];
 
 export class Personne {
   char: Character; pos = new V(0, -80, 0); facing = 0; aim = new V(); hidden = true; mem = { talks: 0 }; p: { name: string }; zone: Zone = 'hall'; etat: 'debout' | 'assis' | 'marche' = 'debout'; anim = 'idle_breathe_01'; /** Au-delà, on ne le dessine plus. */ loin = 34;
@@ -21,7 +21,7 @@ export class Personne {
     this.body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -80, 0)); g.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.62, 0.22).setCollisionGroups(groups(G.NPC, 0xffff)), this.body);
     g.things.add({ id: 'npc-vol-' + i, pos: this.aim, reach: agent ? 3.4 : 2.3, sight: false, label: () => (this.hidden || !this.char.root.visible || g.player.state === 'lie' || g.player.state === 'busy' ? null : this.action ? this.action.label : g.player.state === 'sit' && !agent && this.etat !== 'assis' ? null : 'Parler à ' + (agent || this.mem.talks ? this.p.name : 'ce passager')), use: () => (this.action ? this.action.use() : this.parle()) });
   }
-  parle() { this.mem.talks++; this.greet = 5; this.gest = 3; this.say((this.mem.talks === 1 && !this.agent ? `Bonjour ! Moi, c’est ${this.p.name}. ` : '') + pick(this.mots)); this.g.needs.add('social', 4); }
+  parle() { this.mem.talks++; this.greet = 5; this.gest = 3; this.say((this.mem.talks === 1 && !this.agent ? `Salut, moi c’est ${this.p.name}. ` : '') + pick(this.mots)); this.g.needs.add('social', 4); }
   say(t: string) { this.greet = Math.max(this.greet, 4); this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.allure[3] * (this.allure[0].startsWith('Female') ? 190 : 128), Math.min(9, Math.ceil(t.length / 6))); }
   /** Installe la personne quelque part. */
   poste(zone: Zone, p: THREE.Vector3, face: number, etat: 'debout' | 'assis' = 'debout') { this.zone = zone; this.pos.copy(p); this.facing = face; this.k = face; this.etat = etat; this.hidden = false; this.chemin = []; this.boucle = false; this.ami = null; this.action = null; this.arrive = null; if (etat === 'assis') this.pos.y -= 0.47; this.corps(); }
@@ -47,10 +47,10 @@ export class Personne {
   }
 }
 
-/** Salomé montre le chemin : elle marche devant, s'arrête si tu traînes, et explique une fois arrivée. */
+/** Salomé montre le chemin : elle marche devant, et s'arrête si tu traînes. Elle parle peu. */
 export class Guide extends Personne {
   private file: string[] = []; private t = 0; private fini: (() => void) | null = null; /** En train de parler. */ get parlote() { return this.t > 0 || this.file.length > 0; } private attend = false; muet = false;
-  constructor(g: Game, parent: THREE.Object3D) { super(g, 0, 'Salomé', ['Female_Adult_09', '#12405a', '#1b2830', 1.15], parent, ['Prends ton temps, l’avion ne partira pas sans toi.', 'Regarde autour de toi si tu veux, je t’attends.', 'Tu peux me suivre, je marche devant.'], true); this.vite = 1.75; this.loin = 60; }
+  constructor(g: Game, parent: THREE.Object3D) { super(g, 0, 'Salomé', ['Female_Adult_09', '#12405a', '#1b2830', 1.15], parent, ['Prends ton temps.', 'T’inquiète, l’avion t’attend.', 'Par ici.'], true); this.vite = 1.75; this.loin = 60; }
   /** Dit plusieurs phrases à la suite, en sous-titre. « § » au début : c'est le commandant, dans le haut-parleur. */
   dit(L: string[], fini: (() => void) | null = null) { this.file = [...L]; this.fini = fini; this.t = 0; this.suivante(); }
   private suivante() { const s = this.file.shift(); if (!s) { const f = this.fini; this.fini = null; f?.(); return; } this.t = 1.6 + s.length * 0.052; if (s.startsWith('§')) { this.g.hud.sub('Commandant', s.slice(1)); this.g.sound.voice(112, Math.min(12, Math.ceil(s.length / 7))); return; } this.gest = 2.6; this.greet = 5; this.g.hud.sub('Salomé', s); this.g.sound.voice(215, Math.min(10, Math.ceil(s.length / 7))); }

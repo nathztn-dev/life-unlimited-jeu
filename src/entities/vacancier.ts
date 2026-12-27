@@ -21,9 +21,9 @@ const GENS: [string, string, string | null, string, number][] = [
   ['Female_Adult_08', 'Inès', '#f2b84b', '#e9e2d2', 1.2], ['Male_Adult_16', 'Lucas', '#3f8fae', '#e4dcc8', 0.96], ['Female_Adult_13', 'Sophie', '#f6d9d2', '#d9cfb8', 1.1], ['Male_Adult_14', 'Bernard', '#f3efe4', '#5a7488', 0.75], ['Male_Adult_16', 'Théo', '#d8322c', '#efd35a', 1.02], ['Male_Adult_09', 'Samuel', '#f2e2b8', '#7d4a3a', 0.9],
 ];
 const MOTS: Record<Role, string[]> = {
-  transat: ['Je ne bouge plus d’ici.', 'Le bruit des vagues, c’est ça les vacances.', 'Tu me passes la crème solaire ?', 'J’ai déjà lu trois livres cette semaine.'], serviette: ['Chut… je dors.', 'Le sable est brûlant aujourd’hui !', 'Encore cinq minutes et je vais me baigner.'],
-  debout: ['L’eau est super bonne, vas-y !', 'On se retrouve à la paillote ce soir ?', 'Tu viens d’arriver ? Tu vas adorer.', 'Regarde-moi cette couleur !', 'Il paraît que le coucher de soleil est magnifique depuis le ponton.'], marche: ['Belle balade, non ?', 'Je fais le tour de la plage tous les jours.', 'Attention, le sable est mou par ici.'],
-  nage: ['Elle est bonne !', 'Ne dépasse pas les bouées !', 'Tu sautes du ponton ? Il y a du fond.'], poste: ['Bienvenue sur l’île !'], table: ['Le saumon grillé est délicieux.', 'Manger les pieds dans le sable, ou presque… le rêve.', 'On reprend un dessert ?', 'Tu as goûté la tarte aux fruits rouges ?'],
+  transat: ['J’bouge plus d’ici. Jamais.', 'Tu me passes la crème ? Trop tard, j’ai déjà brûlé.', 'Mon boss m’a appelé. J’ai fait semblant de pas capter.', 'Trois jours que je lis la même page.', 'Si tu vas à la paillote, prends-moi un truc frais. N’importe quoi.'], serviette: ['Chut… je dors.', 'Aïe aïe aïe, il est bouillant, le sable !', 'Encore cinq minutes et j’y vais. J’ai dit ça y a une heure.', 'J’ai du sable partout. PARTOUT.'],
+  debout: ['Wesh, elle est trop bonne, vas-y !', 'Ce soir, paillote ? Ou t’en peux plus d’avoir rien fait ?', 'Tu viens d’arriver, ça se voit : t’as encore tes chaussettes.', 'Mec, la couleur de l’eau… on dirait un fond d’écran.', 'J’ai essayé le jet-ski. J’ai crié pendant dix minutes.'], marche: ['Je fais le tour de la plage. Pour compenser les desserts.', 'J’ai perdu ma tong. Si tu la vois…', 'On m’a dit « c’est une petite île ». Mes mollets sont pas d’accord.'],
+  nage: ['Viens, elle est bonne ! Bon, au début elle est froide.', 'Dépasse pas les bouées, y a l’autre là-haut qui siffle !', 'Un poisson m’a touché le pied. On en parle pas.'], poste: ['Bienvenue sur l’île !'], table: ['Le saumon, frère… le saumon.', 'J’ai plus faim depuis l’entrée, mais j’continue.', 'On reprend un dessert ? C’est les vacances.', 'La tarte aux fruits rouges, je l’épouse.'],
 };
 
 export class Vacancier {
@@ -38,9 +38,9 @@ export class Vacancier {
     g.things.add({ id: 'npc-ile-' + i, pos: this.aim, reach: 2.4, sight: false, label: () => (!this.ile.on || this.hidden || g.player.state === 'lie' ? null : role === 'poste' ? (this.p.name.startsWith('le ') ? 'Parler au ' + this.p.name.slice(3) : 'Parler à ' + this.p.name) : 'Parler à ' + (this.mem.talks ? this.p.name : 'ce vacancier')), use: () => { if (!this.recoit?.()) this.talk(); } });
   }
   place(x: number, z: number, face: number, y?: number) { this.pos.set(ILE.x + x, y ?? sol(x, z), ILE.z + z); this.facing = face; }
-  private talk() { this.mem.talks++; this.greet = 5; this.gest = 3; const h = this.g.clock.hour; this.say(this.mem.talks === 1 && this.role !== 'poste' ? `Salut ! Moi, c’est ${this.p.name}. ` + pick(this.mots) : h > 19.5 || h < 6 ? pick(['Quelle belle nuit.', 'Tu as vu toutes ces étoiles ?', ...this.mots]) : pick(this.mots)); this.g.needs.add('social', 5); }
+  private talk() { this.mem.talks++; this.greet = 5; this.gest = 3; const h = this.g.clock.hour; this.say(this.mem.talks === 1 && this.role !== 'poste' ? `Salut, moi c’est ${this.p.name}. ` + pick(this.mots) : h > 19.5 || h < 6 ? pick(['T’as vu ces étoiles ? En ville, on voit que les lampadaires.', 'On devrait dormir ici, direct sur la plage.', ...this.mots]) : pick(this.mots)); this.g.needs.add('social', 5); }
   /** On sonne à l'accueil. */
-  bonjour() { this.greet = 5; this.gest = 2.5; this.say('Bonjour ! Ta chambre est la numéro 2, première porte dans le couloir.'); }
+  bonjour() { this.greet = 5; this.gest = 2.5; this.say('Bonjour ! Chambre 2, première porte du couloir.'); }
   say(t: string) { this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.pitch, Math.min(9, Math.ceil(t.length / 6))); }
 
   update(dt: number, cam: THREE.Vector3, F: THREE.Frustum) {
@@ -86,8 +86,8 @@ export class Vacanciers {
     for (const [x, d, r, k] of [[-6, -12, 6, 1], [20, -15, 7, -1], [12, -7.5, 0, 1], [13.4, -7.9, 0, 1]]) { const v = add('nage'); v.tour = { x, z: auSud(x, d), r, k }; v.pos.set(ILE.x + x, 0, ILE.z + v.tour.z); v.facing = Math.PI; } const N = this.list.slice(-2); N[0].ami = N[1]; N[1].ami = N[0];
     // Le maître-nageur sur son poste et le barman derrière son comptoir
     const poste = (v: Vacancier, name: string, x: number, y: number, z: number, face: number) => { v.p.name = name; v.pos.set(x, y, z); v.facing = face; };
-    const s = this.ile.sauveteur, b = this.ile.bar, P = this.g.physics, dz = 0.7, gy = P.groundY(s.x + 0.6, s.z + dz, s.y + 1.9) ?? s.y; poste(add('poste', ['La baignade est surveillée jusqu’aux bouées.', 'Mets de la crème, le soleil tape fort !', 'Un souci dans l’eau ? Lève le bras, j’arrive.']), 'le maître-nageur', s.x + 0.6, gy, s.z + dz, 0);
-    poste(add('poste', ['Bienvenue à la paillote ! Installe-toi.', 'Ici, tout est frais du matin.', 'Le soir, on allume les guirlandes. C’est joli, tu verras.']), 'le barman', ILE.x + b.x + 0.6, b.y, ILE.z + b.z + 0.7, 0);
+    const s = this.ile.sauveteur, b = this.ile.bar, P = this.g.physics, dz = 0.7, gy = P.groundY(s.x + 0.6, s.z + dz, s.y + 1.9) ?? s.y; poste(add('poste', ['Jusqu’aux bouées, pas plus loin. Je te vois.', 'Mets de la crème, le soleil tape fort !', 'Un souci dans l’eau ? Lève le bras, j’arrive.']), 'le maître-nageur', s.x + 0.6, gy, s.z + dz, 0);
+    poste(add('poste', ['Bienvenue à la paillote ! Installe-toi.', 'Ici, tout est frais du matin.', 'Le soir, y a les guirlandes. Reviens, c’est stylé.']), 'le barman', ILE.x + b.x + 0.6, b.y, ILE.z + b.z + 0.7, 0);
     for (const k of [1, 2, 6]) if (this.coins[this.ile.auBassin + k]) { assoir('transat', this.coins[this.ile.auBassin + k]); this.list[this.list.length - 1].loin = 38; } this.ile.hotel.peuple(add);
   }
   update(dt: number) { const cam = this.g.view.camera, F = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const v of this.list) v.update(dt, cam.position, F); }

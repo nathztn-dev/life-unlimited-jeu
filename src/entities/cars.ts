@@ -135,7 +135,7 @@ export class Cars implements Pilote {
     const c = this.mine; if (!c) return; this.g.sound.horn(c.s.tone);
     for (const n of this.g.npcs.list) if (!n.hidden && !n.life?.inside) { const [a, b] = c.local(n.pos); if (b > 0 && b < c.l / 2 + 9 && Math.abs(a) < c.w / 2 + 0.9) this.push(c, n, a, true); else if (n.pos.distanceTo(c.pos) < 9) n.greet = Math.max(n.greet, 1.5); }
   }
-  private push(c: Car, n: Game['npcs']['list'][number], a: number, loud = false) { const s = a >= 0 ? 1 : -1; n.dodge(s * Math.cos(c.yaw), -s * Math.sin(c.yaw)); const t = performance.now(); if (t > this.shout && (loud || Math.abs(c.v) > 5)) { this.shout = t + 6000; n.say(loud ? ['C’est bon, je bouge !', 'Oui, oui, passe !'][Math.floor(Math.random() * 2)] : ['Hé, doucement !', 'Attention, il y a du monde !'][Math.floor(Math.random() * 2)]); } }
+  private push(c: Car, n: Game['npcs']['list'][number], a: number, loud = false) { const s = a >= 0 ? 1 : -1; n.dodge(s * Math.cos(c.yaw), -s * Math.sin(c.yaw)); const t = performance.now(); if (t > this.shout && (loud || Math.abs(c.v) > 5)) { this.shout = t + 6000; n.say(this.g.parole.dit(n, loud ? 'klaxon' : 'voiture')); } }
 
   /** Un piéton contourne les voitures : renvoie sa nouvelle direction, ou null si rien ne gêne. */
   around(p: THREE.Vector3, h: number, l: number): number | null {

@@ -7,11 +7,11 @@ import type { Game } from '../game';
 import type { HomeLife, Task } from '../data/people';
 import { FREE_ENTRY, type Home, type PrivateRoom, type Spot } from '../world/homes';
 import { inRoom } from '../world/house';
+import { accorde } from '../data/paroles';
 
 type Step<T = void> = Generator<void, T, void>;
 type Pose = (t: number, dt: number) => void;
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)], rnd = (a: number, b: number) => a + Math.random() * (b - a);
-const TALK: [string, string][] = [['Tu as vu mes clés ?', 'Sur la table, comme toujours.'], ['On mange quoi ce soir ?', 'Des pâtes. Encore.'], ['Tu as entendu la musique hier soir ?', 'C’était moi, désolé·e !'], ['Il faudrait racheter du café.', 'J’ajoute ça à la liste.'], ['Tu as croisé le nouveau voisinage ?', 'Oui, ça a l’air sympa.'], ['C’est ton tour pour la vaisselle.', 'Je l’ai faite hier !'], ['Tu dors jamais, toi ?', 'Si, le matin. C’est très bien le matin.']];
 
 export class Life {
   inside = false; hidden = false; posture: 'stand' | 'sit' | 'lie' = 'stand'; doing = ''; asleep = false;
@@ -101,7 +101,7 @@ export class Life {
       if (wall && Math.abs(wall.door.angle) < 1.15) { const pr = this.h.privates.find((k) => k.at === wall); if (pr?.busy && pr.busy !== this.id) return false; if (!wall.door.open) wall.door.toggle(); this.moving = 0; yield; continue; }
       const pl = this.g.player.pos, pd = Math.hypot(pl.x - p.x, pl.z - p.z) + (Math.abs(pl.y - p.y) > 1 ? 9 : 0);
       squeeze -= this.dt; if (squeeze <= 0 && pd < 0.55 && ((pl.x - p.x) * dx + (pl.z - p.z) * dz) / (pd * l + 1e-6) > 0.3) { // tu es sur le passage
-        this.moving = 0; this.stuck += this.dt; if (this.stuck > 1.2) { this.stuck = 0; if (tries++ === 0) n.say(pick(['Pardon, je passe.', 'Tu permets ?', 'Oups, attention.'])); const r = this.h.route(p, end, pl); if (r) { path = r; path.push(end); } if (!r || tries > 2) squeeze = 2; /* vraiment coincé : il se faufile */ } yield; continue;
+        this.moving = 0; this.stuck += this.dt; if (this.stuck > 1.2) { this.stuck = 0; if (tries++ === 0) n.say(this.g.parole.dit(this.n, 'pasPasser')); const r = this.h.route(p, end, pl); if (r) { path = r; path.push(end); } if (!r || tries > 2) squeeze = 2; /* vraiment coincé : il se faufile */ } yield; continue;
       }
       const v = Math.min({ chaleureux: 1.15, timide: 1.05, bougon: 0.95, energique: 1.3 }[n.p.mood], last ? 0.35 + l * 2 : 9), a = Math.atan2(dx, dz); n.facing += wrap(a - n.facing) * (1 - Math.exp(-this.dt * 9)); const k = Math.min(l, v * this.dt * (Math.abs(wrap(a - n.facing)) > 1.2 ? 0.25 : 1)); p.y += (t.y - p.y) * Math.min(1, k / l); p.x += (dx / l) * k; p.z += (dz / l) * k; this.moving = v; yield;
     }
@@ -179,12 +179,12 @@ export class Life {
     if (!(yield* this.go(s.pos, s.face))) return false; this.shut = null; let t = 0;
     // Tu es dans l'ouverture ou juste devant : il prévient et te laisse reculer, la porte ne se ferme pas sur toi
     if (pr.door.open && !this.instant && this.h.playerAt(pr.at)) {
-      this.n.say(pr.id === 'wc' ? pick(['J’en ai pour deux minutes, tu peux reculer ?', 'J’étais là avant toi ! Tu peux reculer ?']) : 'Je vais me doucher, tu peux reculer ?');
+      this.n.say(this.g.parole.dit(this.n, pr.id === 'wc' ? 'wc' : 'douche'));
       yield* this.turn(Math.atan2(pr.at.n.x, pr.at.n.z)); yield* this.hold(6, null, { until: () => !this.h.playerAt(pr.at) });
       if (this.h.playerAt(pr.at, 0.75)) { this.shut = pr; return false; }
     }
     if (pr.door.open) pr.door.toggle(); while (Math.abs(pr.door.angle) > 0.03 && t < 3 && !this.instant) { t += this.dt; yield; } if (this.instant) pr.door.set(0);
-    if (this.occupied(pr)) { pr.door.toggle(); this.n.say(pick(['Euh… tu peux sortir, s’il te plaît ?', 'Je peux avoir la pièce pour moi ?'])); yield* this.hold(4); return false; }
+    if (this.occupied(pr)) { pr.door.toggle(); this.n.say(this.g.parole.dit(this.n, 'sors')); yield* this.hold(4); return false; }
     this.instant = false; this.priv = pr; pr.busy = this.id; this.hidden = true; return true;
   }
   private occupied(pr: PrivateRoom) { const p = this.g.player.pos; return inRoom(pr.room, p.x, p.z, p.y); }
@@ -208,11 +208,12 @@ export class Life {
   }
 
   // ---------- À deux ----------
+  /** Ce qu'ils vont se dire. */ private texte: [0 | 1, string][] = [];
   private *propose(): Step { const m = this.mates.find((k) => !k.asleep && !k.hidden && !k.interrupted && ['tele', 'lecture', 'telephone', 'menage', 'sport'].includes(k.doing) && !this.h.taken.has('causer')); if (!m || !this.take('causer')) return yield* this.phone(12); m.chatWith = this; m.chatLead = false; this.chatWith = m; this.chatLead = true; yield* this.chat(); }
   private *chat(): Step {
     const m = this.chatWith!; this.doing = 'discute'; const s = this.spot(this.chatLead ? 'causer-a' : 'causer-b')!; try {
-      if (!(yield* this.go(s.pos, s.face))) return; const near = () => m.chatWith === this && m.n.pos.distanceTo(this.n.pos) < 1.4 && !m.moving; yield* this.hold(14, null, { until: () => near() || m.chatWith !== this || !!this.leaving }); if (!near()) return; const pair = pick(TALK);
-      for (let k = 0; k < 4 && m.chatWith === this && !this.leaving && !this.door; k++) { const mine = (k % 2 === 0) === this.chatLead; if (this.chatLead && k < 2) (k ? m.n : this.n).say(k ? pair[1] : pair[0]); this.look = null; yield* this.hold(4, () => { this.look = m.n.char.headPos(); }, { anim: mine ? (this.chatLead ? 'gestic_talk_neutral_02' : 'gestic_talk_relaxed_01') : 'idle_breathe_01' }); }
+      if (!(yield* this.go(s.pos, s.face))) return; const near = () => m.chatWith === this && m.n.pos.distanceTo(this.n.pos) < 1.4 && !m.moving; yield* this.hold(14, null, { until: () => near() || m.chatWith !== this || !!this.leaving }); if (!near()) return; const T = this.chatLead ? (m.texte = this.texte = this.g.parole.choisit(this.n, m.n, true) ?? []) : this.texte;
+      for (let k = 0; k < Math.max(2, T.length) && m.chatWith === this && !this.leaving && !this.door; k++) { const l = T[k], mine = l ? (l[0] === 0) === this.chatLead : false; if (this.chatLead && l) { const q = l[0] ? m.n : this.n; q.say(accorde(l[1], this.g.parole.qui(q), this.g.parole.toi)); } this.look = null; yield* this.hold(l ? 1.5 + l[1].length * 0.055 : 3, () => { this.look = m.n.char.headPos(); }, { anim: mine ? (this.chatLead ? 'gestic_talk_neutral_02' : 'gestic_talk_relaxed_01') : 'idle_breathe_01' }); }
     } finally { this.chatWith = null; }
   }
 
@@ -221,12 +222,12 @@ export class Life {
     this.doing = 'ouvre'; const s = this.spot('porte')!, F = this.h.front, m = this.n.mem, pl = () => this.g.player.pos, gone = () => pl().distanceTo(this.h.gate.c) > 5; yield* this.go(s.pos, s.face); if (gone()) { this.door = 0; return; }
     if (!F.open) F.toggle(); yield* this.hold(0.8); const angry = m.relation < -25 || m.stole.length > 0, late = this.g.clock.hour > 22.5 || this.g.clock.hour < 6.5, sleeper = this.mates.find((k) => k.asleep), met = m.talks > 0;
     const J = this.g.jobs.courier, box = J.pour(this.h.id); if (box) { // une livraison : on vient la chercher sur le pas de la porte
-      const { c, n: out } = this.h.gate; this.n.say(pick(['Ah, mon colis !', 'Une livraison ? J’arrive.', 'Bonjour ! C’est pour ici ?'])); yield* this.go(c.clone().addScaledVector(out, -0.42).setY(s.pos.y), s.face); let ok = false; const ends = () => (ok = !J.pour(this.h.id) && !J.waiting(box)) || gone();
+      const { c, n: out } = this.h.gate; this.n.say(this.g.parole.dit(this.n, 'colis')); yield* this.go(c.clone().addScaledVector(out, -0.42).setY(s.pos.y), s.face); let ok = false; const ends = () => (ok = !J.pour(this.h.id) && !J.waiting(box)) || gone();
       yield* this.hold(45, () => { this.look = this.g.player.char.headPos(); if (this.g.player.held === box && pl().distanceTo(this.n.pos) < 2.2) { this.n.char.reach.r = this.at(-0.13, 1.12, 0.42); this.n.char.reach.l = this.at(0.13, 1.12, 0.42); } }, { until: ends });
       if (ok) yield* this.hold(2.2, () => { this.look = this.g.player.char.headPos(); const o = this.prop('colis', () => box.obj.clone()); o.position.copy(this.at(0, 0.98, 0.34)); o.rotation.set(0, this.n.facing, 0); this.n.char.reach.r = this.at(-0.19, 1.08, 0.36); this.n.char.reach.l = this.at(0.19, 1.08, 0.36); }); this.props.get('colis')?.removeFromParent(); this.props.delete('colis'); yield* this.go(s.pos, s.face); if (F.open) F.toggle(); this.door = 0; return;
     }
-    if (angry) { this.n.say(m.stole.length ? 'Toi ? Tu me rends mes affaires, et après on verra.' : 'Non. Pas aujourd’hui.'); yield* this.hold(3, null, { anim: 'gestic_talk_angry_02' }); if (F.open) F.toggle(); this.door = 0; return; }
-    this.n.say((met ? '' : `Salut ! Moi, c’est ${this.n.p.name}. `) + (late && sleeper ? `Entre, mais doucement : ${sleeper.n.p.name} dort.` : pick(['Entre, fais comme chez toi !', 'Oh, de la visite ! Entre.', 'Entre, entre, il fait bon.']))); m.talks++; this.h.invited = true; this.hello = true; this.n.feel(2);
+    if (angry) { this.n.say(this.g.parole.dit(this.n, m.stole.length ? 'refuseVoleur' : 'refuse')); yield* this.hold(3, null, { anim: 'gestic_talk_angry_02' }); if (F.open) F.toggle(); this.door = 0; return; }
+    this.n.say((met ? '' : `Salut ! Moi, c’est ${this.n.p.name}. `) + (late && sleeper ? `Entre, mais doucement : ${sleeper.n.p.name} dort.` : this.g.parole.dit(this.n, 'entre'))); m.talks++; this.h.invited = true; this.hello = true; this.n.feel(2);
     yield* this.hold(1.4, null, { anim: 'gestic_talk_neutral_01' }); const W = this.h.hall; yield* this.go(W, Math.atan2(this.h.gate.c.x - W.x, this.h.gate.c.z - W.z)); yield* this.hold(9, () => { this.look = this.g.player.char.headPos(); }, { until: () => this.h.inside(pl()) || gone() }); this.door = 0; if (gone() && F.open) F.toggle();
   }
   private *exit(): Step {
@@ -250,8 +251,8 @@ export class Life {
     if (room !== this.room || dark !== this.wasDark) { const old = this.room; this.room = room; if (dark && !this.asleep) this.lights(true, room); for (const r of dark ? [old] : [old, room]) if (r && (r !== room || !dark) && !this.mates.some((k) => k.room === r && !k.asleep) && this.h.roomOf(pl)?.name !== r) this.lights(false, r); this.wasDark = dark; }
     // Visite surprise ou nouvel invité
     this.warnT -= dt; if (!here) this.hello = false; if (here && !this.hidden && !this.asleep && this.warnT <= 0 && d < 7 && n.sees(pl.clone().setY(pl.y + 1.3), 7)) {
-      if (!this.h.invited && !FREE_ENTRY) { this.warnT = 9; n.pause = 2.5; n.greet = 3; n.feel(-7); n.say(pick(['Hé ! Qu’est-ce que tu fais chez moi ?!', 'On ne rentre pas chez les gens comme ça ! Sors !', 'Tu n’as même pas toqué…'])); }
-      else if (!this.hello) { this.hello = true; this.warnT = 20; n.greet = 3; n.say(pick(['Oh, salut !', 'Tiens, on a de la visite !', 'Coucou ! Fais pas attention au bazar.'])); }
+      if (!this.h.invited && !FREE_ENTRY) { this.warnT = 9; n.pause = 2.5; n.greet = 3; n.feel(-7); n.say(this.g.parole.dit(this.n, 'intrus')); }
+      else if (!this.hello) { this.hello = true; this.warnT = 20; n.greet = 3; n.say(this.g.parole.dit(this.n, 'coucou')); }
     }
     // Attitude
     const show = !this.hidden && this.h.group.visible; if (C.root.visible !== show) C.root.visible = show; n.hidden = this.hidden; n.col.setEnabled(show && this.posture === 'stand');

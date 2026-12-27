@@ -81,23 +81,3 @@ export const PEOPLE: Person[] = [
   { id: 'theo', life: LIVES.theo, work: 'superette', name: 'Théo', home: 'b3', look: L('Male_Adult_08', 1), pitch: 126, mood: 'chaleureux', friends: ['omar', 'nora'], bio: 'Vendeur à la supérette, remplit les rayons et tient la caisse quand Omar est en pause.',
     day: [{ from: 0, place: 'maison' }, { from: 7.4, place: 'poste:rayon' }, { from: 12.5, place: 'travail' }, { from: 14.4, place: 'maison' }, { from: 15.6, place: 'poste:rayon' }, { from: 17.2, place: 'travail' }, { from: 18.1, place: 'poste:rayon' }, { from: 19.9, place: 'travail' }, { from: 21, place: 'maison' }] },
 ];
-
-type Ctx = { hour: number; relation: number; talks: number; bumped: number; stole: boolean; mood: Person['mood']; name: string; place: string; you: string };
-const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-
-export function reply(c: Ctx): string {
-  if (c.stole) return pick(["J'ai vu ce que tu as pris. Ça ne se fait pas.", 'Rends-moi ce que tu as pris, et on en reparle.', "Je n'ai rien à te dire tant que ce n'est pas remis à sa place."]);
-  if (c.relation < -25) return pick(['Laisse-moi tranquille.', 'Encore toi ? Je passe mon chemin.', 'Non merci.']);
-  if (c.bumped > 1) return pick(['Tu pourrais regarder où tu vas !', "C'est toi qui bouscules les gens ?"]);
-  if (c.talks === 0) return { chaleureux: `Salut ! Moi c'est ${c.name}. Bienvenue dans le quartier !`, timide: `Oh… bonjour. Je m'appelle ${c.name}.`, bougon: `Hmm. ${c.name}. Tu viens d'emménager, c'est ça ?`, energique: `Hé, un nouveau visage ! Moi c'est ${c.name} !` }[c.mood];
-  if (c.hour > 21.5 || c.hour < 6) return pick(['Il est tard, tu devrais dormir !', 'Belle nuit, non ?', 'Je rentre bientôt, bonne nuit.']);
-  if (c.relation > 45 && Math.random() < 0.5) return pick(['Ça me fait toujours plaisir de te voir !', "Toi, t'es quelqu'un de bien.", 'Passe quand tu veux !']);
-  if (c.place === 'maison') return pick(['Fais comme chez toi.', 'Tu veux boire quelque chose ? Sers-toi.', 'C’est petit, mais on y est bien.', 'Assieds-toi, si tu veux.', 'Fais attention au bazar !', c.relation > 30 ? 'Tu peux passer quand tu veux, tu sais.' : 'Alors, le quartier te plaît ?']);
-  if (c.place === 'parler') return pick(['On discutait justement du quartier.', 'Tu te joins à nous ?', 'Attends, je finis mon histoire !']);
-  if (c.place.startsWith('banc')) return pick(["On est bien ici, à l'ombre.", 'Assieds-toi, il y a de la place.', 'Je regarde les gens passer.']);
-  const job = { 'travail-superette': ['Les pommes viennent d’arriver, regarde-moi ça.', 'Rayon boissons au fond à droite !', 'Tu cherches quelque chose ?'], 'travail-boulangerie': ['Ça sent bon, hein ? La fournée sort du four.', 'Les croissants partent vite, le matin.', 'La tarte aux fraises, c’est ma recette.'], 'travail-mode': ['Regarde, touche, c’est du lin.', 'Les cabines sont au fond.', 'Je couds presque tout moi-même.'], 'travail-restaurant': ['Installe-toi où tu veux.', 'Aujourd’hui, c’est poulet rôti.', 'Le soir, c’est plein à craquer !'], 'travail-ecole': ['Le prochain cours est affiché au tableau.', 'Assieds-toi au premier rang, tu verras mieux.', 'Un contrôle, ça se prépare la veille.'] }[c.place];
-  if (job && Math.random() < 0.75) return pick(job);
-  const time = c.hour < 11 ? ['Bien dormi ?', 'Bonjour ! Belle matinée.', "J'ai pas encore pris mon café…"] : c.hour < 14 ? ['Tu as mangé ?', 'Bientôt la sieste !', 'Il fait bon, non ?'] : c.hour < 19 ? ['Quelle journée !', 'Tu fais quoi de beau ?', 'Le quartier est calme, j’aime bien.'] : ['Bonsoir !', 'La lumière est belle à cette heure-ci.', 'Je profite de la soirée.'];
-  const own = { chaleureux: ['Si tu as besoin d’un coup de main, je suis là.', 'On devrait organiser un barbecue !'], timide: ['Je… je dois y aller.', 'J’aime bien quand c’est calme.'], bougon: ['Touche pas à mes affaires et on s’entendra.', 'De mon temps, la rue était plus propre.'], energique: ['Faut que je te raconte un truc, un jour !', 'Je file, j’ai mille choses à faire !'] }[c.mood];
-  return pick([...time, ...own]);
-}

@@ -37,10 +37,17 @@ export class Hud {
   private subs = el('sub', this.root); private subT = 0;
   /** Sous-titre : ce que dit le prof (null = effacer). */
   sub(who: string | null, text = '') { this.subs.innerHTML = ''; this.subs.classList.toggle('on', !!who); if (!who) return; el('who', this.subs).textContent = who; el('txt', this.subs).textContent = this.mots(text); this.subT = 5 + text.length * 0.09; }
+  private butEl = el('but', this.root); private repEl = el('repere', this.root); private butTxt = ''; private butPos: THREE.Vector3 | null = null;
+  /** Objectif en cours, en haut de l'écran (le mot entre * est en jaune), et l'endroit où aller, marqué d'une flèche. */
+  but(texte: string | null, ou: THREE.Vector3 | null = null) { this.butPos = texte ? ou : null; const t = texte ?? ''; if (t === this.butTxt) return; this.butTxt = t; this.butEl.classList.toggle('on', !!t); if (!t) return; this.butEl.innerHTML = ''; this.mots(t).split('*').forEach((m, i) => { el('', this.butEl, i % 2 ? 'b' : 'span').textContent = m; }); }
+  private repere(cam: THREE.Camera, p: THREE.Vector3) {
+    const b = this.butPos, e = this.repEl, d = b ? Math.hypot(b.x - p.x, b.z - p.z) : 0; if (!b || d < 1.6) { if (e.style.opacity !== '0') e.style.opacity = '0'; return; } const v = b.clone().applyMatrix4(cam.matrixWorldInverse), dos = v.z > -0.1, s = b.clone().project(cam); let x = dos ? -s.x : s.x, y = dos ? -1 : s.y; const bord = dos || Math.abs(x) > 0.94 || Math.abs(y) > 0.86; if (dos && Math.abs(x) < 0.94) x = x < 0 ? -0.94 : 0.94; x = Math.max(-0.94, Math.min(0.94, x)); y = Math.max(-0.5, Math.min(0.8, y));
+    e.style.opacity = '1'; e.classList.toggle('bord', bord); e.style.transform = `translate(${((x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`; e.style.setProperty('--a', bord ? (x < 0 ? '90deg' : '-90deg') : '0deg'); const m = Math.round(d) + ' m'; if (e.dataset.m !== m) { e.dataset.m = m; e.innerHTML = `<i></i><span>${m}</span>`; }
+  }
   fade(v: boolean, text = '') { this.fadeEl.textContent = text; this.fadeEl.classList.toggle('on', v); }
   update(dt: number, clock: Clock, needs: Needs, cam: THREE.Camera, player: THREE.Vector3) {
     const t = `${clock.dayName}  ${clock.label}`; if (this.time.textContent !== t) this.time.textContent = t;
-    if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub(null);
+    if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub(null); this.repere(cam, player);
     NEEDS.forEach(([n], i) => { const v = Math.round(needs.get(n)); if (this.bars[i].dataset.v !== String(v)) { this.bars[i].dataset.v = String(v); this.bars[i].style.width = v + '%'; this.bars[i].classList.toggle('low', v < 22); } });
     for (const [k, b] of this.bubbles) { b.t -= dt; const h = b.who.char.headPos(), d = h.distanceTo(player); if (b.t < 0 || b.who.hidden) { b.e.remove(); this.bubbles.delete(k); continue; } h.y += 0.36; const s = h.project(cam), vis = s.z < 1 && d < 16; b.e.style.opacity = vis ? String(Math.min(1, b.t * 3)) : '0'; b.e.style.transform = `translate(${((s.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-s.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${THREE.MathUtils.clamp(1.15 - d * 0.035, 0.65, 1).toFixed(2)})`; }
   }

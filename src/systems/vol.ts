@@ -62,7 +62,7 @@ export class Vol {
   }
   private interactions() {
     const g = this.g, p = g.player, T3 = g.things, aBord = () => this.v.on && this.v.zone === 'bord', assis = () => aBord() && p.state === 'sit' && !!this.place, dit = (id: string, reach: number, pos: () => THREE.Vector3 | null, label: () => string | null, use: () => void) => { const t = { id, pos: new V(0, -80, 0), reach, sight: false, label: () => (aBord() ? label() : null), use }; T3.add(t); this.suivis.push(() => { const q = aBord() ? pos() : null; q ? t.pos.copy(q) : t.pos.set(0, -80, 0); }); }, S = () => this.place ?? [3, 0], at = (x: number, y: number, z: number) => this.k.at(x, y, z), rel = (dx: number, y: number) => { const s = siege(...S()); return at(s.x + dx, y, s.z); };
-    dit('vol-siege', 2.2, () => { const s = siege(...this.vise); return at(s.x + 0.16, 0.86, s.z); }, () => (!p.free || p.held || this.v.guide.etat === 'marche' && this.v.guide.parlote ? null : this.vise[0] === 3 && this.vise[1] === 0 ? 'T’asseoir à ta place (4A)' : `S’asseoir en ${this.vise[0] + 1}${COLS[this.vise[1]][0]}`), () => this.assieds(...this.vise));
+    dit('vol-siege', 2.2, () => { const s = siege(...this.vise); return at(s.x + 0.16, 0.86, s.z); }, () => (!p.free || p.held ? null : this.vise[0] === 3 && this.vise[1] === 0 ? 'T’asseoir à ta place (4A)' : `S’asseoir en ${this.vise[0] + 1}${COLS[this.vise[1]][0]}`), () => this.assieds(...this.vise));
     dit('vol-ceinture', 2, () => rel(-0.17, this.data.ceinture ? 0.72 : 0.6), () => (assis() && this.tabK < 0.1 ? (this.data.ceinture ? 'Détacher ta ceinture' : 'Attacher ta ceinture') : null), () => { this.data.ceinture = !this.data.ceinture; g.sound.click(); g.sound.tone(this.data.ceinture ? 1900 : 1300, 0.05, 0.05, 'square', 900); });
     dit('vol-tablette', 2, () => (S()[0] ? rel(this.tabOn ? -0.2 : -0.41, this.tabOn ? 0.68 : 0.78) : null), () => (assis() && this.bouchee < 0 && !(this.data.repas > 0 && this.data.repas < 6 && this.tabOn) ? (this.tabOn ? 'Ranger la tablette' : 'Ouvrir la tablette') : null), () => { this.tabOn = !this.tabOn; if (this.data.repas >= 6) this.data.repas = -1; g.sound.click(); });
     dit('vol-repas', 2, () => rel(-0.25, 0.73), () => (assis() && this.bouchee < 0 && this.tabK > 0.9 && this.data.repas > 0 && this.data.repas < 6 ? (this.data.repas < 4 ? 'Manger le poulet' : this.data.repas < 5 ? 'Manger la tarte' : 'Boire ton jus de pomme') : null), () => { this.bouchee = 0; });
@@ -105,9 +105,9 @@ export class Vol {
     if (p.state !== 'sit' && p.state !== 'busy') { if (this.place) { this.place = null; p.view = null; g.view.serre(false); this.tabOn = false; if (d.repas > 0) d.repas = d.repas >= 6 ? -1 : d.repas; } d.ceinture = false; } p.retenu = d.ceinture ? 'Détache d’abord ta ceinture : regarde tes genoux et clique sur la boucle.' : null; if (this.avion.wc.ouvert && p.state === 'sit' && p.seatId === 'wc') this.avion.wc.set(false);
     if (d.t < T.fin) { g.hud.passer('Passer le vol'); if (g.input.hit('KeyP')) void this.saute(); }
     // Avant le départ : Salomé t'installe, puis on attend que tu sois attaché.
-    if (d.t < 0) { if (!this.salue) { this.salue = true; this.v.steward.say('Bonjour, bienvenue à bord !'); G.dit(['Ta place, c’est la 4A : rangée 4, côté hublot, à gauche. Suis-moi !']); G.mene(this.v.trajet([[5, 1.1], [5.2, 0], [9.6, 0]]), () => { if (!this.place) G.dit(['C’est ici. Assieds-toi, je me mets juste en face.']); }); }
-      if (this.place && G.etat !== 'assis' && G.etat !== 'marche') { G.poste('bord', this.avion.place(3, 3), -PI / 2, 'assis'); G.dit(['Maintenant, ta ceinture : regarde tes genoux et clique sur la boucle. On la serre bien, basse sur les hanches.']); this.rappel = 0; }
-      if (this.place && d.ceinture) { if (G.etat !== 'assis') G.poste('bord', this.avion.place(3, 3), -PI / 2, 'assis'); this.demarre(); } else if ((this.rappel += dt) > 45 && !G.parlote) { this.rappel = 0; G.dit([this.place ? 'Il ne manque que ta ceinture, et on part !' : 'Quand tu veux, assieds-toi en 4A.']); } }
+    if (d.t < 0) { if (!this.salue) { this.salue = true; this.v.steward.say('Bonjour ! La 4A, à gauche.'); G.mene(this.v.trajet([[5, 1.1], [5.2, 0], [9.6, 0]]), () => {}); }
+      if (this.place && G.etat !== 'assis' && G.etat !== 'marche') { G.poste('bord', this.avion.place(3, 3), -PI / 2, 'assis'); }
+      if (this.place && d.ceinture) { if (G.etat !== 'assis') G.poste('bord', this.avion.place(3, 3), -PI / 2, 'assis'); this.demarre(); } }
     else if (d.t < T.fin) { d.t = Math.min(T.fin, d.t + dt); while (this.fait < EVENTS.length && EVENTS[this.fait][0] <= d.t) EVENTS[this.fait++][1](this); if (d.t >= T.fin) this.atterri(); }
     for (const a of this.plusTard) a.t -= dt; const pret = this.plusTard.filter((a) => a.t <= 0); this.plusTard = this.plusTard.filter((a) => a.t > 0); for (const a of pret) a.f(); this.sers(dt); this.tabK += ((this.tabOn ? 1 : 0) - this.tabK) * (1 - Math.exp(-dt * 8)); this.tab.getObjectByName('plan')!.rotation.z = -PI / 2 * this.tabK; this.tab.visible &&= this.tabK > 0.02 && this.place![0] > 0; this.plateau.visible = d.repas > 0 && this.tabK > 0.9 && !!this.place; if (this.plateau.visible) this.restes.forEach((r, i) => { const n = i === 0 ? 1 - (d.repas - 1) / 3 : i === 1 ? (d.repas > 4 ? 0 : 1) : d.repas > 5 ? 0 : 1; r.visible = n > 0.05; r.scale.setScalar(Math.max(0.05, Math.min(1, 0.4 + 0.6 * n))); });
     for (const [i, v] of this.stores) { const a = this.avion.ferme(i); if (Math.abs(a - v) > 0.004) this.avion.store(i, a + (v - a) * (1 - Math.exp(-dt * 6))); } if (this.place && (this.ecranT += dt) > (this.mode === 1 ? 0.12 : 1)) { this.ecranT = 0; this.ecran.redraw(); }
@@ -128,11 +128,11 @@ export class Vol {
   // ---------- Service ----------
   /** Le steward pousse son chariot dans l'allée et s'arrête à ta hauteur. */
   private sers(dt: number) {
-    const S = this.v.steward, d = this.data; if (this.sert < 0) return; this.sert += dt; this.chariot.visible = this.sert > 0 && this.sert < 1000; if (S.etat === 'marche') { const c = S.chemin[0]; if (c) this.sens = Math.sign(c.x - S.pos.x) || this.sens; } this.chariot.position.set(S.pos.x + 0.62, PLANCHER, 0); if (this.sens < 0 && S.etat === 'marche') S.facing = PI / 2; if (d.repas === 0 && S.etat === 'debout' && S.pos.x - AERO.x > 7.4 && S.pos.x - AERO.x < 9) S.action ??= { label: 'Prendre un plateau-repas', use: () => { S.action = null; d.repas = 1; this.tabOn = true; this.g.sound.pick(); S.say('Voilà : poulet, tarte et jus de pomme. Bon appétit !'); if (!this.place) this.g.hud.toast('Ton plateau t’attend sur la tablette : assieds-toi.'); } }; else S.action = null; if (this.place && d.repas > 0 && !this.tabOn && d.repas < 6) this.tabOn = true;
+    const S = this.v.steward, d = this.data; if (this.sert < 0) return; this.sert += dt; this.chariot.visible = this.sert > 0 && this.sert < 1000; if (S.etat === 'marche') { const c = S.chemin[0]; if (c) this.sens = Math.sign(c.x - S.pos.x) || this.sens; } this.chariot.position.set(S.pos.x + 0.62, PLANCHER, 0); if (this.sens < 0 && S.etat === 'marche') S.facing = PI / 2; if (d.repas === 0 && S.etat === 'debout' && S.pos.x - AERO.x > 7.4 && S.pos.x - AERO.x < 9) S.action ??= { label: 'Prendre un plateau-repas', use: () => { S.action = null; d.repas = 1; this.tabOn = true; this.g.sound.pick(); S.say('Et voilà. Bon appétit !'); if (!this.place) this.g.hud.toast('Ton plateau t’attend sur la tablette : assieds-toi.'); } }; else S.action = null; if (this.place && d.repas > 0 && !this.tabOn && d.repas < 6) this.tabOn = true;
   }
   private pose2 = false; private sens = 1; private plusTard: { t: number; f: () => void }[] = [];
   /** Fait quelque chose dans s secondes de jeu. */ apres(s: number, f: () => void) { this.plusTard.push({ t: s, f }); }
-  service() { const S = this.v.steward, va = (L: [number, number][], f: () => void) => S.va(this.v.trajet(L), f), arret = (x: number, s: number, f: () => void) => va([[x, 0]], () => { S.regarde = this.v.at(x, 2); this.apres(s, () => { S.regarde = null; if (this.enCours && this.sert >= 0) f(); }); }); S.poste('bord', this.v.at(5.3, 0, PLANCHER), PI / 2); this.sert = 0; S.vite = 0.8; arret(7.2, 4, () => arret(8.3, 26, () => arret(10.2, 4, () => arret(12.7, 5, () => arret(15.1, 5, () => va([[5.2, 0]], () => { this.sert = -1; this.chariot.visible = false; this.v.steward.poste('bord', this.v.at(4.45, -0.72, PLANCHER), 0); })))))); if (this.data.repas === 0) this.v.guide.dit(['Voilà le repas ! Prends un plateau : ta tablette s’ouvre devant toi.']); }
+  service() { const S = this.v.steward, va = (L: [number, number][], f: () => void) => S.va(this.v.trajet(L), f), arret = (x: number, s: number, f: () => void) => va([[x, 0]], () => { S.regarde = this.v.at(x, 2); this.apres(s, () => { S.regarde = null; if (this.enCours && this.sert >= 0) f(); }); }); S.poste('bord', this.v.at(5.3, 0, PLANCHER), PI / 2); this.sert = 0; S.vite = 0.8; arret(7.2, 4, () => { if (this.data.repas === 0) S.say('Un petit plateau ?'); arret(8.3, 26, () => arret(10.2, 4, () => arret(12.7, 5, () => arret(15.1, 5, () => va([[5.2, 0]], () => { this.sert = -1; this.chariot.visible = false; this.v.steward.poste('bord', this.v.at(4.45, -0.72, PLANCHER), 0); }))))); }); }
   /** Mains : manger, se laver. */
   mains(dt: number) {
     const p = this.g.player, C = p.char; if (this.lave >= 0) { this.lave += dt; for (const s of [1, -1]) C.reach[s > 0 ? 'r' : 'l'] = this.eau.clone().add(new V(Math.cos(this.lave * 9) * 0.02, 0.02, s * (0.035 + 0.02 * Math.sin(this.lave * 9)))); }
@@ -142,6 +142,8 @@ export class Vol {
 
   // ---------- Annonces ----------
   dit(L: string[]) { this.v.guide.dit(L); }
+  /** Objectif à bord : s'asseoir, s'attacher, ou rien. */
+  objectif() { const h = this.g.hud, d = this.data, s = siege(3, 0), attache = d.t < 0 || (this.signal && d.t < T.fin); if (d.t >= T.fin && this.place) h.but(d.ceinture ? 'Détache ta *ceinture* et descends' : 'Lève-toi et *descends*'); else if (!this.place && attache) h.but(d.t < 0 ? 'Assieds-toi à la *place 4A*' : 'Va te *rasseoir*', this.v.at(s.x + 0.1, s.z, PLANCHER + 1.35)); else if (this.place && !d.ceinture && attache) h.but('Attache ta *ceinture* (regarde tes genoux)'); else h.but(null); }
   ding(v = 1) { const s = this.g.sound; for (let i = 0; i < v; i++) { s.tone(880, 0.5, 0.06, 'sine', 878, i * 0.8); s.tone(660, 0.7, 0.05, 'sine', 658, i * 0.8 + 0.28); } }
   ceintures(v: boolean) { if (this.signal !== v) this.ding(); this.signal = v; }
   get assis() { return !!this.place; } get attache() { return this.data.ceinture; }
@@ -169,25 +171,17 @@ export class Vol {
 
 /** Ce qui se passe à bord, et quand. « § » : c'est le commandant qui parle. */
 const EVENTS: [number, (v: Vol) => void][] = [
-  [0.1, (v) => { v.ding(); v.porte(false); v.dit([v.versIle ? '§Bonjour et bienvenue sur le vol 204 pour l’île du Lagon. Environ douze minutes de vol, et du beau temps à l’arrivée.' : '§Bienvenue sur le vol 205 pour Les Tilleuls. J’espère que le séjour vous a plu. Environ douze minutes de vol.']); }],
+  [0.1, (v) => { v.ding(); v.porte(false); v.dit([v.versIle ? '§Bonjour et bienvenue à bord. On sera sur l’île dans douze minutes, il fait beau là-bas.' : '§Bonjour à tous. Retour aux Tilleuls, douze minutes de vol.']); }],
   [4, (v) => v.escalier(false)],
-  [12, (v) => v.dit(['Pendant qu’on roule, l’équipage montre les consignes de sécurité : les sorties de secours sont devant, au milieu et au fond.', 'Au décollage : ceinture attachée, tablette rangée, store ouvert, téléphone en mode avion.'])],
-  [36, (v) => v.dit(['L’avion va s’aligner sur la piste, puis accélérer très fort. Tu seras un peu poussé contre ton siège, c’est normal.'])],
   [57, (v) => { v.ding(2); v.dit(['§Équipage, paré au décollage.']); }],
-  [80.5, (v) => v.dit(['Et voilà, on vole ! Regarde par le hublot.'])],
-  [96, (v) => v.dit(['Tes oreilles se bouchent ? C’est l’air qui change de pression. Avale ta salive ou bâille : ça passe.'])],
-  [126, (v) => v.dit(['On entre dans les nuages. Au-dessus, il fait toujours beau.'])],
-  [154, (v) => { v.ceintures(false); v.dit(['Le signal des ceintures est éteint : tu peux te détacher, te lever et te promener. Les toilettes sont tout au fond, à gauche.', 'Quand tu restes assis, garde quand même ta ceinture : l’air peut secouer sans prévenir.']); }],
+  [154, (v) => { v.ceintures(false); v.dit(['§Vous pouvez détacher vos ceintures.']); }],
   [190, (v) => v.service()],
-  [250, (v) => v.dit(['§Nous sommes à 10 000 mètres d’altitude, à 850 kilomètres à l’heure. Dehors, il fait moins 50 degrés.'])],
-  [300, (v) => v.dit([v.jour ? 'Tu sais pourquoi ça vole ? L’aile pousse l’air vers le bas, et l’air pousse l’aile vers le haut.' : 'On baisse les lumières pour ceux qui veulent dormir. Tu peux fermer les yeux, je te préviens à l’arrivée.'])],
-  [350, (v) => { v.ceintures(true); v.dit(['§Petites turbulences devant nous. Merci de regagner vos places et d’attacher vos ceintures.', 'Pas de panique : c’est de l’air qui bouge, comme une voiture sur des pavés. L’avion est fait pour.']); }],
-  [392, (v) => { v.ceintures(false); v.dit(['Et voilà, c’est fini.']); }],
-  [450, (v) => v.dit(['Si tu veux aller aux toilettes, c’est le bon moment : on commence bientôt à descendre.'])],
-  [528, (v) => { v.ceintures(true); v.dit([v.versIle ? '§Nous commençons notre descente vers l’île du Lagon. Il est ' + v.heure() + ', et il fait 29 degrés.' : '§Nous commençons notre descente vers Les Tilleuls. Il est ' + v.heure() + '.', 'Pour l’atterrissage, c’est comme au décollage : ceinture attachée, tablette rangée, store ouvert.']); }],
-  [560, (v) => { if (v.assis && !v.attache) v.dit(['Pense à ta ceinture !']); else if (!v.assis) v.dit(['Viens t’asseoir, on va bientôt se poser.']); }],
-  [590, (v) => v.dit([v.versIle ? 'Regarde à gauche : l’île est juste là ! Et la longue bande de sable, c’est l’aéroport.' : 'Regarde à gauche : on voit déjà les champs et le village.'])],
+  [250, (v) => v.dit(['§On est à 10 000 mètres. Dehors, moins 50. On est bien, ici.'])],
+  [350, (v) => { v.ceintures(true); v.dit(['§Ça va secouer un peu. Rasseyez-vous et attachez vos ceintures.']); }],
+  [392, (v) => v.ceintures(false)],
+  [528, (v) => { v.ceintures(true); v.dit(['§On commence à descendre. Il est ' + v.heure() + (v.versIle ? ' et il fait 29 degrés.' : '.') + ' Attachez vos ceintures.']); }],
+  [590, (v) => v.dit([v.versIle ? 'Oh, regarde à gauche : l’île !' : 'Regarde à gauche, on voit le village.'])],
   [624, (v) => { v.ding(2); v.dit(['§Équipage, paré à l’atterrissage.']); }],
   [638, (v) => { const s = v.son(); s.thud(5); s.skid(0.7); v.apres(0.7, () => s.skid(0)); v.apres(0.9, () => s.thud(3)); }],
-  [645, (v) => v.dit(['Le bruit très fort, ce sont les moteurs qui freinent l’avion.', '§' + (v.versIle ? 'Bienvenue sur l’île du Lagon !' : 'Bienvenue aux Tilleuls !') + ' Merci de rester attachés jusqu’à l’arrêt complet de l’appareil.'])],
+  [645, (v) => v.dit(['§' + (v.versIle ? 'Bienvenue sur l’île du Lagon !' : 'Bienvenue aux Tilleuls !')])],
 ];

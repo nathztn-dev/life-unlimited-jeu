@@ -67,9 +67,15 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
 
+## Nouveau dans la V1.13
+
+- Les habitants font ce que tu demandes (par écrit, avec Entrée) : « donne-moi un chocolat », « file-moi ton pull », « suis-moi », « attends ici », « va-t'en », « emmène-moi à la boulangerie ». L'argent, seulement s'ils t'aiment bien.
+- Léna sort l'après-midi, et un nouvel habitant, Noah (ton personnage garçon). Celui que tu joues n'est pas en ville. Eux deux enlèvent vraiment leurs habits pour te les donner.
+- Trois maillots deux-pièces sport.
+- Plus fluide à l'intérieur.
+
 ## Nouveau dans la V1.12
 
-- Trois maillots deux-pièces sport (noir, rouge, à rayures), au rayon Vêtements de plage.
 - Parler par écrit : approche-toi d'un habitant, appuie sur Entrée, écris ce que tu veux. Il répond (questions, chemin, compliments, insultes…). Échap ferme. Clavier seulement.
 - Un temps différent chaque jour : température, soleil, nuages, pluie, orage. L'île est plus chaude.
 - Un bulletin chaque vendredi à 16 h : boîte aux lettres, ou Agenda du téléphone.

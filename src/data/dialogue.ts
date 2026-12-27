@@ -13,7 +13,7 @@ export function simplifie(t: string) {
 }
 
 export type Intent =
-  | 'salut' | 'cava' | 'bien' | 'mal' | 'nom' | 'age' | 'metier' | 'activite' | 'habite' | 'lieu' | 'ou_qui' | 'heure' | 'jour' | 'meteo' | 'cours' | 'aide_cours' | 'note' | 'prix' | 'compliment' | 'insulte' | 'menace' | 'excuse' | 'merci' | 'bye' | 'blague' | 'histoire' | 'gouts' | 'avis' | 'ami' | 'invite' | 'argent' | 'travail' | 'drague' | 'couple' | 'police' | 'vacances' | 'aeroport_q' | 'oui' | 'non' | 'rire' | 'jeu' | 'sport' | 'musique' | 'famille' | 'nouveau' | 'aimes_moi' | 'bete';
+  | 'suivre' | 'attendre' | 'partir' | 'mener' | 'donner' | 'salut' | 'cava' | 'bien' | 'mal' | 'nom' | 'age' | 'metier' | 'activite' | 'habite' | 'lieu' | 'ou_qui' | 'heure' | 'jour' | 'meteo' | 'cours' | 'aide_cours' | 'note' | 'prix' | 'compliment' | 'insulte' | 'menace' | 'excuse' | 'merci' | 'bye' | 'blague' | 'histoire' | 'gouts' | 'avis' | 'ami' | 'invite' | 'argent' | 'travail' | 'drague' | 'couple' | 'police' | 'vacances' | 'aeroport_q' | 'oui' | 'non' | 'rire' | 'jeu' | 'sport' | 'musique' | 'famille' | 'nouveau' | 'aimes_moi' | 'bete';
 
 /** Dans l'ordre de priorité : la première trouvée l'emporte (un bonjour peut s'ajouter devant). */
 export const MOTIFS: [Intent, RegExp][] = [
@@ -22,6 +22,10 @@ export const MOTIFS: [Intent, RegExp][] = [
   ['excuse', / (pardon|desole|desolee|excuse moi|excuse|je m excuse|je regrette|pas fait expres) /],
   ['couple', / (sors avec moi|sortir avec moi|etre (ma|mon) (copine|copain|petite amie|petit ami|meuf|mec)|en couple avec moi|tu veux sortir|epouse moi|marie moi|on se marie|embrasse|bisou) /],
   ['drague', / (je t aime|tu me plais|je te kiffe|amoureux|amoureuse|celibataire|tu as (une copine|un copain|un mec|une meuf|quelqu un)|tu es (libre|seul|seule)|ton (num|numero|06)|tu es (mignon|mignonne|charmant|charmante|sexy)) /],
+  ['partir', / (va t en|vas t en|laisse moi|arrete de me suivre|me suis plus|tu peux (y aller|partir|rentrer)|rentre chez toi|c est bon tu peux) /],
+  ['suivre', / (suis moi|viens avec moi|viens avec nous|accompagne moi|suivez moi|venez avec moi)(?! (a|au|chez|jusqu)\b) /],
+  ['attendre', / (attends? (moi )?(ici|la)|bouge pas|ne bouge pas|reste (ici|la)|attends moi|stop) /],
+  ['mener', / (emmene|amene|conduis|accompagne|montre|guide) (moi|nous) .*(boulangerie|superette|supermarche|magasin|restaurant|resto|boutique|ecole|lycee|colis|consigne|parc|maison|chez moi|aeroport|navette|place|fontaine) |\b(suis|viens avec) moi (a|au|jusqu) /],
   ['ou_qui', / (ou est|ou se trouve|tu as vu|sais tu ou est|t as vu|elle est ou|il est ou) (karim|lena|monique|adam|chloe|jules|claire|henri|linh|paul|elise|omar|nora|victor|helene|marc|ines|theo|sofia)\b/],
   ['lieu', / (ou|cherche|chercher|aller|chemin|trouver|direction|c est ou|je vais) .*\b(boulangerie|boulanger|pain|superette|supermarche|courses|magasin|epicerie|restaurant|resto|manger|vetement|vetements|habits|boutique|fil|ecole|lycee|college|classe|colis|consigne|livraison|parc|maison|chez moi|aeroport|navette|avion|mairie|place|fontaine|toilettes|wc|hopital|police|commissariat|plage|mer|piscine)\b/],
   ['aide_cours', / (explique|aide moi (en|pour|a)|j ai pas compris|je comprends pas|comprends rien|devoirs|revision|reviser) .*(math|francais|histoire|geo|svt|ses|anglais|physique|chimie|cours|controle|lecon|exercice)|\b(aide moi pour (le|la|les|mon|ma|mes) (devoirs|controle|cours)) /],
@@ -37,6 +41,7 @@ export const MOTIFS: [Intent, RegExp][] = [
   ['metier', / (tu fais quoi (dans la vie|comme travail|comme metier|comme boulot)|ton (metier|travail|boulot|job)|tu travailles (ou|comme quoi)|tu bosses (ou|dans quoi)|vous faites quoi dans la vie) /],
   ['travail', / (je cherche (un|du) (travail|boulot|job)|tu as (un|du) (travail|boulot|job)|besoin (d aide|de moi|d un coup de main)|je peux (t aider|vous aider|bosser|travailler)|une mission|un truc a faire|comment gagner de l argent|gagner des sous) /],
   ['argent', / (prete moi|passe moi|donne moi|tu me (passes|pretes|donnes)|tu as) .*(argent|euros?|sous|thunes?|fric|balles|monnaie)|\b(je suis (pauvre|fauche)) /],
+  ['donner', / (donne|donnes|passe|file|offre|prete|refile) (moi )?(ton|ta|tes|un|une|des|du|de la|le|la|quelque)\b|\b(donne|passe|file) moi |\bje (peux avoir|veux) (ton|ta|tes|un|une|des) |\btu me (donnes|passes|files|pretes) /],
   ['invite', / (tu viens|viens avec|on va|on se voit|on traine|on sort|ca te dit|tu veux venir|rendez vous|viens (au|a la|chez)|on mange ensemble|on fait un truc|on se capte) /],
   ['ami', / (on est (amis|potes)|tu veux etre (mon|ma) (ami|amie|pote)|mon pote|meilleur ami|tu m aimes bien|on peut etre amis) /],
   ['aimes_moi', / (tu penses quoi de moi|tu me trouves comment|tu m aimes) /],

@@ -15,7 +15,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.9.0 | Bloc 3, suite : hôtel, aéroport de la ville, vol de 12 minutes, aéroport de l'île, retour, billet à 290 € | remplacée par la 1.10.0, commit 4bd901d |
 | 1.10.0 | Jet-skis et sous-marin à conduire, restaurant de l'hôtel (carte, fourchette), pêche au ponton et cuisine ouverte, manette PS5 et Xbox, phares en voiture, bateau navette de nouveau visible | remplacée par la 1.11.0, commit 8e2529a |
 | 1.11.0 | Mini-carte, grande carte et GPS, téléphone, circulation, police après un vol, habitants qui parlent beaucoup plus, aéroport simplifié, jeu allégé | remplacée par la 1.12.0, commit b98d0f2 |
-| 1.12.0 | Chat écrit avec les habitants, météo et température par jour, bulletin du vendredi, 23 leçons en plus et la physique-chimie | **en ligne** (`main`) depuis le 27 décembre 2026 |
+| 1.12.0 | Chat écrit avec les habitants, météo et température par jour, bulletin du vendredi, 23 leçons en plus et la physique-chimie | remplacée par la 1.13.0, commit 4bc3991 |
+| 1.13.0 | Demandes exécutées (dons, suivre, attendre, guider), Léna dehors et Noah, deux-pièces, ombres allégées à l'intérieur | **en ligne** (`main`) depuis le 27 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -41,7 +42,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
    - fait aussi (1.10.0, en ligne) : jet-ski, sous-marin, restaurant, pêche, cuisine, manette.
 
 4. **Comme GTA** (1.11.0, en ligne) : carte et GPS, téléphone, circulation, police (sans étoiles pour l'instant), dialogues, aéroport, fluidité. Reste : les retours de test.
-5. **Vie et dialogue** (1.12.0, en ligne) : chat écrit, météo, bulletin, leçons. Reste : les retours de test ; ensuite la voix (micro), une grande mission (à proposer avant), le couple (avec un personnage adulte seulement).
+5. **Vie et dialogue** (1.12.0, en ligne) : chat écrit, météo, bulletin, leçons. Reste : les retours de test ; ensuite (validé, dans cet ordre) maisons habitées et ville vivante avec événements, vol de voiture avec conducteur éjecté, mission « La caisse de la fête » ; puis la voix (micro), le couple (avec un personnage adulte seulement).
 
 À caser quand on en reparlera : refaire les personnages, étoiles de police.
 
@@ -68,6 +69,10 @@ Pas vérifié sur la 1.11.0 : poursuite jusque dans une maison ; vol de vêtemen
 Testé sur la 1.12.0 (navigateur sans écran) : chat au clavier (ouverture, envoi, fermeture, le joueur ne bouge pas en tapant) ; 48 phrases envoyées aux 24 habitants sans erreur ; bulletin avec notes et absence, ouverture et fermeture ; pluie dehors ; météo et agenda du téléphone ; structure des 40 leçons ; un cours de physique-chimie jusqu'à la note.
 
 Pas vérifié sur la 1.12.0 : sons de pluie et de tonnerre ; bulletin ouvert depuis la boîte aux lettres ; bulletin à la manette ; pluie sur l'île et vue depuis les fenêtres ; les nouvelles leçons jouées une par une.
+
+Testé sur la 1.13.0 (navigateur sans écran) : argent selon la relation, don d'objet et d'habits, habits retirés des deux personnages (jamais en sous-vêtements), suivre, attendre, guider jusqu'à la boulangerie, départ depuis une maison, jumeau caché ; trois deux-pièces vus de face et de dos ; 20 % d'appels de dessin en moins dans les pièces mesurées.
+
+Pas vérifié sur la 1.13.0 : suivre dans les escaliers et les portes fermées ; reprise d'une partie après un habit donné ; deux-pièces en boutique et dans l'eau.
 
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
@@ -111,6 +116,8 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - Version à changer dans `src/ui/menu.ts`, `package.json`, `package-lock.json` et `LISEZ-MOI.md`.
 
 ## Repères dans le code
+
+- `src/systems/demandes.ts` : ce qu'on peut demander par écrit (dons, ordres). Les ordres sont exécutés par `commande()` et `obeis()` dans `src/entities/npc.ts`. `jumeau` dans `people.ts` : habitant absent quand le joueur a son apparence.
 
 - `src/data/dialogue.ts` : phrases reconnues et réponses du chat écrit. `src/systems/chat.ts` : la zone de saisie (Entrée) et les réponses selon la situation. Pas de bouton à la manette (il faut un clavier).
 - `src/systems/meteo.ts` : temps de chaque jour (`g.meteo`). `src/render/pluie.ts` : la pluie.

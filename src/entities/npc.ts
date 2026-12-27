@@ -1,4 +1,5 @@
 // Les habitants : emploi du temps, déplacements, discussions, mémoire et réactions.
+import type { Tenue } from './habits';
 import * as THREE from 'three';
 import { Character, wrap } from './character';
 import { G, groups, RAPIER } from '../core/physics';
@@ -8,7 +9,7 @@ import type { Item } from '../world/things';
 import { Life } from './life';
 import type { Cat } from '../data/paroles';
 
-export type Memory = { relation: number; talks: number; bumped: number; stole: string[]; lastTalk: number };
+export type Memory = { /** Ce qu'il porte, après t'avoir donné un habit. */ tenue?: Tenue; relation: number; talks: number; bumped: number; stole: string[]; lastTalk: number };
 type Node = { p: THREE.Vector3; links: number[]; /** but de promenade possible */ walk: boolean };
 /** Étape d'un trajet. way = ligne exacte à suivre (allée, hall, escalier, intérieur d'un commerce), du dedans vers la rue. */
 type Step = THREE.Vector3 & { way?: THREE.Vector3[] };
@@ -40,6 +41,31 @@ export class Npc {
   private body: RAPIER.RigidBody; col: RAPIER.Collider; private want: THREE.Vector3 | null = null; private wantFace: number | null = null; pause = 0; anger = 0; life: Life | null = null; private speed: number; private lane: number; private stuck = 0; gestT = 0; private yaw0 = 0; private leaving = 0; greet = 0;
   /** Hauteur des pieds. */ private get y() { return this.pos.y; } private set y(v: number) { this.pos.y = v; }
   aim = new THREE.Vector3(); partner: Npc | null = null;
+  /** Ce que tu lui as demandé : te suivre, attendre, t'emmener quelque part. */
+  order: { t: 'suit' | 'attend' | 'mene'; fin: number; fil: THREE.Vector3[] } | null = null;
+  commande(t: 'suit' | 'attend' | 'mene', x = 0, z = 0) {
+    if (this.life?.inside) { this.life.stop(); this.life.inside = false; } this.leaveSeat(); this.cue = this.gest = null; this.rail = this.desk = null; this.path = []; this.act = 'stand'; this.pause = 0; this.anger = 0; this.show();
+    if (this.order?.t !== t && this.act === 'stand') this.snapSol();
+    const fil = t === 'mene' ? this.paths.route(this.pos, new THREE.Vector3(x, 0, z)).map((v) => v.clone()) : [];
+    this.order = { t, fin: this.g.clock.minutes + (t === 'attend' ? 150 : 360), fil };
+  }
+  libere() { if (!this.order) return; this.order = null; this.place = ''; this.act = 'stand'; this.pause = 1; }
+  private snapSol() { const y = this.g.physics.groundY(this.pos.x, this.pos.z, this.y + 1.2); if (y !== null) this.y = y; }
+  /** Avance selon la demande en cours. Renvoie sa vitesse. */
+  private obeis(dt: number, d: number): number {
+    const O = this.order!, g = this.g, p = g.player; if (g.clock.minutes > O.fin || g.loin || this.mem.relation < -25) { this.say(this.g.parole.dit(this, 'tchao')); this.libere(); return 0; }
+    if (O.t === 'attend') return 0;
+    if (O.t === 'suit') {
+      // Il marche dans tes pas : un point tous les 60 cm, pour passer les portes et les escaliers comme toi.
+      const fin = O.fil[O.fil.length - 1] ?? this.pos; if (fin.distanceTo(p.pos) > 0.6) O.fil.push(p.pos.clone()); if (O.fil.length > 200) O.fil.shift();
+      if (d > 40 || p.ride) { if (p.ride) return 0; this.pos.copy(p.pos); this.pos.x -= Math.sin(p.facing) * 1.5; this.pos.z -= Math.cos(p.facing) * 1.5; this.snapSol(); O.fil = []; return 0; }
+      if (d < 1.7) return 0;
+    } else if (d > 8) { this.greet = 2; return 0; } // il t'attend
+    let c = O.fil[0]; while (c && O.fil.length > 1 && Math.hypot(c.x - this.pos.x, c.z - this.pos.z) < 0.45) { O.fil.shift(); c = O.fil[0]; }
+    if (!c) return 0; const dx = c.x - this.pos.x, dz = c.z - this.pos.z, l = Math.hypot(dx, dz);
+    if (l < 0.45) { O.fil.shift(); if (O.t === 'mene' && !O.fil.length) { this.say('Voilà, on y est !'); O.fin = g.clock.minutes + 20; O.t = 'attend'; } return 0; }
+    const v = Math.min(O.t === 'suit' && d > 4.5 ? 3.3 : this.speed * 1.15, l / Math.max(dt, 0.001)); this.pos.x += (dx / l) * v * dt; this.pos.z += (dz / l) * v * dt; this.facing += wrap(Math.atan2(dx, dz) - this.facing) * (1 - Math.exp(-dt * 8)); return v;
+  }
   constructor(private g: Game, public p: Person, private paths: Paths, i: number) {
     this.char = new Character(g.assets, p.look); g.view.scene.add(this.char.root); this.speed = { chaleureux: 1.2, timide: 1.15, bougon: 0.95, energique: 1.45 }[p.mood]; this.lane = ((i * 0.37) % 1) * 1.3 - 0.65;
     this.body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); this.col = g.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.6, 0.24).setCollisionGroups(groups(G.NPC, 0xffff)), this.body);
@@ -54,7 +80,7 @@ export class Npc {
   outside(place: string) { this.life!.stop(); this.hidden = false; this.char.root.visible = true; this.leaving = 1.6; this.rail = this.home.way; this.go(place); }
   private leaveSeat() { if (this.seat) this.g.town.places.taken.delete(this.seat); this.seat = null; }
   /** Consigne pendant un cours : où se tenir, où regarder, quel geste faire. */ cue: { p: THREE.Vector3; face: number; busy: boolean } | null = null; gest: string | null = null; private seat: string | null = null;
-  slot() { const j = this.g.jobs?.slot(this.p.id); if (j) return j; const o = this.g.school.slot(this.p, this.g.clock.hour); if (o) return o; const h = this.g.clock.hour; let s = this.p.day[0]; for (const d of this.p.day) if (h >= d.from) s = d; return this.p.work === 'ecole' && s.place.startsWith('poste') && this.g.school.repos ? 'balade' : s.place; }
+  slot() { if (this.p.jumeau && this.g.look.avatar === this.p.look.avatar) return 'travail'; const j = this.g.jobs?.slot(this.p.id); if (j) return j; const o = this.g.school.slot(this.p, this.g.clock.hour); if (o) return o; const h = this.g.clock.hour; let s = this.p.day[0]; for (const d of this.p.day) if (h >= d.from) s = d; return this.p.work === 'ecole' && s.place.startsWith('poste') && this.g.school.repos ? 'balade' : s.place; }
   private get home() { return this.g.homes.of(this.p.home); /* sans logement en ville : undefined, jamais utilisé */ } private post(place: string) { return this.g.town.places.posts[place === 'travail' ? this.p.work ?? '' : place.startsWith('poste:') ? place.slice(6) : '']; }
   /** Ligne exacte qu'il est en train de suivre (chez lui ou à son travail), sinon null. */
   private rail: THREE.Vector3[] | null = null; private desk: THREE.Vector3[] | null = null;
@@ -124,15 +150,16 @@ export class Npc {
   }
 
   update(dt: number) {
-    if (this.life?.inside) { this.life.update(dt); return; }
+    if (this.life?.inside && !this.order) { this.life.update(dt); return; }
     if (this.leaving > 0 && (this.leaving -= dt) <= 0) { const d = this.home.front; if (d.open && this.pos.distanceTo(this.home.gate.c) > 1.2) d.toggle(); }
-    { const s = this.slot(); if (s !== this.place && (this.pause <= 0 || (this.act !== 'walk' && this.greet <= 0 && this.anger <= 0))) { this.pause = 0; this.go(s); } }
+    if (!this.order) { const s = this.slot(); if (s !== this.place && (this.pause <= 0 || (this.act !== 'walk' && this.greet <= 0 && this.anger <= 0))) { this.pause = 0; this.go(s); } }
     if (this.hidden) return;
     const pl = this.g.player.pos, d = Math.hypot(pl.x - this.pos.x, pl.z - this.pos.z) + (Math.abs(pl.y - this.pos.y) > 1.6 ? 6 : 0); this.anger = Math.max(0, this.anger - dt); this.gestT -= dt; this.greet -= dt; this.parle -= dt; this.enchaine(dt, d);
     let v = 0; if (this.pause > 0) this.pause -= dt;
     if (this.sideT > 0) { // un pas de côté rapide, sauf contre un mur
       this.sideT -= dt; const wall = this.g.physics.ray(this.pos.clone().setY(this.y + 0.7), this.side, 0.5); if (wall === null) { v = 2.4; this.pos.addScaledVector(this.side, v * dt); this.facing += wrap(Math.atan2(this.side.x, this.side.z) - this.facing) * (1 - Math.exp(-dt * 9)); } if (this.sideT <= 0 && this.act === 'chat') this.go(this.place);
-    } else if (this.act === 'walk' && this.pause <= 0) {
+    } else if (this.order) v = this.pause > 0 ? 0 : this.obeis(dt, d);
+    else if (this.act === 'walk' && this.pause <= 0) {
       const t = this.path[0]; if (!t) this.arrive(); else {
         this.rail = t.way ?? null; const last = this.path.length === 1, lane = last || t.way || this.path[1]?.way ? 0 : this.lane * 0.7, dx = t.x - this.pos.x, dz = t.z + (Math.abs(dx) > 2 ? lane : 0) - this.pos.z, l = Math.hypot(dx, dz);
         if (l < (last ? 0.12 : t.way ? 0.22 : 0.6)) { this.path.shift(); if (!this.path.length) this.arrive(); }

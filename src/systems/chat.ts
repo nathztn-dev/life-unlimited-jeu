@@ -6,6 +6,7 @@ import { heure } from '../data/lessons';
 import type { Npc } from '../entities/npc';
 import type { Game } from '../game';
 import { NOMS } from './meteo';
+import { Demandes } from './demandes';
 
 const JEUNES_ELEVES = ['adam', 'chloe', 'fig1', 'fig2', 'fig3', 'fig4', 'fig5', 'theo', 'sofia'];
 const LIEUX: [RegExp, string, string][] = [
@@ -18,9 +19,9 @@ const CONSEILS: [RegExp, string][] = [
 ];
 
 export class Chat {
-  ouvert: Npc | null = null; private el: HTMLElement | null = null; private champ!: HTMLInputElement; private fil!: HTMLElement;
+  readonly demandes: Demandes; ouvert: Npc | null = null; private el: HTMLElement | null = null; private champ!: HTMLInputElement; private fil!: HTMLElement;
   private dernier = new Map<string, number>(); private insultes = new Map<string, { n: number; t: number }>(); private rien = 0;
-  constructor(private g: Game) {}
+  constructor(private g: Game) { this.demandes = new Demandes(g); }
 
   /** L'habitant à qui l'on peut écrire : le plus proche, visible et réveillé. */
   get proche(): Npc | null {
@@ -82,7 +83,7 @@ export class Chat {
   private nomme(s: string) { return this.g.npcs.list.find((x) => new RegExp('\\b' + x.p.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + '\\b').test(s)); }
 
   private corps(n: Npc, k: Intent | undefined, s: string, R: ReturnType<typeof reg>): string[] {
-    const g = this.g, id = n.p.id, m = n.mem, jeune = R === 'jeune', tu = (a: string, b: string) => (jeune ? a : b);
+    const g = this.g, id = n.p.id, m = n.mem, jeune = R === 'jeune', tu = (a: string, b: string) => (jeune ? a : b), D = this.demandes;
     if (!k) { this.rien++; const L = [this.dit(n, 'rien')]; if (this.rien % 2 === 0) L.push(tu('Demande-moi où est un truc, ce que je fais, la météo…', 'Demandez-moi un chemin, mon métier, le temps qu’il fait…')); return L; }
     switch (k) {
       case 'nom': return [tu(`Moi c’est ${n.p.name}, et toi ?`, `Je m’appelle ${n.p.name}. Enchanté${this.g.parole.qui(n).femme ? 'e' : ''}.`)];
@@ -105,6 +106,12 @@ export class Chat {
       case 'compliment': if (this.neuf(n, 'compliment')) n.feel(6); return [this.dit(n, 'compliment')];
       case 'gouts': return [GOUTS[id] ?? this.dit(n, 'gouts')];
       case 'histoire': { const H = HISTOIRES[id]; if (H?.length) { const h = H[Math.floor(g.clock.day + g.clock.hour) % H.length]; return h.map((t) => accorde(t, g.parole.qui(n), g.parole.toi)); } return g.parole.reponse(n); }
+      case 'argent': return D.argent(n);
+      case 'donner': return D.donne(n, s);
+      case 'suivre': return D.ordre(n, 'suit');
+      case 'attendre': return D.ordre(n, 'attend');
+      case 'partir': return D.ordre(n, 'part');
+      case 'mener': { const l = LIEUX.find(([r]) => r.test(s)), r = l && g.carte.reperes().find((x) => x.id === l[1]); if (!l || !r) return [this.dit(n, 'rien')]; this.gps(l[1]); return D.emmene(n, r.x, r.z, l[2]); }
       case 'ami': if (m.relation < 12) return [tu('On se connaît pas encore assez {g}, mais ça peut venir.', 'On apprend à se connaître, et on verra.').replace(' {g}', '')]; return [this.dit(n, 'ami')];
       case 'aimes_moi': { const r = m.relation; return [r > 45 ? tu('T’es un{e} vrai{e}. J’t’aime bien.', 'Je vous aime beaucoup, vraiment.').replace(/\{e\}/g, g.parole.toi ? 'e' : '') : r > 10 ? tu('T’es cool, j’ai rien à dire.', 'Je vous trouve sympathique.') : tu('Bof, j’te connais pas trop.', 'Je ne vous connais pas encore bien.')]; }
       case 'invite': {

@@ -46,6 +46,11 @@ export class Shops {
     const g = this.g, a = ARTICLES[v.art], obj = v.sac ? sac(g.assets) : v.habit ? this.racks.get(v.habit)!.o.clone() : article(g.assets, g.town.places, v.art, v.f!); if (v.habit) { obj.position.set(0, 0, 0); obj.rotation.set(0, 0, 0); obj.visible = true; }
     const kind = v.sac ? { label: 'le sac', mass: 0.8 } : v.habit ? { label: habit(v.habit)!.nom.toLowerCase(), mass: 0.4 } : { label: a.le, mass: a.mass, food: a.food, drink: a.drink }, i = g.things.item(id, '', kind, at.x, at.y, at.z, rot, { obj }); i.vente = v; obj.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m && !g.assets.insideMats.has(m)) g.light.bindInside(m, true); }); g.prise(i); return i;
   }
+  /** Cadeau d'un habitant : l'article arrive dans tes mains. */
+  offre(art: string, y: number) {
+    const p = this.g.player, f = new THREE.Vector3(Math.sin(p.facing), 0, Math.cos(p.facing)), a = ARTICLES[art]; if (!a) return; const forme = this.g.town.places.stock.find((k) => k.art === art)?.f; if (!forme) return;
+    const i = this.spawn({ art, f: forme, du: null }, p.pos.clone().addScaledVector(f, 0.45).setY(Math.max(p.pos.y, y) + 1.1), p.facing); p.take(i);
+  }
   private mine(f: (v: Vente) => boolean) { return this.g.things.items.filter((i) => i.vente && !i.eaten && f(i.vente)); }
   private kill(i: Item) { if (this.g.player.held === i) this.g.player.drop(); this.g.things.remove(i); }
   /** Range un article dans un panier ou un sac. */

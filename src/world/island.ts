@@ -7,10 +7,13 @@ import type { Item } from './things';
 import { Builder } from './builder';
 import { Flore, type Plante } from './flora';
 import { Sea } from '../render/sea';
-import { auSud, bruit, ILE, LIMITE, retard, rivage, sol, vague, ZONE } from './relief';
+import { auSud, bruit, ILE, LIMITE, mer, retard, rivage, sol, vague, ZONE } from './relief';
 import { Vacanciers, type Coin } from '../entities/vacancier';
 import { bateau } from './bagages';
 import { Kit } from './kit';
+import { Fonds, MARIN } from './fonds';
+import { Abysse } from '../render/abysse';
+import { Engins } from '../entities/engins';
 import { Hotel, JARDIN, PARASOLS, PISCINE, TERRASSE, TRANSATS } from './hotel';
 
 const sm = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
@@ -24,7 +27,7 @@ export class Island {
   /** Le joueur est sur l'île. */
   on = false; private made: Promise<void> | null = null; group = new THREE.Group(); private monde = new THREE.Group(); sea!: Sea; private flore!: Flore; gens!: Vacanciers;
   private bouees!: THREE.InstancedMesh; private bouPos: [number, number, number, number][] = []; private uT = { value: 0 }; private trempe = 0; private remous = 0; private torches: THREE.Mesh[] = []; private ponZ = 0; private stepT = 0;
-  coins: Coin[] = []; hotel: Hotel;
+  coins: Coin[] = []; hotel: Hotel; /** Jet-skis et sous-marin. */ engins: Engins | null = null; fonds!: Fonds; private abysse!: Abysse; /** Numéro de la collision du relief. */ solId = -1; /** 1 quand la caméra est sous l'eau. */ uSous = { value: 0 }; private terre: THREE.Object3D[] = [];
   constructor(private g: Game) { this.hotel = new Hotel(g, this); this.group.position.set(ILE.x, 0, ILE.z); this.group.visible = this.monde.visible = false; g.view.scene.add(this.group, this.monde); }
   get ready() { return !!this.sea; }
   get gensParent() { return this.monde; }
@@ -37,20 +40,25 @@ export class Island {
   private bateau!: THREE.Group;
   get arrivee() { const p = this.plage(3, 23); p.y += 0.05; return p; }
   /** L'eau à cet endroit : surface (avec les vagues), niveau calme, fond. null = hors de l'île. */
-  eau(x: number, z: number) { if (!this.on) return null; const lx = x - ILE.x, lz = z - ILE.z, bassin = this.hotel.eau(lx, lz); if (bassin) return bassin; const d = rivage(lx, lz); if (d > 4) return null; const fond = sol(lx, lz, d); return { y: vague(lx, lz, this.sea.t, d, fond, retard(lx, lz)), calme: 0, fond, d }; }
+  eau(x: number, z: number) { if (!this.on) return null; const lx = x - ILE.x, lz = z - ILE.z, bassin = this.hotel.eau(lx, lz); if (bassin) return bassin; const d = rivage(lx, lz); if (d > 4) return null; const fond = sol(lx, lz, d); return { y: mer(lx, lz, this.sea.t, d, fond), calme: 0, fond, d }; }
   /** Hauteur minimale de la caméra : ni dans le sable, ni sous l'eau. */
   plancher(x: number, z: number) { const w = this.eau(x, z); return Math.max(sol(x - ILE.x, z - ILE.z) + 0.2, w ? w.y + 0.18 : -99, this.hotel.sur(x - ILE.x, z - ILE.z) ? TERRASSE + 0.18 : -99); }
   surface(p: THREE.Vector3): 'wood' | 'sable' | 'grass' | 'tile' { const x = p.x - ILE.x, z = p.z - ILE.z; if (this.hotel.sur(x, z)) return x > -20.8 && x < -7.1 && z < -6.2 ? 'wood' : 'tile'; if (p.y > sol(x, z) + 0.12) return 'wood'; return this.herbe(x, z, rivage(x, z)) > 0.5 ? 'grass' : 'sable'; }
   /** Ligne des bouées : on ne nage pas plus loin. Renvoie de combien on dépasse. */
-  dehors(x: number, z: number) { return -LIMITE - rivage(x - ILE.x, z - ILE.z); }
+  dehors(x: number, z: number) { return this.engins?.proche(x - ILE.x, z - ILE.z) ? -1 : -LIMITE - rivage(x - ILE.x, z - ILE.z); }
   lieu(p: THREE.Vector3) {
-    const x = p.x - ILE.x, z = p.z - ILE.z, d = rivage(x, z); if (Math.abs(x - PONTON.x) < 3 && z > this.ponZ - 1 && p.y > 0.4) return 'Le ponton'; if (d < -1) return 'La mer'; const h = this.hotel.lieu(x, z); if (h) return h; if (d < 26) return 'La plage'; return z < -14 ? 'La jungle' : 'La palmeraie';
+    const x = p.x - ILE.x, z = p.z - ILE.z, d = rivage(x, z); if (Math.abs(x - PONTON.x) < 3 && z > this.ponZ - 1 && p.y > 0.4) return 'Le ponton'; if (d < -1) return this.enMer(x, p.y, z, d); const h = this.hotel.lieu(x, z); if (h) return h; if (d < 26) return 'La plage'; return z < -14 ? 'La jungle' : 'La palmeraie';
+  }
+
+  private enMer(x: number, y: number, z: number, d: number) {
+    if (y < -1.4 && this.engins?.mien === this.engins?.sub) { const F = this.fonds, pres = (p: THREE.Vector3, r: number) => Math.hypot(p.x - x, p.z - z) < r; if (pres(F.epave, 34)) return 'L’épave du voilier'; if (pres(F.avion, 20)) return 'L’avion englouti'; if (pres(F.amphores, 18)) return 'Le trésor aux amphores'; if (pres(F.arche, 14)) return 'L’arche'; if (pres(F.algues, 30)) return 'La forêt d’algues'; return d > -48 ? 'Le lagon' : d > -90 ? 'Le jardin de corail' : d > -122 ? 'Le tombant' : 'Le grand bleu'; }
+    return d < -60 ? 'Le large' : 'La mer';
   }
 
   // ---------- Aller et venir ----------
   prepare() { return (this.made ??= this.build().catch((e) => { this.made = null; throw e; })); }
   /** Montre ou cache l'île (voir decor() dans game.ts). */
-  montre(v: boolean) { this.on = v; this.group.visible = this.monde.visible = v; this.g.sound.mer(0, 0, 0); }
+  montre(v: boolean) { this.on = v; this.group.visible = this.monde.visible = v; this.g.sound.mer(0, 0, 0); if (v) this.engins?.range(); }
   get groupes() { return [this.group, this.monde]; }
 
   // ---------- Construction ----------
@@ -60,7 +68,7 @@ export class Island {
     const plantes = this.plantes(); this.flore = new Flore(this.group, g.assets, plantes, this.group.position); 
     const [transat, parasol, cabane, barque, surf, ballon] = await Promise.all([...['transat_toile', 'parasol', 'cabane_sauveteur', 'barque', 'planche_surf', 'ballon_plage'].map((n) => g.assets.glb(`models/ile/${n}.glb`)), this.flore.load()]) as THREE.Group[];
     this.mobilier(transat, parasol); this.decor(cabane, barque, surf, ballon); this.balises(); this.lampes();
-    P.step(1 / 60); this.gens = new Vacanciers(g, this, this.coins); await this.gens.load(); await g.assets.ready(); this.sea = sea; P.step(1 / 60);
+    P.step(1 / 60); this.gens = new Vacanciers(g, this, this.coins); this.terre = this.group.children.filter((c) => c !== this.terrainMesh && c !== this.bouees && c !== this.bateau); this.fonds = new Fonds(g); this.group.add(this.fonds.group, this.fonds.dehors); const engins = new Engins(g, this, { x: PONTON.x, y: PONTON.y, e: this.ponZ + PONTON.n }); this.sea = sea; await Promise.all([this.gens.load(), this.fonds.build(sea.noise, this.uT), engins.build()]); this.sea = undefined!; this.abysse = new Abysse(this.group, g.sky, sea.noise); this.engins = engins; await g.assets.ready(); this.sea = sea; P.step(1 / 60);
   }
 
   /** Le sol : sable sec, sable mouillé, herbe et roche mélangés, avec les reflets du soleil au fond de l'eau. */
@@ -71,22 +79,23 @@ export class Island {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aSol', new THREE.BufferAttribute(w, 2)); geo.setIndex(I); geo.computeVertexNormals();
     const A = this.g.assets, sable = A.mat('dense_sand', { size: 1 }), T = (f: string) => A.mat(f, { size: 1 }).map!, mat = new THREE.MeshStandardMaterial({ map: sable.map, normalMap: sable.normalMap, roughness: 1, normalScale: new THREE.Vector2(0.95, 0.95) });
     mat.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { uHumide: { value: T('damp_beach_sand') }, uHerbe: { value: T('leafy_grass') }, uRoche: { value: T('rock_face_03') }, uBruit: { value: sea.noise }, uT: this.uT });
+      Object.assign(s.uniforms, { uHumide: { value: T('damp_beach_sand') }, uHerbe: { value: T('leafy_grass') }, uRoche: { value: T('rock_face_03') }, uBruit: { value: sea.noise }, uT: this.uT, uSous: this.uSous });
       s.vertexShader = 'attribute vec2 aSol; varying vec2 vSol; varying vec3 vIle; varying float vPlat;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vSol = aSol; vIle = position; vPlat = normal.y;');
-      s.fragmentShader = 'uniform sampler2D uHumide, uHerbe, uRoche, uBruit; uniform float uT; varying vec2 vSol; varying vec3 vIle; varying float vPlat; float mouille = 0., gazon = 0.;\n' + s.fragmentShader.replace('#include <map_fragment>', `
+      s.fragmentShader = 'uniform sampler2D uHumide, uHerbe, uRoche, uBruit; uniform float uT, uSous; varying vec2 vSol; varying vec3 vIle; varying float vPlat; float mouille = 0., gazon = 0.;\n' + s.fragmentShader.replace('#include <map_fragment>', `
         vec2 p = vIle.xz; vec4 br = texture2D(uBruit, p*.021), bf = texture2D(uBruit, p*.13); float tache = br.w*.6 + bf.w*.4;
         vec3 sec = mix(texture2D(map, vMapUv).rgb, texture2D(map, vMapUv.yx*.31 + .37).rgb, .45) / vec3(.295,.218,.126) * vec3(.6,.485,.325) * (.8 + .4*tache);
         vec3 hum = texture2D(uHumide, vMapUv*.8).rgb / vec3(.151,.119,.075) * vec3(.33,.255,.165);
         mouille = smoothstep(.42, .1, vIle.y + (tache-.5)*.22); vec3 col = mix(sec, hum, mouille); col = mix(col, vec3(.5,.45,.34)*(.8+.4*tache), smoothstep(-.3,-2.6, vIle.y)*.7);
         gazon = smoothstep(.35, .62, vSol.x + (tache-.5)*.55); vec3 h1 = texture2D(uHerbe, vMapUv*.8).rgb, h2 = texture2D(uHerbe, vMapUv.yx*.27).rgb; vec3 her = mix(h1, h2, .4) / vec3(.32,.236,.106) * vec3(.115,.155,.045) * (.7 + .6*tache); col = mix(col, her, gazon);
         float pente = smoothstep(.86, .74, vPlat); col = mix(col, texture2D(uRoche, vMapUv*.5).rgb*1.15, pente); gazon = max(gazon, pente);
-        if (vIle.y < .05) { float k1 = texture2D(uBruit, p*.23 + uT*vec2(.021,.013)).b, k2 = texture2D(uBruit, p*.26 - uT*vec2(.017,.019)).b; float ca = min(k1,k2); col *= .92 + 1.7 * ca*ca*sqrt(ca) * smoothstep(.05,-.35, vIle.y) * smoothstep(-5.5,-1.2, vIle.y); }
+        if (vIle.y < .05) { float k1 = texture2D(uBruit, p*.23 + uT*vec2(.021,.013)).b, k2 = texture2D(uBruit, p*.26 - uT*vec2(.017,.019)).b; float ca = min(k1,k2); col *= .92 + 1.7 * ca*ca*sqrt(ca) * smoothstep(.05,-.35, vIle.y) * mix(smoothstep(-5.5,-1.2, vIle.y), 1., uSous); }
         diffuseColor.rgb *= col;`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(1., .42, mouille*(1.-gazon));')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, max(mouille*.55, gazon*.7)));');
     };
-    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = false; this.group.add(m); m.updateMatrixWorld(true); this.group.updateMatrixWorld(true); this.g.physics.staticMesh(m);
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.castShadow = false; this.terrainMesh = m; this.group.add(m); m.updateMatrixWorld(true); this.group.updateMatrixWorld(true); this.solId = this.g.physics.staticMesh(m).handle;
   }
+  private terrainMesh!: THREE.Mesh;
   /** Où pousse l'herbe : derrière la plage, sauf sur l'allée de sable. */
   private herbe(x: number, z: number, d: number) { const sud = z > 0 ? sm(d, 23, 31) : sm(d, 7, 14), al = Math.abs(x - 3 - Math.sin(z * 0.09) * 1.6); return sud * (z > 4 ? sm(al, 1.5, 2.8) : 1); }
 
@@ -115,7 +124,7 @@ export class Island {
     for (const s of [-1, 1]) b.box(pieu, x + 3.02, y - 0.55, e + 2 + s * 0.27, 0.06, 2.6, 0.06); for (let k = 0; k < 6; k++) b.box(bois[1], x + 3.04, y - 0.12 - k * 0.3, e + 2, 0.05, 0.05, 0.54);
     const pied = new THREE.Vector3(ILE.x + x + 3.1, 0.15, ILE.z + e + 2); this.g.things.add({ id: 'assise-echelle', pos: pied, reach: 2.4, sight: false, label: () => (this.on && this.g.player.nage ? 'Monter sur le ponton' : null), use: () => { this.g.sound.splash(); this.g.player.warp(new THREE.Vector3(ILE.x + x + 2.2, y + 0.03, ILE.z + e + 2), -Math.PI / 2); } });
     // Navette pour l'aéroport, amarrée au bout du ponton
-    const k = new Kit(this.g, this.group, { ...ILE, y: 0 }, 'ponton'), bx = x - 4.25, bz = e + 2; this.bateau = bateau(k, bx, 0, bz, Math.PI / 2, 'Air Lagon · Navette'); P.staticBox(bx, 0.5, bz, 2.3, 1.2, 8); for (const s of [-1, 1]) b.box(pieu, x - 2.85, y + 0.55, e + 2 + s * 1.7, 0.16, 1.5, 0.16); b.box(pieu, x - 2.6, y + 1.15, e + 0.25, 0.1, 2.3, 0.1); for (const r of [0, Math.PI]) { k.texte('Navette bateau', x - 2.6, y + 2.1, e + 0.25 + (r ? -0.07 : 0.07), 1.5, 0.3, r, '#1fa7b4', '#ffffff', false); k.texte('Aéroport', x - 2.6, y + 1.8, e + 0.25 + (r ? -0.07 : 0.07), 1.5, 0.24, r, '#f3ead6', '#12405a', false); } b.box(pieu, x - 1.55, y + 0.95, z0 + 0.5, 0.09, 1.9, 0.09); k.texte('Bateau pour l’aéroport', x - 1.55, y + 1.72, z0 + 0.43, 1.7, 0.28, Math.PI, '#f3ead6', '#12405a', false);
+    const k = new Kit(this.g, this.group, { x: 0, y: 0, z: 0 }, 'ponton'), bx = x - 4.25, bz = e + 2; this.bateau = bateau(k, bx, 0, bz, Math.PI / 2, 'Air Lagon · Navette'); P.staticBox(bx, 0.5, bz, 2.3, 1.2, 8); for (const s of [-1, 1]) b.box(pieu, x - 2.85, y + 0.55, e + 2 + s * 1.7, 0.16, 1.5, 0.16); b.box(pieu, x - 2.6, y + 1.15, e + 0.25, 0.1, 2.3, 0.1); for (const r of [0, Math.PI]) { k.texte('Navette bateau', x - 2.6, y + 2.1, e + 0.25 + (r ? -0.07 : 0.07), 1.5, 0.3, r, '#1fa7b4', '#ffffff', false); k.texte('Aéroport', x - 2.6, y + 1.8, e + 0.25 + (r ? -0.07 : 0.07), 1.5, 0.24, r, '#f3ead6', '#12405a', false); } b.box(pieu, x - 1.55, y + 0.95, z0 + 0.5, 0.09, 1.9, 0.09); k.texte('Bateau pour l’aéroport', x - 1.55, y + 1.72, z0 + 0.43, 1.7, 0.28, Math.PI, '#f3ead6', '#12405a', false);
     this.g.things.add({ id: 'navette-bateau', pos: new THREE.Vector3(ILE.x + x - 3.1, y + 0.9, ILE.z + e + 2), reach: 2.4, sight: false, label: () => (this.on && this.g.player.free && !this.g.player.nage && !this.g.player.held ? 'Prendre le bateau pour l’aéroport' : null), use: () => void this.g.vol.part('ile') });
   }
 
@@ -207,12 +216,20 @@ export class Island {
     const g = this.g, p = g.player, S = this.sea, u = S.u.uNage.value as THREE.Vector4, lx = p.pos.x - ILE.x, lz = p.pos.z - ILE.z; S.update(dt, g.sky, g.view.scene.fog as THREE.FogExp2); this.flore.quality = g.view.quality === 'basse' ? 0.55 : 1; this.uT.value = S.t; this.flore.update(dt, g.view.camera);
     const M = new THREE.Matrix4(); this.bouPos.forEach(([x, z, d, f], i) => this.bouees.setMatrixAt(i, M.makeRotationZ(Math.sin(S.t * 1.1 + i) * 0.16).setPosition(x, vague(x, z, S.t, d, f, retard(x, z)) + 0.06, z))); this.bouees.instanceMatrix.needsUpdate = true;
     for (const [i, f] of this.torches.entries()) f.scale.set(1 + Math.sin(S.t * 9 + i) * 0.1, 1 + Math.sin(S.t * 13 + i * 2) * 0.18, 1);
-    const w = this.eau(p.pos.x, p.pos.z), im = w ? Math.max(0, w.y - p.pos.y) : 0, want = p.view ? 0 : sm(im, 0.12, 0.9) * (0.3 + 0.7 * Math.min(1, p.speed / 1.1)); this.remous += (want - this.remous) * (1 - Math.exp(-dt * 4)); this.plouf = Math.max(0, this.plouf - dt * 0.8); u.set(lx, lz, Math.min(1.2, this.remous + this.plouf), Math.min(1, p.speed / 1.6) + this.plouf);
-    const d = rivage(g.view.camera.position.x - ILE.x, g.view.camera.position.z - ILE.z), near = 1 - sm(Math.abs(d), 6, 70), ph = Math.sin(S.t * 0.85 + 1.2) * 0.5 + 0.5; g.sound.mer(0.05 + near * 0.95, ph, dt);
+    const w = this.eau(p.pos.x, p.pos.z), im = w ? Math.max(0, w.y - p.pos.y) : 0, want = p.view || p.ride ? 0 : sm(im, 0.12, 0.9) * (0.3 + 0.7 * Math.min(1, p.speed / 1.1)); this.remous += (want - this.remous) * (1 - Math.exp(-dt * 4)); this.plouf = Math.max(0, this.plouf - dt * 0.8); u.set(lx, lz, Math.min(1.2, this.remous + this.plouf), Math.min(1, p.speed / 1.6) + this.plouf);
+    const d = rivage(g.view.camera.position.x - ILE.x, g.view.camera.position.z - ILE.z), near = 1 - sm(Math.abs(d), 6, 70), ph = Math.sin(S.t * 0.85 + 1.2) * 0.5 + 0.5; this.sousLEau(dt); g.sound.mer(this.abysse.on ? 0 : 0.05 + near * 0.95, ph, dt);
     this.hotel.update(dt); if (!live) return; for (const p of this.hotel.portes) p.update(dt); g.house.rideaux(dt); this.gens.update(dt);
     const B = this.ballon; if (B && !B.held) { const o = B.obj.position, e = this.eau(o.x, o.z), k = e ? THREE.MathUtils.clamp((e.y - o.y) / 0.2, 0, 1) : 0; if (k > 0) { const l = B.body.linvel(), f = 1 - dt * 2.2; B.body.setLinvel({ x: l.x * f, y: (l.y + k * 26 * dt) * (1 - dt * 3), z: l.z * f }, true); } } // il flotte
     if (p.nage) { g.needs.add('plaisir', dt * 0.35); g.needs.add('energie', -dt * 0.05); g.needs.add('hygiene', dt * 0.1); this.trempe = 1; } else if (p.state === 'sit' || p.state === 'lie') g.needs.add('plaisir', dt * 0.4); else if (d < 34) g.needs.add('plaisir', dt * 0.12);
     if (im > 0.05 && !p.nage && p.speed > 0.4 && (this.stepT -= dt * p.speed) < 0) { this.stepT = 0.75; g.sound.splash(); }
+  }
+  /** Position gardée dans la sauvegarde : laissé au large, le joueur reprend au bout du ponton. */
+  repli(p: THREE.Vector3) { const q = this.engins?.ponton; return q && rivage(p.x - ILE.x, p.z - ILE.z) < -44 ? new THREE.Vector3(ILE.x + q.x, q.y + 0.05, ILE.z + q.e + 2) : p; }
+  /** Passe d'un monde à l'autre quand la caméra traverse la surface. */
+  private sousLEau(dt: number) {
+    const g = this.g, cam = g.view.camera, x = cam.position.x - ILE.x, z = cam.position.z - ILE.z, S = this.sea, E = this.engins!, sub = E.mien === E.sub, prof = sub ? mer(x, z, S.t) - cam.position.y : -1, basse = g.view.quality === 'basse', was = this.abysse.on, on = this.abysse.update(cam, prof, S.t, S.u.uLum.value as THREE.Color, g.view.scene, g.view.gl, basse, Math.min(0, g.player.pos.y)); this.uSous.value = MARIN.uCau.value = on ? 1 : 0; if (on) MARIN.uCau.value = 1.7 * sm(g.sky.sunDir.y, 0, 0.3);
+    if (on !== was) { S.mesh.visible = !on; for (const o of this.terre) { if (o === S.mesh) continue; if (on) { o.userData.vu = o.visible; o.visible = false; } else o.visible = o.userData.vu ?? true; } (g.view.scene.fog as THREE.FogExp2).density = 0.00105; } S.suis(x, z); if (on) S.cache(); this.monde.visible = !on || Math.hypot(x - PONTON.x, z - this.ponZ - PONTON.n) < 75;
+    this.fonds.update(dt, new THREE.Vector3(x, cam.position.y, z), on, E.ici, E.mien?.v ?? 0, E.mien?.yaw ?? 0, basse, (a, b) => mer(a, b, S.t)); this.fonds.plouf.forEach((v, i) => { const p = this.fonds.dauphin(i); if (v && Math.hypot(p.x - x, p.z - z) < 90 && !on) { E.gerbe(p); if (Math.hypot(p.x - x, p.z - z) < 35) g.sound.splash(); } });
   }
   private plouf = 0;
   /** Entrée dans l'eau après un saut. */

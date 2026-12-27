@@ -22,7 +22,7 @@ export class Hud {
   toast(t: string) { const e = el('toast', this.toasts); e.textContent = t; setTimeout(() => e.classList.add('out'), 3600); setTimeout(() => e.remove(), 4200); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove(); }
   hint(t: string) { if (performance.now() - this.lastHint > 6000) { this.lastHint = performance.now(); this.toast(t); } }
   setPlace(t: string) { if (this.place.textContent !== t) { this.place.textContent = t; this.place.classList.remove('pop'); void this.place.offsetWidth; this.place.classList.add('pop'); } }
-  setKeys(k: [string, string][]) { const h = k.map(([a, b]) => `<span><kbd>${a}</kbd>${b}</span>`).join(''); if (h !== this.keyText) this.keys.innerHTML = this.keyText = h; }
+  setKeys(k: [string, string][]) { const h = k.map(([a, b]) => `<span><kbd>${a}</kbd>${b}</span>`).join(''); if (h !== this.keyText) { this.keys.innerHTML = this.keyText = h; this.meter.style.setProperty('--touches', Math.max(0, this.keys.offsetHeight - 26) + 'px'); } }
   /** Le point au centre : il s'agrandit quand on vise quelque chose d'utilisable. */
   setAim(on: boolean) { this.dot.classList.toggle('hit', on); }
   bubble(who: { char: { headPos(): THREE.Vector3 }; hidden: boolean; p: { name: string }; mem: { talks: number } }, t: string) {

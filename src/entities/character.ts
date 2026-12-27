@@ -215,7 +215,7 @@ export class Character {
     this.mixer.update(dt);
     this.lift = this.offset + (this.uWear.value ? this.heel : 0); b.position.y += this.lift;
     this.root.updateMatrixWorld(true);
-    if (this.nage && this.nage.k > 0.01) this.brasse(this.nage); this.gaze(dt); if (this.pedals) this.stretch();
+    if (this.nage && this.nage.k > 0.01) this.brasse(this.nage); this.gaze(dt); if (this.pedals) this.stretch(); if (this.selle) this.cheval();
     // Assise, la joueuse a les mains trop basses pour ses cuisses : on les pose dessus.
     this.lapW += ((this.look?.avatar === 'Female_Perso' && this.current === 'sit_chair_idle_neutral_01' ? 1 : 0) - this.lapW) * (1 - Math.exp(-dt * 6));
     if (this.lapW > 0.01) for (const s of ['r', 'l'] as const) if (this.reachW[s] < 0.5) { const S = s === 'r' ? 'R' : 'L'; this.ik(S, this.joint(`Bip01_${S}_Hand`).add(new THREE.Vector3(s === 'r' ? -0.012 : 0.012, s === 'r' ? 0.035 : 0.07, 0.12).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()))), this.lapW); }
@@ -237,6 +237,13 @@ export class Character {
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion())), turn = (a: number) => new THREE.Quaternion().setFromAxisAngle(right, a);
     for (const s of ['L', 'R']) { const th = this.bones[`Bip01_${s}_Thigh`], ca = this.bones[`Bip01_${s}_Calf`]; this.spin(th, turn(-0.2)); this.spin(ca, turn(-0.72)); }
   }
+  /** À califourchon (jet-ski) : cuisses écartées, buste vers l'avant. */
+  selle = false;
+  private cheval() {
+    const wq = this.body.getWorldQuaternion(new THREE.Quaternion()), axe = (x: number, y: number, z: number, a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z).applyQuaternion(wq), a);
+    const dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(wq), h = this.joint('Bip01_Pelvis'); for (const [s, e] of [['L', 1], ['R', -1]] as const) { const f = this.bones[`Bip01_${s}_Foot`]; this.membre(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, h.clone().add(dir(e * 0.35, -0.4, 0.27)), 1, dir(e * 0.75, 0.5, 1)); const t = this.joint(`Bip01_${s}_Toe0`).sub(this.joint(`Bip01_${s}_Foot`)).normalize(); this.spin(f, new THREE.Quaternion().setFromUnitVectors(t, dir(e * 0.12, -0.42, 1).normalize())); }
+    this.spin(this.bones['Bip01_Spine'], axe(1, 0, 0, 0.32)); this.spin(this.bones['Bip01_Neck'], axe(1, 0, 0, -0.26));
+  }
   private gaze(dt: number) {
     const head = this.bones['Bip01_Head'], neck = this.bones['Bip01_Neck']; let ty = 0, tp = 0;
     if (this.lookAt) {
@@ -255,10 +262,12 @@ export class Character {
     bone.quaternion.copy(pw.invert().multiply(q).multiply(w)); bone.updateMatrixWorld(true);
   }
   /** Le bras va chercher un point précis (cinématique inverse à deux os). */
-  private ik(side: 'R' | 'L', target: THREE.Vector3, w: number) {
-    const up = this.bones[`Bip01_${side}_UpperArm`], fo = this.bones[`Bip01_${side}_Forearm`], ha = this.bones[`Bip01_${side}_Hand`], P = (o: THREE.Object3D) => V().setFromMatrixPosition(o.matrixWorld);
+  private ik(side: 'R' | 'L', target: THREE.Vector3, w: number) { this.membre(`${side}_UpperArm`, `${side}_Forearm`, `${side}_Hand`, target, w, new THREE.Vector3(side === 'R' ? -0.45 : 0.45, -1, -0.35).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()))); }
+  /** Bras ou jambe : hint = de quel côté plie l'articulation. */
+  private membre(b0: string, b1: string, b2: string, target: THREE.Vector3, w: number, hint: THREE.Vector3) {
+    const up = this.bones['Bip01_' + b0], fo = this.bones['Bip01_' + b1], ha = this.bones['Bip01_' + b2], P = (o: THREE.Object3D) => V().setFromMatrixPosition(o.matrixWorld);
     const a = P(up), h0 = P(ha), t = h0.clone().lerp(target, w), l1 = a.distanceTo(P(fo)), l2 = P(fo).distanceTo(h0), dist = THREE.MathUtils.clamp(a.distanceTo(t), 0.12, (l1 + l2) * 0.995), dir = t.clone().sub(a).normalize();
-    const q = this.body.getWorldQuaternion(new THREE.Quaternion()), hint = new THREE.Vector3(side === 'R' ? -0.45 : 0.45, -1, -0.35).applyQuaternion(q), pole = hint.sub(dir.clone().multiplyScalar(hint.dot(dir))).normalize();
+    const pole = hint.clone().sub(dir.clone().multiplyScalar(hint.dot(dir))).normalize();
     const c = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist), s = Math.sqrt(Math.max(0, 1 - c * c)), elbow = a.clone().addScaledVector(dir, l1 * c).addScaledVector(pole, l1 * s), end = a.clone().addScaledVector(dir, dist);
     this.spin(up, new THREE.Quaternion().setFromUnitVectors(P(fo).sub(a).normalize(), elbow.clone().sub(a).normalize()));
     const e = P(fo); this.spin(fo, new THREE.Quaternion().setFromUnitVectors(P(ha).sub(e).normalize(), end.sub(e).normalize()));

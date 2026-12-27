@@ -21,6 +21,28 @@
   - « Old Rowboat », de TooManyDemons : https://sketchfab.com/3d-models/9922d5678af84adeb1c9b479856446ca
   - « Surfboard / Tabla de surf », de jose908abt : https://sketchfab.com/3d-models/91185ba35ece4a3792bbda7a205c830a
   - « Beach Ball (Free Download) », de Riku_Tatsu : https://sketchfab.com/3d-models/c915a99e9bae4dbe8dd7be3215e19ba0
+- Jet-ski, épave, avion coulé, poissons et animaux marins, coraux et objets du fond : modèles de Sketchfab trouvés par Objaverse, allégés, licence CC BY 4.0 :
+  - « 2012 Sea-Doo GTI SE 130 », de BoatUS Foundation : https://sketchfab.com/3d-models/d7b3e903d7dc43a694720bd347f4fadf
+  - « Shipwreck Antelope », de 3DShipwrecks : https://sketchfab.com/3d-models/5e446d3ec136441babcb4d135023bb64
+  - « Sunken plane in the Morrison Quarry », de Christian Rémillard : https://sketchfab.com/3d-models/4afaf7f755dd41d2963dc6bdcf79c6b5
+  - « Model 46A - Green sea turtle with shark bite », de DigitalLife3D : https://sketchfab.com/3d-models/79d10dc4aa45412ca40f7cf6f099230c
+  - « Model 9A - Blacktip Shark », de DigitalLife3D : https://sketchfab.com/3d-models/3bdfcf9c47134d4b9dc9888963622be9
+  - « Model 61A - Bottlenose Dolphin », de DigitalLife3D : https://sketchfab.com/3d-models/2ec20f15b08c4c2fb16e4df5d837b893
+  - « Animated Swimming Tropical Fish School Loop », de LasquetiSpice : https://sketchfab.com/3d-models/62ccf83b35c744d7b5ffb7be80d4ea99
+  - « coral fish », de polyplant3d : https://sketchfab.com/3d-models/ea8d002da75a4dd09658b962722279c5
+  - « Copperband Butterflyfish », de Dsanchez13 : https://sketchfab.com/3d-models/f96d04dc6ccb4fe4861622ea24fae361
+  - « Barracuda Fish », de BlueMesh : https://sketchfab.com/3d-models/d67b17fefee840a7a120058e1181bcab
+  - « Manta », de Tasuku_Minoura : https://sketchfab.com/3d-models/17d7b1b8435c4f2391527934c8709616
+  - « 3D Guam Coral », de indievdb : https://sketchfab.com/3d-models/a757e3a14a104c84a81fb8ebb4b2d69c
+  - « Pavona Coral », de CaptainObvious : https://sketchfab.com/3d-models/56651863b1a34eaa9f9255716ca7a2df
+  - « Barrel Sponge - Xestospongia testudinaria », de jordanmakesmaps : https://sketchfab.com/3d-models/6e42a8bd6a5245a3a3fe6a1248045e4d
+  - « Coral Piece », de Sharon Kunne : https://sketchfab.com/3d-models/bd879158d2c9496fa40eb9a8fd8e75f8
+  - « Spined Sea Coral », de RubaQewar : https://sketchfab.com/3d-models/2019f2f957174d27b8f7bc0ec7b47f13
+  - « Starfish », de kodai100 : https://sketchfab.com/3d-models/10d31cb05a1844bb89e83ec0827196d9
+  - « Claret Tall Seaweed », de Ben Laret : https://sketchfab.com/3d-models/6a07131b52b34d8992861d3c3ba82a29
+  - « Gauloise 4 Amphora », de Opus Poly : https://sketchfab.com/3d-models/a58c123e2c6d4184973d1eafbdb4e109
+  - « Sunken Treasure Chest », de creepeecheesee : https://sketchfab.com/3d-models/fec8bf0273ff4b0eb149cd6a4521ef44
+  - « anchor on the sea floor », de esdalex115 : https://sketchfab.com/3d-models/709824b6dbf64cce8d3833a89b27d0e7
 - Vêtements et chaussures : modélisés pour le projet (scripts locaux et simulation de tissu dans Blender). Pieds des sandales et des talons : MakeHuman, licence CC0. Torse et pieds nus du short de bain : volume obtenu avec TripoSG (licence MIT), retravaillé pour le projet. Les logos Nike, Essentials et Arena appartiennent à leurs marques, sans lien avec le projet ; `MARQUES` dans `src/entities/habits.ts` les retire tous.
 - Police de l'accueil : Cormorant (https://github.com/CatharsisFonts/Cormorant), licence SIL OFL 1.1. Image de l'accueil : créée pour le projet avec ChatGPT.
 - Écriture du tableau, des copies et de l'agenda : Patrick Hand (Patrick Wagesreiter) et Caveat (Pablo Impallari), licence SIL OFL 1.1, fichiers venant de Fontsource.

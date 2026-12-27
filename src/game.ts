@@ -101,7 +101,7 @@ export class Game {
   /** « Mardi, 21:00 » */
   get when() { const m = Math.floor(this.clock.minutes); return `${this.clock.dayName}, ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
   play() { const first = this.mode === 'title'; this.mode = 'play'; this.menu.show(false); this.hud.show(true); this.sound.start(); this.input.enabled = true; this.input.lock(); this.view.canvas.focus(); if (first && this.player.state === 'lie') this.hud.toast('Bonjour ! Avance pour sortir du lit.'); }
-  pause() { this.mode = 'pause'; this.sound.engine(0, 0); this.sound.skid(0); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.surIle(!!this.loin); this.menu.show(true, true, this.when); this.hud.show(false); this.save(); }
+  pause() { this.mode = 'pause'; this.sound.engine(0, 0); this.sound.skid(0); this.sound.embruns(0); this.sound.sousMarin(0); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.surIle(!!this.loin); this.menu.show(true, true, this.when); this.hud.show(false); this.save(); }
   /** at, face, cam : où l'on se tient, où l'on regarde, côté de la caméra (par défaut : ta chambre). */
   openWardrobe(at = this.house.bed.front, face = -Math.PI / 2 - 0.35, cam = -Math.PI / 2 - 0.2) { this.robe(false); this.mode = 'wardrobe'; this.player.stand(); this.input.enabled = false; this.input.unlock(); this.player.orbit = true; this.player.vel.set(0, 0, 0); this.player.warp(at, face); this.player.camYaw = cam; this.player.camPitch = 0.1; this.player.char.play('idle_breathe_01'); this.menu.wardrobe(true, this.look); this.hud.show(false); }
   closeWardrobe() { this.menu.wardrobe(false); this.player.orbit = false; this.save(); this.mode = 'title'; this.play(); }
@@ -173,7 +173,7 @@ export class Game {
     this.frame++; const live = this.mode === 'play' || force, p = this.player;
     if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, { ...(p.running ? { energie: 3 } : {}), ...(this.loin ? { faim: 0, vessie: 0, hygiene: 0 } : {}) }); this.restock(); if (this.loin) { this.school.conge(); if (this.ile.on) this.hud.money('', false); } else { this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.agenda.update(dt); } this.controls(); }
     if (this.mode === 'title') { this.yaw += dt; }
-    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin; if (ville) this.cars.update(dt); p.update(dt); if (ville) { this.jobs.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } this.physics.step(dt); this.things.update(dt, p.pos); }
+    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin; if (ville) this.cars.update(dt); else if (live && this.ile.on) this.ile.engins?.update(dt); p.update(dt); if (ville) { this.jobs.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } this.physics.step(dt); this.things.update(dt, p.pos); }
     p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, this.house.bath.on ? 0.09 : p.pos.y);
     if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
     const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
@@ -198,7 +198,7 @@ export class Game {
       if (long) { this.press = null; p.take(P.lift); } else if (!I.is('Mouse0', 'KeyE')) { this.press = null; P.tap.use(); }
     }
     else if (this.house.washing && (I.hit('Mouse0') || I.hit('KeyE'))) p.hurry();
-    else if (p.ride) { if (I.hit('KeyE')) this.cars.leave(); }
+    else if (p.ride) { if (I.hit('KeyE')) p.pilote?.leave(); }
     else if (I.hit('Mouse2') && p.held) p.drop(true);
     else if ((I.hit('Mouse0') || I.hit('KeyE')) && !p.held && this.target?.on && p.free && !this.target.on.held && !this.target.on.eaten) this.press = { mouse: I.hit('Mouse0'), at: performance.now(), t: 0, tap: this.target, lift: this.target.on };
     else if ((I.hit('Mouse0') || I.hit('KeyE')) && !this.target && heavy) p.take(heavy);
@@ -207,7 +207,7 @@ export class Game {
     if (I.hit('KeyF')) { if (p.state === 'lie') this.sleep(); else this.useHeld(); }
     if (I.hitRaw('Escape') && this.mode === 'play') this.pause();
     const k: [string, string][] = []; const h = p.held;
-    if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') { if (!p.retenu) k.push(['E', 'Se lever']); } else if (p.ride) k.push(['Espace', 'Frein à main'], ['H', 'Klaxon'], ['E', 'Sortir']);
+    if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') { if (!p.retenu) k.push(['E', 'Se lever']); } else if (p.ride) k.push(...(p.pilote?.touches ?? []));
     else if (this.house.washing) k.push(['E', 'Sortir de la douche']);
     else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.id === 'classeur') k.push(['F', 'Ouvrir l’agenda']); if (h.id.startsWith('colis-')) k.push(['F', 'Lire l’étiquette']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
   }
@@ -223,7 +223,7 @@ export class Game {
   /** Taille (en mètres) de la zone à viser autour de chaque chose. */
   private aimSize(t: Interactable) {
     const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
-    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-') || id.startsWith('engin-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
     return 0.22;
   }
 
@@ -239,7 +239,7 @@ export class Game {
 
   // ---------- Sauvegarde ----------
   save() {
-    if (this.noSave || this.mode === 'title') return; const p = this.player, out = p.safePos;
+    if (this.noSave || this.mode === 'title') return; const p = this.player, out = this.ile.on ? this.ile.repli(p.safePos) : p.safePos;
     Save.write({ v: 3, ile: this.ile.on || undefined, voyage: this.vol.data, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
   }
   private load(s: SaveData) {

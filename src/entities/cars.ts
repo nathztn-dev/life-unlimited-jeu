@@ -4,6 +4,7 @@ import { G, groups, RAPIER } from '../core/physics';
 import { wrap } from './character';
 import type { Game } from '../game';
 import type { Item } from '../world/things';
+import type { Pilote } from './engins';
 
 type Spec = {
   id: string; label: string; model: string; scale: number;
@@ -100,16 +101,17 @@ export class Car {
 let round: THREE.CanvasTexture | null = null;
 function dot() { if (round) return round; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return (round = new THREE.CanvasTexture(c)); }
 
-export class Cars {
+export class Cars implements Pilote {
+  touches: [string, string][] = [['Espace', 'Frein à main'], ['H', 'Klaxon'], ['E', 'Sortir']];
   list: Car[]; mine: Car | null = null; jolt = 0; private beam = new THREE.SpotLight('#ffeccb', 0, 38, 0.55, 0.7, 1.3); /** Qualité basse : simple tache de lumière sur la route. */ private pool!: THREE.Mesh; private low = false; private rest = 0; private last = 0; private inside = false; private dist = 5; private shout = 0;
   constructor(private g: Game) {
     this.list = SPECS.map((s) => new Car(g, s)); g.view.scene.add(this.beam, this.beam.target);
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d')!, im = x.createImageData(64, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const v = 1 - j / 127, w = 0.22 + v * 0.75, u = Math.abs(i / 31.5 - 1) / w, k = Math.max(0, 1 - u * u) ** 2 * Math.min(1, v * 7) * (1 - v) ** 2; im.data.set([255, 232, 196, 255 * k], (j * 64 + i) * 4); } x.putImageData(im, 0, 0); const geo = new THREE.PlaneGeometry(7, 16); geo.rotateX(-Math.PI / 2); geo.rotateY(Math.PI); geo.translate(0, 0, 8); const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; this.pool = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tx, transparent: true, opacity: 0.09, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); this.pool.visible = false; g.view.scene.add(this.pool);
     for (const c of this.list) for (const [i, p] of c.handle.entries()) g.things.add({ id: `voiture-${c.s.id}${i}`, pos: p, reach: 1.9, sight: false, label: () => (g.player.free && !g.player.held ? 'Conduire ' + c.s.label : null), use: () => this.enter(c) });
   }
-  enter(c: Car) { this.mine = c; this.g.player.drive(); this.g.player.camYaw = c.yaw + Math.PI; this.g.player.camPitch = 0.22; this.last = c.yaw; this.rest = 9; this.g.sound.door(false); this.seat(c); this.g.hud.toast('Z pour avancer, S pour freiner ou reculer. Molette : vue du conducteur.'); }
-  leave() {
-    const c = this.mine; if (!c) return; if (Math.abs(c.v) > 1.5) { this.g.hud.hint('Arrête-toi d’abord.'); return; }
+  enter(c: Car) { this.mine = c; this.g.player.drive(this); this.g.player.camYaw = c.yaw + Math.PI; this.g.player.camPitch = 0.22; this.last = c.yaw; this.rest = 9; this.g.sound.door(false); this.seat(c); this.g.hud.toast('Z pour avancer, S pour freiner ou reculer. Molette : vue du conducteur.'); }
+  leave(force = false) {
+    const c = this.mine; if (!c) return; if (!force && Math.abs(c.v) > 1.5) { this.g.hud.hint('Arrête-toi d’abord.'); return; }
     this.mine = null; c.v = 0; this.g.player.alight(this.exit(c)); this.g.player.camYaw = c.yaw + Math.PI; this.g.sound.engine(0, 0); this.g.sound.door(false); this.g.hud.speed(null); this.beam.intensity = 0;
   }
   /** Endroit libre à côté de la voiture : portière gauche, puis droite, derrière, devant. */

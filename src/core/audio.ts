@@ -62,6 +62,14 @@ export class Sound {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime; if (!this.jet) { if (!gaz) return; const [souffle, f] = this.loop('bandpass', 700, 0), [grave] = this.loop('lowpass', 150, 0), o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; g.gain.value = 0; o.connect(g).connect(this.master); o.start(); this.jet = { souffle, grave, f, o, g }; }
     const j = this.jet; j.souffle.gain.setTargetAtTime(gaz * 0.045 + air * 0.05, t, 0.5); j.f.frequency.setTargetAtTime(420 + gaz * 500 + air * 260, t, 0.6); j.grave.gain.setTargetAtTime(gaz * 0.3, t, 0.5); j.o.frequency.setTargetAtTime(260 + gaz * 620, t, 0.8); j.g.gain.setTargetAtTime(gaz * 0.007, t, 0.6);
   }
+  private gerbe?: GainNode; private fond?: { g: GainNode; m: GainNode; o: OscillatorNode };
+  /** Eau projetée par le jet-ski (0 à 1). */
+  embruns(v: number) { if (!this.ctx) return; if (!this.gerbe) { if (!v) return; [this.gerbe] = this.loop('bandpass', 1900, 0); } this.gerbe.gain.setTargetAtTime(v * 0.16, this.ctx.currentTime, 0.1); }
+  /** Sous-marin : grondement sourd de l'eau et ronron électrique (0 = dehors). */
+  sousMarin(v: number, dessous = false) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime; if (!this.fond) { if (!v) return; const [g] = this.loop('lowpass', 210, 0), o = c.createOscillator(), m = c.createGain(); o.type = 'triangle'; m.gain.value = 0; o.connect(m).connect(this.master); o.start(); this.fond = { g, m, o }; }
+    this.fond.g.gain.setTargetAtTime(dessous ? 0.12 + v * 0.1 : v * 0.05, t, 0.4); this.fond.o.frequency.setTargetAtTime(62 + v * 58, t, 0.4); this.fond.m.gain.setTargetAtTime(v ? 0.006 + v * 0.02 : 0, t, 0.3); if (dessous && Math.random() < 0.02) for (let i = 0; i < 3; i++) this.tone(420 + Math.random() * 500, 0.09, 0.012, 'sine', 900 + Math.random() * 500, i * 0.09);
+  }
   skid(v: number) { if (!this.ctx) return; if (!this.tyres) { if (!v) return; [this.tyres] = this.loop('bandpass', 1500, 0); } this.tyres.gain.setTargetAtTime(v * 0.1, this.ctx.currentTime, 0.07); }
   horn(k = 1) { for (const f of [392, 494]) { this.tone(f * k, 0.5, 0.1, 'sawtooth'); this.tone(f * k * 2, 0.45, 0.02, 'square'); } }
   beep() { this.tone(1760, 0.07, 0.05, 'square', 1760); }

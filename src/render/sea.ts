@@ -1,7 +1,7 @@
 // La mer : vagues qui arrivent sur la plage, écume, transparence près du bord, reflets du ciel et du soleil.
 import * as THREE from 'three';
 import type { Sky } from './sky';
-import { retard, rivage, sol, VAGUE_GLSL, ZONE } from '../world/relief';
+import { HOULE_GLSL, horsZone, retard, rivage, sol, VAGUE_GLSL, ZONE } from '../world/relief';
 
 let MOTIFS: THREE.DataTexture | null = null;
 /** Petite image répétable : relief fin de l'eau (rouge, vert), écume en réseau (bleu), grain (alpha). Fabriquée une seule fois. */
@@ -19,6 +19,8 @@ function dessine() {
   const t = new THREE.DataTexture(d, N, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
+/** Demi-côté du carré de houle (m). */
+const DEMI = 90;
 export class Sea {
   mesh: THREE.Mesh; t = 0; noise = motifs();
   u: Record<string, THREE.IUniform>;
@@ -26,16 +28,35 @@ export class Sea {
     const s = sky.uniforms; this.u = {
       uT: { value: 0 }, uBruit: { value: this.noise }, sunDir: s.sunDir, zenith: s.zenith, horizon: s.horizon, sunCol: s.sunCol, night: s.night,
       uLum: { value: new THREE.Color() }, uBrume: { value: new THREE.Color() }, uDens: { value: 0.001 }, /** x, z du nageur, force des remous, vitesse */ uNage: { value: new THREE.Vector4(0, 0, 0, 0) },
+      /** Carré de houle qui suit la caméra au large : x, z, demi-côté */ uCarre: { value: new THREE.Vector3(0, 0, 0) }, /** Bulle du sous-marin : l'eau n'y entre pas (x, y, z, rayon) */ uBulle: { value: new THREE.Vector4(0, 0, 0, 0) }, /** Intérieur des jet-skis : pas d'eau dedans (x, z, sinus, cosinus de la direction) */ uCoques: { value: [new THREE.Vector4(), new THREE.Vector4()] },
     };
-    const mat = new THREE.ShaderMaterial({
-      uniforms: this.u, transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    const mat = (large: boolean) => new THREE.ShaderMaterial({
+      defines: large ? { LARGE: 1 } : {}, uniforms: this.u, transparent: true, depthWrite: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       vertexShader: /* glsl */ `
-        attribute vec3 aRive; varying vec3 vW; varying vec2 vL; varying vec3 vR; varying float vH; uniform float uT; ${VAGUE_GLSL}
-        void main(){ vec3 p = position; vR = aRive; vL = p.xz; float loin = smoothstep(134., 118., max(abs(p.x), abs(p.z-10.)));
-          vH = vague(p.xz, uT, aRive.x, aRive.y, aRive.z) * loin; p.y += vH; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+        
+        #ifndef LARGE
+        attribute vec3 aRive;
+        #endif
+        varying vec3 vW; varying vec2 vL; varying vec3 vR; varying float vH; uniform float uT; uniform vec3 uCarre; ${VAGUE_GLSL} ${HOULE_GLSL}
+        void main(){ vec3 p = position;
+          #ifdef LARGE
+          p.xz += uCarre.xy; vR = vec3(-150., -9., 0.); vL = p.xz; float h = max(abs(p.x) - ${ZONE.x1.toFixed(1)}, abs(p.z - ${((ZONE.z0 + ZONE.z1) / 2).toFixed(1)}) - ${((ZONE.z1 - ZONE.z0) / 2).toFixed(1)}), b = max(abs(position.x), abs(position.z));
+          vH = houle(p.xz, uT) * smoothstep(2., 38., h) * smoothstep(uCarre.z, uCarre.z*.72, b); p.y += vH; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; return;
+          #else
+          vR = aRive; vL = p.xz; float loin = smoothstep(134., 118., max(abs(p.x), abs(p.z-10.)));
+          vH = vague(p.xz, uT, aRive.x, aRive.y, aRive.z) * loin; p.y += vH; vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
+          #endif
+        }`,
       fragmentShader: /* glsl */ `
-        varying vec3 vW; varying vec2 vL; varying vec3 vR; varying float vH; uniform float uT, uDens, night; uniform sampler2D uBruit; uniform vec3 sunDir, zenith, horizon, sunCol, uLum, uBrume; uniform vec4 uNage; ${VAGUE_GLSL}
+        varying vec3 vW; varying vec2 vL; varying vec3 vR; varying float vH; uniform float uT, uDens, night; uniform sampler2D uBruit; uniform vec3 sunDir, zenith, horizon, sunCol, uLum, uBrume; uniform vec4 uNage, uBulle, uCoques[2]; uniform vec3 uCarre; ${VAGUE_GLSL}
         void main(){
+          if (length(vW - uBulle.xyz) < uBulle.w) discard;
+          for (int i = 0; i < 2; i++) { vec2 q = vW.xz - uCoques[i].xy; float av = q.x*uCoques[i].z + q.y*uCoques[i].w, co = abs(q.x*uCoques[i].w - q.y*uCoques[i].z); if (av > -1.42 && av < 1.25 && co < .5 - .32*smoothstep(.5, 1.25, av)) discard; }
+          #ifdef LARGE
+          if (max(abs(vL.x) - ${ZONE.x1.toFixed(1)}, abs(vL.y - ${((ZONE.z0 + ZONE.z1) / 2).toFixed(1)}) - ${((ZONE.z1 - ZONE.z0) / 2).toFixed(1)}) < 0.) discard;
+          #else
+          if (vR.x < -199. && max(abs(vL.x - uCarre.x), abs(vL.y - uCarre.y)) < uCarre.z - 2.) discard;
+          #endif
           vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist; vec2 p = vL; float d = vR.x, fond = vR.y, prof = max(0., vH - fond);
           // Pente des vagues + relief fin à trois échelles (il s'aplatit au loin, sinon ça scintille)
           vec2 g = vec2(dFdx(vH), dFdy(vH)); vec2 px = dFdx(p), py = dFdy(p); float det = px.x*py.y - px.y*py.x; vec2 pente = abs(det) > 1e-9 ? vec2(g.x*py.y - g.y*px.y, g.y*px.x - g.x*py.x) / det : vec2(0.);
@@ -60,8 +81,13 @@ export class Sea {
           #include <colorspace_fragment>
         }`,
     });
-    this.mesh = new THREE.Mesh(this.grid(), mat); this.mesh.renderOrder = 4; this.mesh.frustumCulled = false; parent.add(this.mesh);
+    this.mesh = new THREE.Mesh(this.grid(), mat(false)); this.mesh.renderOrder = 4; this.mesh.frustumCulled = false; parent.add(this.mesh);
+    // Au large, un carré de vraies vagues suit la caméra (le reste de la mer y est plat)
+    const c = new THREE.PlaneGeometry(DEMI * 2, DEMI * 2, DEMI, DEMI); c.rotateX(-Math.PI / 2); this.carre = new THREE.Mesh(c, mat(true)); this.carre.renderOrder = 4; this.carre.frustumCulled = false; this.carre.visible = false; parent.add(this.carre);
   }
+  private carre: THREE.Mesh; cache() { this.carre.visible = false; }
+  /** Place le carré de houle (repère de l'île). */
+  suis(x: number, z: number) { const v = horsZone(x, z) > -DEMI * 0.8, u = this.u.uCarre.value as THREE.Vector3; this.carre.visible = v; if (v) u.set(Math.round(x / 2) * 2, Math.round(z / 2) * 2, DEMI); else u.set(0, 0, 0); }
 
   /** Maillage fin autour de l'île (sauf au milieu des terres), puis de grands carrés jusqu'à l'horizon. */
   private grid() {

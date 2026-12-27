@@ -5,6 +5,7 @@ import { G, groups, RAPIER } from '../core/physics';
 import type { Game } from '../game';
 import type { Item } from '../world/things';
 import { GROUND } from '../world/street';
+import type { Pilote } from './engins';
 
 type State = 'free' | 'sit' | 'lie' | 'busy' | 'drive';
 export class Player {
@@ -23,11 +24,13 @@ export class Player {
   hurry() { if (this.state === 'busy') this.busyT = 0; }
   /** Au volant : la voiture décide de la position. */
   ride: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
+  /** Ce qu'on conduit. */ pilote: Pilote | null = null;
   /** En train de nager. */
   nage = false; private nk = 0; private go = 0; private nt = 0; private crie = 0;
-  drive() { this.drop(); this.exit.copy(this.pos); this.state = 'drive'; this.vel.set(0, 0, 0); this.col.setEnabled(false); this.char.play('sit_chair_idle_neutral_01', 0); this.char.pedals = true; }
+  drive(quoi: Pilote) { this.pilote = quoi; this.nage = false; this.drop(); this.exit.copy(this.pos); this.state = 'drive'; this.vel.set(0, 0, 0); this.col.setEnabled(false); this.char.play('sit_chair_idle_neutral_01', 0); this.char.pedals = true; }
   exitTo(p: THREE.Vector3) { this.exit.copy(p); }
-  alight(p: THREE.Vector3) { this.ride = null; this.char.pedals = false; this.char.reach.r = this.char.reach.l = null; this.char.opacity(1); this.leave(p); if (this.zoom < 0.62) this.zoom = 0.8; }
+  /** Descend du véhicule ; eau : dans la mer, à la hauteur donnée. */
+  alight(p: THREE.Vector3, eau = false) { this.ride = this.pilote = null; this.char.pedals = false; this.char.reach.r = this.char.reach.l = null; this.char.opacity(1); if (eau) { this.col.setEnabled(true); this.state = 'free'; this.warp(p); this.char.play('idle_breathe_01', 0.12); } else this.leave(p); if (this.zoom < 0.62) this.zoom = 0.8; }
   /** Où l'on se retrouvera en se levant. */
   get safePos() { return this.free ? this.pos : this.state === 'busy' ? this.pos : this.exit; }
   get free() { return this.state === 'free'; }
@@ -67,7 +70,7 @@ export class Player {
   /** Remet le personnage debout tout de suite, quoi qu'il fasse. */
   /** Immobile, sans lâcher ce qu'on tient (lire l'agenda). */
   freeze(on: boolean) { if (on) { this.state = 'busy'; this.busyT = 1e9; this.busyDone = () => {}; this.vel.set(0, 0, 0); this.char.play('idle_breathe_01', 0.3); } else if (this.state === 'busy') { this.state = 'free'; this.busyT = 0; } }
-  stand() { if (this.state === 'drive') this.g.cars.leave(); this.drop(); this.state = 'free'; this.busyT = 0; this.col.setEnabled(true); }
+  stand() { if (this.state === 'drive') this.pilote?.leave(true); this.drop(); this.state = 'free'; this.busyT = 0; this.col.setEnabled(true); }
   private leave(p: THREE.Vector3) { const gy = this.g.physics.groundY(p.x, p.z, 0.6 + Math.max(0, p.y)) ?? 0; this.col.setEnabled(true); this.state = 'free'; this.warp(new THREE.Vector3(p.x, gy + 0.02, p.z)); this.char.play('idle_breathe_01', 0.12); }
   private fits(p: THREE.Vector3) {
     const f = this.exit.y, gy = this.g.physics.groundY(p.x, p.z, f + 0.45); if (gy === null || Math.abs(gy - f) > 0.2) return false;
@@ -145,7 +148,7 @@ export class Player {
     // La poussée de l'eau : on remonte à la surface comme un bouchon, après un plongeon aussi
     const but = Math.max(W.y - 1.4 * H, W.fond + 0.03); this.vel.y += ((but - this.pos.y) * 16 - this.vel.y * 5) * dt; this.vel.y = THREE.MathUtils.clamp(this.vel.y, -9, 3); this.ctrl.disableSnapToGround();
     this.ctrl.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, undefined, groups(0xffff, G.STATIC | G.NPC | G.PLAYER_WALL)); const m = this.ctrl.computedMovement(); this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; this.sous = Math.max(0, W.y - 1.4 * H - this.pos.y - 0.12);
-    const loin = this.g.ile.dehors(this.pos.x, this.pos.z); if (loin > 0) { this.pos.x -= this.vel.x * dt * Math.min(1, loin * 2); this.pos.z -= this.vel.z * dt * Math.min(1, loin * 2); this.vel.x *= 0.9; this.vel.z *= 0.9; this.g.hud.hint('Les bouées marquent la limite de baignade.'); }
+    const loin = this.g.ile.dehors(this.pos.x, this.pos.z); if (loin > 0 && this.g.ile.dehors(this.pos.x - this.vel.x * 0.2, this.pos.z - this.vel.z * 0.2) < loin) { this.pos.x -= this.vel.x * dt * Math.min(1, loin * 2); this.pos.z -= this.vel.z * dt * Math.min(1, loin * 2); this.vel.x *= 0.9; this.vel.z *= 0.9; this.g.hud.hint('Les bouées marquent la limite de baignade.'); }
     this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); this.grounded = false; this.air = 0; this.char.play('idle_breathe_01', 0.3); this.crie -= dt * (0.4 + this.speed); if (this.crie < 0 && moving) { this.crie = 1; this.g.sound.splash(); }
   }
 
@@ -204,7 +207,7 @@ export class Player {
 
   /** Caméra 3e personne : derrière l'épaule, évite les murs, se rapproche dans les petites pièces. */
   updateCamera(dt: number) {
-    if (this.ride) { this.g.cars.camera(dt, this.g.view.camera); this.pivot.set(0, -99, 0); return; }
+    if (this.ride) { this.pilote?.camera(dt, this.g.view.camera); this.pivot.set(0, -99, 0); return; }
     const cam = this.g.view.camera, lie = this.state === 'lie', sit = this.state === 'sit', inside = !!this.g.room, h = this.char.look.height;
     const head = new THREE.Vector3(this.pos.x + (lie ? Math.sin(this.lieYaw) * 0.5 : 0), lie ? this.pos.y + 0.45 : this.y + (sit ? 1.18 : 1.52) * h, lie ? this.pos.z + Math.cos(this.lieYaw) * 0.5 : this.pos.z);
     if (this.view) { this.view(dt, cam); this.pivot.set(0, -99, 0); this.char.opacity(1); return; }

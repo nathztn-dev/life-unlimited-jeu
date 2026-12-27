@@ -15,6 +15,10 @@ Un script exporte `async (p, shot) => { … }` : `p` est la page, `shot('nom')` 
 
 Voyage complet, en morceaux d'environ une minute : `aeroport.cjs`, `avion.cjs`, `arrivee.cjs`, `retour.cjs`, `retour2.cjs`. Hôtel : `hotel.cjs`.
 
+Jet-ski et sous-marin : `jetski.cjs`, `sousmarin.cjs`, `engins-ville.cjs` (sauvegarde au large, menu en conduisant, voitures). `engins.page.js` ajoute `ENG(0)` ou `ENG('sub')` (monter dessus), `tient(touches, secondes)`, `place(engin, x, y, z, cap)`, `img()` (image du joueur) et `oeil(…)` (caméra libre sous l'eau).
+
+Deux essais en même temps : `GARDER=1`, l'un sur `http://localhost:8233/`, l'autre sur `http://127.0.0.1:8233/`.
+
 Pour tester le site construit : servir `docs/` et donner son adresse en 3e argument de `essai.cjs`.
 
 À savoir :
@@ -32,3 +36,5 @@ Dans `outils/modeles/` (`npm install` la première fois) :
 4. `node alleger.mjs ../../public/models/ile [nom]` : taille réelle, textures réduites, squelette figé. Ajouter le modèle dans la liste `L`.
 
 `lister_hf.py` : textures Poly Haven (CC0) sur Hugging Face. `images_plantes.cjs` puis `images_plantes.py` : images des plantes vues de loin.
+
+`node preparer.mjs <dossier des .glb> <sortie> <liste.json>` prépare une série de modèles d'un coup (taille, sens, allègement, textures). `mer.json` : la liste utilisée pour `public/models/mer/`.

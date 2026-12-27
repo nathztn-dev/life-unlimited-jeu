@@ -5,8 +5,9 @@ import { wrap } from './character';
 import type { Game } from '../game';
 import type { Item } from '../world/things';
 import type { Pilote } from './engins';
+import type { Masse } from './trafic';
 
-type Spec = {
+export type Spec = {
   id: string; label: string; model: string; scale: number;
   /** Largeur, hauteur, longueur (avant mise à l'échelle). */ size: [number, number, number];
   /** Rayon des roues, essieu avant, essieu arrière. */ wheels: [number, number, number];
@@ -103,6 +104,9 @@ let round: THREE.CanvasTexture | null = null;
 function dot() { if (round) return round; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return (round = new THREE.CanvasTexture(c)); }
 
 export class Cars implements Pilote {
+  /** Toutes les voitures, celles de la circulation comprises (voir trafic.ts). */ tous: Masse[] = [];
+  /** Halo d'un phare. */ halo = (o: THREE.Object3D, x: number, y: number, z: number, c: string, size: number) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(), color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); m.position.set(x, y, z); m.scale.setScalar(size); m.visible = false; o.add(m); return m; };
+  /** Lumière des phares sur la route. */ nappe() { const m = new THREE.Mesh(this.pool.geometry, (this.nappeM ??= Object.assign((this.pool.material as THREE.MeshBasicMaterial).clone(), { opacity: 0.075 }))); m.visible = false; return m; } private nappeM?: THREE.MeshBasicMaterial;
   touches: [string, string][] = [['Espace', 'Frein à main'], ['H', 'Klaxon'], ['F', 'Phares'], ['E', 'Sortir']];
   list: Car[]; mine: Car | null = null; jolt = 0; private beam = new THREE.SpotLight('#ffeccb', 0, 38, 0.55, 0.7, 1.3); /** Qualité basse : simple tache de lumière sur la route. */ private pool!: THREE.Mesh; private low = false; private rest = 0; private last = 0; private inside = false; private dist = 5; private shout = 0;
   constructor(private g: Game) {
@@ -135,8 +139,8 @@ export class Cars implements Pilote {
 
   /** Un piéton contourne les voitures : renvoie sa nouvelle direction, ou null si rien ne gêne. */
   around(p: THREE.Vector3, h: number, l: number): number | null {
-    for (const c of this.list) {
-      if (Math.abs(p.x - c.pos.x) > 6 || Math.abs(p.z - c.pos.z) > 6 || Math.abs(p.y - c.pos.y) > 1.5) continue; const [x, z] = c.local(p), H = h - c.yaw, X = c.w / 2 + 0.42, Z = c.l / 2 + 0.42, dx = Math.sin(H), dz = Math.cos(H);
+    for (const c of this.tous.length ? this.tous : this.list) {
+      if (Math.abs(c.v) > 1 && c !== this.mine) continue; if (Math.abs(p.x - c.pos.x) > 6 || Math.abs(p.z - c.pos.z) > 6 || Math.abs(p.y - c.pos.y) > 1.5) continue; const [x, z] = c.local(p), H = h - c.yaw, X = c.w / 2 + 0.42, Z = c.l / 2 + 0.42, dx = Math.sin(H), dz = Math.cos(H);
       if (Math.abs(x) < X && Math.abs(z) < Z) return X - Math.abs(x) < Z - Math.abs(z) ? c.yaw + Math.sign(x || 1) * (Math.PI / 2) * (dz > 0 ? 0.55 : 1.45) : c.yaw + (z > 0 ? 0 : Math.PI) + (dx > 0 ? 1 : -1) * (z > 0 ? 1 : -1) * 0.7;
       let t0 = 0, t1 = Math.min(l, 2.4); for (const [o, d, m] of [[x, dx, X], [z, dz, Z]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(o) > m) t0 = 9; continue; } const u = (-m - o) / d, v = (m - o) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } if (t0 >= t1) continue;
       let lo = 0, hi = 0; for (const i of [-1, 1]) for (const j of [-1, 1]) { const a = wrap(Math.atan2(i * X - x, j * Z - z) - H); lo = Math.min(lo, a); hi = Math.max(hi, a); } return h + (hi < -lo ? hi + 0.12 : lo - 0.12);

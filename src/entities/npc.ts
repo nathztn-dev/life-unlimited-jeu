@@ -138,7 +138,7 @@ export class Npc {
           if (this.detour >= 0) { const a = this.g.cars.around(this.pos, h, l); if (a !== null) { steer = a; this.detour += dt; if (this.detour > 14) this.detour = -5; } else this.detour = Math.max(0, this.detour - dt * 0.5); } else this.detour = Math.min(0, this.detour + dt); // contourne les voitures garées
           this.facing += wrap(steer - this.facing) * (1 - Math.exp(-dt * (t.way ? 11 : 6))); v = this.speed * (t.way && Math.abs(wrap(h - this.facing)) > 0.7 ? 0.3 : 1) * (last ? Math.min(1, 0.35 + l) : 1);
           if (this.stuck < 0) this.stuck = Math.min(0, this.stuck + dt); else if (d < 0.62 && Math.abs(wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing)) < 1) { v = 0; this.stuck += dt; if (this.stuck > 2) { this.stuck = -4; this.say('Pardon, je voudrais passer.'); } }
-          const dir = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)); this.pos.addScaledVector(dir, v * dt);
+          if (this.g.trafic.attend(this.pos, h)) v = 0; const dir = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)); this.pos.addScaledVector(dir, v * dt);
           if (this.place === 'maison' && t.way === this.home.way && this.pos.distanceTo(this.home.gate.c) < 1.7) { const door = this.home.front; if (!door.open) door.toggle(); if (Math.abs(door.angle) < 1 && this.path.length <= 1) { this.pos.addScaledVector(dir, -v * dt); v = 0; } }
         }
       }

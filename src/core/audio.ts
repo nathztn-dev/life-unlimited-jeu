@@ -4,7 +4,7 @@ export class Sound {
   private master!: GainNode;
   private noise!: AudioBuffer;
   private houle!: GainNode; private ecume!: GainNode; private mouetteT = 6; private wind!: GainNode; private windFilter!: BiquadFilterNode;
-  private motor?: { o: OscillatorNode[]; f: BiquadFilterNode; g: GainNode }; private tyres?: GainNode;
+  private tyres?: GainNode;
   private shower!: GainNode; private water!: GainNode;
   private birdT = 2; private cricketT = 1; private songT = 0; private songI = 0;
   volume = 0.7;
@@ -52,10 +52,14 @@ export class Sound {
   }
   door(open: boolean) { this.burst(1500, 4, 0.05, 0.3); this.tone(open ? 190 : 240, 0.35, 0.02, 'sawtooth', open ? 260 : 170); if (!open) this.burst(120, 1, 0.18, 0.8, 'bandpass', 0.38); }
   /** Moteur : rev = régime (0 à 1,2), load = effort ; 0 = coupé. */
-  engine(rev: number, load: number) {
+  engine(rev: number, load: number) { this.moteur('moi', rev, load, load ? 0.05 + load * 0.055 : 0, 0); }
+  /** Moteur de la voiture qui passe le plus près : vol = volume (0 à 1), cote = gauche ou droite (-1 à 1). */
+  voisine(rev: number, vol: number, cote: number) { this.moteur('autre', rev, vol > 0.004 ? 0.4 : 0, vol * 0.085, cote * 0.8); }
+  private moteurs: Record<string, { o: OscillatorNode[]; f: BiquadFilterNode; g: GainNode; p: StereoPannerNode }> = {};
+  private moteur(id: string, rev: number, load: number, vol: number, cote: number) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime;
-    if (!this.motor) { if (!load) return; const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; g.gain.value = 0; f.connect(g).connect(this.master); const o = (['sawtooth', 'square', 'triangle'] as OscillatorType[]).map((k, i) => { const n = c.createOscillator(), v = c.createGain(); n.type = k; v.gain.value = [0.5, 0.18, 0.7][i]; n.connect(v).connect(f); n.start(); return n; }); this.motor = { o, f, g }; }
-    const m = this.motor, hz = 34 + rev * 92; m.o.forEach((n, i) => n.frequency.setTargetAtTime(hz * [1, 2.01, 0.5][i], t, 0.06)); m.f.frequency.setTargetAtTime(170 + rev * 620 + load * 180, t, 0.08); m.g.gain.setTargetAtTime(load ? 0.05 + load * 0.055 : 0, t, 0.09);
+    let m = this.moteurs[id]; if (!m) { if (!load) return; const f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); f.type = 'lowpass'; g.gain.value = 0; f.connect(g).connect(p).connect(this.master); const o = (['sawtooth', 'square', 'triangle'] as OscillatorType[]).map((k, i) => { const n = c.createOscillator(), v = c.createGain(); n.type = k; v.gain.value = [0.5, 0.18, 0.7][i]; n.connect(v).connect(f); n.start(); return n; }); m = this.moteurs[id] = { o, f, g, p }; }
+    const hz = 34 + rev * 92; m.o.forEach((n, i) => n.frequency.setTargetAtTime(hz * [1, 2.01, 0.5][i], t, 0.06)); m.f.frequency.setTargetAtTime(170 + rev * 620 + load * 180, t, 0.08); m.g.gain.setTargetAtTime(vol, t, 0.09); m.p.pan.setTargetAtTime(cote, t, 0.1);
   }
   private jet?: { souffle: GainNode; grave: GainNode; f: BiquadFilterNode; o: OscillatorNode; g: GainNode };
   /** Bruit de l'avion entendu de la cabine : gaz = moteurs (0 à 1), air = vitesse (0 à 1). */
@@ -72,7 +76,7 @@ export class Sound {
     this.fond.g.gain.setTargetAtTime(dessous ? 0.12 + v * 0.1 : v * 0.05, t, 0.4); this.fond.o.frequency.setTargetAtTime(62 + v * 58, t, 0.4); this.fond.m.gain.setTargetAtTime(v ? 0.006 + v * 0.02 : 0, t, 0.3); if (dessous && Math.random() < 0.02) for (let i = 0; i < 3; i++) this.tone(420 + Math.random() * 500, 0.09, 0.012, 'sine', 900 + Math.random() * 500, i * 0.09);
   }
   skid(v: number) { if (!this.ctx) return; if (!this.tyres) { if (!v) return; [this.tyres] = this.loop('bandpass', 1500, 0); } this.tyres.gain.setTargetAtTime(v * 0.1, this.ctx.currentTime, 0.07); }
-  horn(k = 1) { for (const f of [392, 494]) { this.tone(f * k, 0.5, 0.1, 'sawtooth'); this.tone(f * k * 2, 0.45, 0.02, 'square'); } }
+  horn(k = 1, v = 1) { for (const f of [392, 494]) { this.tone(f * k, 0.5, 0.1 * v, 'sawtooth'); this.tone(f * k * 2, 0.45, 0.02 * v, 'square'); } }
   /** Déclencheur d'appareil photo. */ declic() { this.burst(3400, 1.5, 0.035, 0.4); this.burst(1800, 1.5, 0.05, 0.35, 'bandpass', 0.07); }
   beep() { this.tone(1760, 0.07, 0.05, 'square', 1760); }
   coins() { for (let i = 0; i < 4; i++) this.tone(3100 + Math.random() * 1600, 0.16, 0.035, 'triangle', 2900, i * 0.055 + Math.random() * 0.02); }

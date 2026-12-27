@@ -29,6 +29,8 @@ import type { Tenue } from './entities/habits';
 import { Hud } from './ui/hud';
 import { Carte } from './ui/carte';
 import { Telephone } from './systems/telephone';
+import { Trafic } from './entities/trafic';
+import { paresseux, Tri } from './render/tri';
 import { Manette, type Contexte } from './core/manette';
 import { AVATARS, Menu, type Settings } from './ui/menu';
 import { PEOPLE } from './data/people';
@@ -46,7 +48,7 @@ export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
   school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
-  /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone;
+  /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; private tri!: Tri;
   /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
@@ -77,7 +79,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
+    this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -88,7 +90,7 @@ export class Game {
     if (save?.ile) { this.menu.progress('L’île se prépare…', 1); try { await this.ile.prepare(); this.decor('ile'); } catch (e) { console.warn('Île indisponible', e); save.pos = null; } }
     if (save?.voyage) { this.vol.data = { ...this.vol.data, ...save.voyage }; if (save.voyage.on) { this.menu.progress('L’aéroport se prépare…', 1); try { await this.vol.prepare(); this.decor('aero'); } catch (e) { console.warn('Aéroport indisponible', e); save.pos = null; this.vol.data.on = false; } } }
     if (save) this.load(save); else { this.shops.own(); this.wakeInBed(); } if (this.vol.on) this.vol.installe(false);
-    this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
+    this.trafic.init(); this.tri = new Tri(scene, this.assets, () => [...this.ile.groupes, ...this.vol.groupes, ...this.carte.objets, ...this.tel.objets]); for (const c of scene.children) { let n = 0; c.traverse(() => n++); if (n > 60 && c !== this.player.char.root) paresseux(c); } for (const h of this.homes.list) paresseux(h.deco); paresseux(this.house.deco); this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
     this.menu.ready(!!save, this.view.gpuName, this.when); this.last = performance.now(); this.view.gl.setAnimationLoop((t) => this.loop(t));
     addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); if (this.mode === 'play') this.pause(); } });
     this.input.onLockLost = () => { if (this.mode === 'carte') this.fermeCarte(); else if (this.mode === 'play') this.pause(); };
@@ -106,8 +108,8 @@ export class Game {
 
   applySettings(s: Settings) {
     this.settings = s; this.sound.setVolume(s.volume); this.input.sensitivity = s.sens;
-    if (this.sky && this.view.quality + '!' !== this.applied) { this.applied = s.quality + '!'; this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); }
-    if (this.sky && s.quality !== this.view.quality) { this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); }
+    if (this.sky && this.view.quality + '!' !== this.applied) { this.applied = s.quality + '!'; this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); this.trafic.setQuality(s.quality === 'basse'); }
+    if (this.sky && s.quality !== this.view.quality) { this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); this.trafic.setQuality(s.quality === 'basse'); }
     try { localStorage.setItem('life-unlimited-reglages', JSON.stringify(s)); } catch { /* rien */ }
   }
   private applied = '';
@@ -187,15 +189,21 @@ export class Game {
     this.tick(dt); this.view.render(dt); this.input.endFrame();
   }
   /** Si l'ordinateur peine, on propose de baisser la qualité (sans l'imposer). */
-  private watchSpeed(raw: number) { if (this.mode !== 'play') return; this.frames++; if (raw > 0.045) this.slow++; if (this.frames >= 300) { if (this.slow > 180 && this.view.quality !== 'basse') this.hud.toast('Le jeu rame ? Baisse la qualité graphique dans le menu (Échap).'); this.frames = this.slow = 0; if (performance.now() > 60000) this.frames = -5000; } }
+  private retard = 0;
+  /** Physique : une image sur deux quand rien ne bouge près de toi. Renvoie vrai si elle a avancé. */
+  private calme(dt: number) {
+    this.retard += dt; const p = this.player, vif = !!p.held || !!p.ride || p.running || this.loin || this.things.items.some((i) => !i.fixed && !i.held && !i.body.isSleeping() && i.aim.distanceTo(p.pos) < 14); if (!vif && this.retard < 0.024) { p.recale(); return false; } this.physics.step(Math.min(0.1, this.retard), !vif); this.retard = 0; return true;
+  }
+  private watchSpeed(raw: number) { if (this.mode !== 'play') return; this.view.mesure(raw); this.frames++; if (raw > 0.045) this.slow++; if (this.frames >= 300) { if (this.slow > 180 && this.view.quality !== 'basse') this.hud.toast('Le jeu rame ? Baisse la qualité graphique dans le menu (Échap).'); this.frames = this.slow = 0; if (performance.now() > 60000) this.frames = -5000; } }
 
   tick(dt: number, force = false) {
     this.frame++; const live = this.mode === 'play' || force, p = this.player;
     if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, { ...(p.running ? { energie: 3 } : {}), ...(this.loin ? { faim: 0, vessie: 0, hygiene: 0 } : {}) }); this.restock(); if (this.loin) { this.school.conge(); if (this.ile.on) this.hud.money('', false); } else { this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.agenda.update(dt); } this.controls(); }
     if (this.mode === 'title') { this.yaw += dt; }
-    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin; if (ville) this.cars.update(dt); else if (live && this.ile.on) this.ile.engins?.update(dt); p.update(dt); if (ville) { this.jobs.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } this.physics.step(dt); this.things.update(dt, p.pos); }
+    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin; if (ville) { this.cars.update(dt); this.trafic.update(dt); } else if (live && this.ile.on) this.ile.engins?.update(dt); p.update(dt); if (ville) { this.jobs.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } if (this.calme(dt)) this.things.update(dt, p.pos); }
     p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, this.house.bath.on ? 0.09 : p.pos.y);
     if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
+    if (this.tri && !this.loin) this.tri.update(dt, this.view.camera, !this.room);
     const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
     this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.loin) this.loin.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
     if (this.house.music.on && inside) this.needs.add('plaisir', dt * 0.1); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon') || p.seatId === 'ordi')) this.needs.add('plaisir', dt * 0.7); if (p.state === 'sit') this.needs.add('energie', dt * 0.06);

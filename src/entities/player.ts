@@ -44,6 +44,7 @@ export class Player {
     this.ctrl = w.createCharacterController(0.02); this.ctrl.enableAutostep(0.24, 0.08, true); this.ctrl.enableSnapToGround(0.3); this.ctrl.setApplyImpulsesToDynamicBodies(true); this.ctrl.setCharacterMass(60); this.ctrl.setMaxSlopeClimbAngle(0.8);
   }
 
+  /** La physique saute une image : la place du joueur, elle, reste exacte (murs). */ recale() { if (this.body.isEnabled()) this.col.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); }
   warp(p: THREE.Vector3, facing?: number) { this.pos.copy(p); this.y = p.y; this.vel.set(0, 0, 0); if (facing !== undefined) this.facing = facing; this.body.setTranslation({ x: p.x, y: p.y + 0.88, z: p.z }, true); this.body.setNextKinematicTranslation({ x: p.x, y: p.y + 0.88, z: p.z }); }
 
   sit(p: THREE.Vector3, face: number, id: string) {

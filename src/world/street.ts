@@ -30,7 +30,7 @@ export class Street {
   private windowMats: THREE.MeshStandardMaterial[] = [];
   /** Vitres du décor : la plupart s'allument le soir. */
   lits = Array.from({ length: 7 }, (_, i) => this.litFor('*' + i));
-  private grass?: THREE.InstancedMesh; private grassMax = 0;
+  /** Herbe : un carré de pelouse par maillage, pour ne dessiner que celle qu'on voit de près. */ private grass: { im: THREE.InstancedMesh; n: number; x: number; z: number }[] = []; private dense = 0.6;
 
   constructor(private g: Game, private t: Things, private light: Lighting) {
     const b = new Builder(g.view.scene, t.assets, t.physics);
@@ -209,18 +209,18 @@ export class Street {
     const mat = new THREE.MeshStandardMaterial({ color: '#7f9a4a', roughness: 0.9, side: THREE.DoubleSide, vertexColors: true, envMapIntensity: 0.8 });
     mat.onBeforeCompile = (s) => { s.uniforms.uWind = this.wind; s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', FLAT); s.vertexShader = 'uniform float uWind;\n' + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position; { vec4 w = instanceMatrix * vec4(0.,0.,0.,1.); transformed.x += sin(uWind*2.+w.x*1.3+w.z)*position.y*.22; }`); };
     const zones: [number, number, number, number][] = [[-7.4, 10.9, 6.4, 18], [8.05, 10.9, 17.4, 18], [-7.4, -11.3, 17.4, -7], [-7.4, -7, 3.4, -3.4], [-7.4, -3.4, -3.4, 9.8], [-7, 33.8, 3.4, 40.3], [5.6, 33.8, 15, 40.3], [-8, 42.7, 15, 48]];
-    const area = zones.reduce((s, [a, b, c2, d]) => s + (c2 - a) * (d - b), 0), N = 70000, im = new THREE.InstancedMesh(geo, mat, N), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(); let i = 0;
+    const area = zones.reduce((s, [a, b, c2, d]) => s + (c2 - a) * (d - b), 0), N = 70000, CARRE = 7, carres = new Map<string, { M: THREE.Matrix4; c: THREE.Color }[]>(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), col = new THREE.Color(); let i = 0;
     const cells: number[] = zones.map(([a, b, c2, d]) => Math.round((N * (c2 - a) * (d - b)) / area));
     const order: [number, number][] = []; zones.forEach(([a, b, c2, d], z) => { for (let k = 0; k < cells[z]; k++) order.push([a + Math.random() * (c2 - a), b + Math.random() * (d - b)]); });
     for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
-    for (const [x, z] of order) { if (i >= N) break; const s = 0.75 + Math.random() * 0.9; im.setMatrixAt(i, M.compose(new THREE.Vector3(x, GROUND, z), q.setFromAxisAngle(up, Math.random() * 6.3), new THREE.Vector3(s, s, s))); im.setColorAt(i, col.setHSL(0.2 + Math.random() * 0.07, 0.35 + Math.random() * 0.2, 0.6 + Math.random() * 0.22)); i++; }
-    im.count = this.grassMax = i; im.receiveShadow = true; im.frustumCulled = false; this.t.scene.add(im); this.grass = im;
+    for (const [x, z] of order) { if (i >= N) break; const s = 0.75 + Math.random() * 0.9; const cle = Math.floor(x / CARRE) + ',' + Math.floor(z / CARRE), L = carres.get(cle) ?? []; if (!L.length) carres.set(cle, L); L.push({ M: M.compose(new THREE.Vector3(x, GROUND, z), q.setFromAxisAngle(up, Math.random() * 6.3), new THREE.Vector3(s, s, s)).clone(), c: col.setHSL(0.2 + Math.random() * 0.07, 0.35 + Math.random() * 0.2, 0.6 + Math.random() * 0.22).clone() }); i++; }
+    for (const L of carres.values()) { const im = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((b, k) => { im.setMatrixAt(k, b.M); im.setColorAt(k, b.c); }); im.receiveShadow = true; im.computeBoundingSphere(); im.userData.libre = true; this.t.scene.add(im); const c = im.boundingSphere!.center; this.grass.push({ im, n: L.length, x: c.x, z: c.z }); }
   }
 
-  setQuality(q: string) { if (this.grass) this.grass.count = Math.floor(this.grassMax * (q === 'haute' ? 1 : q === 'moyenne' ? 0.6 : 0.2)); }
+  setQuality(q: string) { this.dense = q === 'haute' ? 1 : q === 'moyenne' ? 0.6 : 0.2; }
 
   update(dt: number, hour: number) {
-    this.wind.value += dt; const p = this.g.player.pos; for (const m of this.twigs) m.visible = m.boundingSphere!.center.distanceTo(p) < 48;
+    this.wind.value += dt; const p = this.g.player.pos; for (const m of this.twigs) m.visible = m.boundingSphere!.center.distanceTo(p) < 48; const cam = this.g.view.camera.position; for (const h of this.grass) { const d = Math.hypot(h.x - cam.x, h.z - cam.z), k = Math.min(1, Math.max(0, (44 - d) / 26)); h.im.visible = k > 0.02; h.im.count = Math.floor(h.n * this.dense * k); }
     const evening = hour > 18.7 && hour < 23.2 ? Math.min(1, (hour - 18.7) * 2) : hour > 5.8 && hour < 7.4 ? 0.7 : hour >= 23.2 || hour < 1 ? 0.12 : 0;
     this.windowMats.forEach((m, i) => { const h = m.userData.home as string, someone = this.g.npcs?.isHome(h) ?? false ? 1 : 0; m.emissiveIntensity = evening * (h[0] === '*' ? (h === '*2' || h === '*5' ? 0.03 : 0.75) : someone * (1.1 + (i % 3) * 0.2)); });
   }

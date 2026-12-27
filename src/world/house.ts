@@ -44,7 +44,7 @@ export class House {
     const box = new THREE.Box3(), c = new THREE.Vector3(), s = new THREE.Vector3(); for (const o of [...t.scene.children]) { if (before.has(o)) continue; o.updateMatrixWorld(true); box.setFromObject(o).getCenter(c); box.getSize(s); if (Math.max(s.x, s.y, s.z) < 4 && c.x > -2.5 && c.x < 12.5 && c.z > -2.5 && c.z < 9.5) this.deco.add(o); }
     g.view.scene.add(this.deco); b.flush();
   }
-  private deco = new THREE.Group();
+  readonly deco = new THREE.Group();
   /** Cache l'intérieur quand le joueur est loin. */
   detail(p: THREE.Vector3) { const d = Math.hypot(p.x - 5, p.z - 3.5); this.deco.visible = d < (this.deco.visible ? 31 : 29); }
   /** Déplace le repère : tout ce qui est placé ensuite est décalé de (x, z). Sert à bouger un coin meublé d'un bloc. */

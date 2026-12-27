@@ -117,7 +117,7 @@ export class Home {
   stoveMat!: THREE.MeshStandardMaterial; stove = new THREE.Vector3(); sinkWater!: { on: boolean; water: THREE.Mesh }; basin!: { on: boolean; water: THREE.Mesh }; fridge!: Door;
   /** Vrai quand un habitant t'a fait entrer. */
   invited = false; showerOn = false; near = true;
-  private deco = new THREE.Group(); /** Vitres opaques, vues de loin. */ private far = new THREE.Group(); private n = 0; private mid: THREE.Vector3;
+  readonly deco = new THREE.Group(); /** Vitres opaques, vues de loin. */ private far = new THREE.Group(); private n = 0; private mid: THREE.Vector3;
   get id() { return this.o.id; }
   get y() { return this.o.y ?? 0; }
 

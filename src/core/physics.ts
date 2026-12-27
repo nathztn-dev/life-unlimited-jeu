@@ -25,8 +25,8 @@ export class Physics {
     return p;
   }
 
-  step(dt: number) {
-    const n = Math.max(1, Math.ceil(dt / (1 / 50)));
+  step(dt: number, calme = false) {
+    const n = Math.max(1, Math.ceil(dt / (calme ? 1 / 25 : 1 / 50)));
     this.world.timestep = dt / n;
     for (let i = 0; i < n; i++) this.world.step();
   }

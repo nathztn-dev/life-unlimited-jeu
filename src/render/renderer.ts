@@ -44,9 +44,15 @@ export class View {
     this.resize();
   }
 
+  /** Finesse de l'image : baisse toute seule quand l'ordinateur ne suit plus, et remonte quand ça va mieux. */ finesse = 1; auto = true; private lent = 0; private n = 0; private calme = 0; private plafond = 1;
+  mesure(raw: number) {
+    if (!this.auto || raw > 0.25 || document.hidden) return; this.lent += raw; if (++this.n < 45) return; const m = this.lent / this.n; this.n = this.lent = 0;
+    if (m > 1 / 47 && this.finesse > 0.6) { this.plafond = Math.max(0.6, this.finesse - 0.1); this.finesse = Math.max(0.6, this.finesse - (m > 1 / 32 ? 0.2 : 0.1)); this.calme = 0; this.resize(); }
+    else if (m < 1 / 56) { if (++this.calme > (this.finesse < this.plafond ? 8 : 40) && this.finesse < 1) { this.finesse = Math.min(1, this.finesse + 0.1); this.calme = 0; this.resize(); } } else this.calme = 0;
+  }
   resize() {
     const w = innerWidth, h = innerHeight;
-    this.gl.setPixelRatio(this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio));
+    this.gl.setPixelRatio(this.finesse * (this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio)));
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.composer?.setSize(w, h);
   }

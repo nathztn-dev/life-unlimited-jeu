@@ -10,6 +10,14 @@ type MatOpts = {
   flat?: boolean;
 };
 
+/** Petits fruits répétés par dizaines dans les étals : on garde un quart de leurs triangles. */
+const FRUITS = /^(food_apple_01|lemon|food_avocado_01)$/;
+async function allege(o: THREE.Object3D) {
+  // @ts-expect-error : module livré avec Three.js, sans types
+  const { MeshoptSimplifier: S } = await import('three/examples/jsm/libs/meshopt_simplifier.module.js'); await S.ready;
+  o.traverse((c) => { const m = c as THREE.Mesh, g = m.geometry; if (!m.isMesh || !g.index) return; const p = g.attributes.position, P = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { P[i * 3] = p.getX(i); P[i * 3 + 1] = p.getY(i); P[i * 3 + 2] = p.getZ(i); } const [I] = S.simplify(Uint32Array.from(g.index.array), P, 3, Math.floor(g.index.count / 12) * 3, 0.05); g.setIndex(new THREE.BufferAttribute(I, 1)); });
+}
+
 export class Assets {
   private gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   private texLoader = new THREE.TextureLoader();
@@ -29,7 +37,7 @@ export class Assets {
     const total = props.length + avatars.length + 1;
     const tick = () => this.onProgress(++done, total);
     await Promise.all([
-      ...props.map(async (n) => { this.props.set(n, (await this.gltf.loadAsync(`models/props/${n}.glb`)).scene); tick(); }),
+      ...props.map(async (n) => { const o = (await this.gltf.loadAsync(`models/props/${n}.glb`)).scene; if (FRUITS.test(n)) await allege(o); this.props.set(n, o); tick(); }),
       ...avatars.map(async (n) => { this.avatars.set(n, (await this.gltf.loadAsync(`models/avatars/${n}.glb`)).scene); tick(); }),
       this.gltf.loadAsync('models/anims.glb').then((g) => { g.animations.forEach((c) => this.clips.set(c.name, c)); tick(); }),
     ]);

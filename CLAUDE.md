@@ -52,6 +52,13 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
 
 Plus tard : besoins renforcés (faim, etc.), pouvoirs (l'invisibilité d'abord), relations, restrictions d'entrée dans les maisons (`FREE_ENTRY` dans `src/world/homes.ts`).
 
+**À rappeler plus tard : les trous dans le corps** (vus par le joueur, endroits pas encore précisés). Pas commencé, attendre « vas-y ». Trois propositions :
+1. un corps d'une seule pièce, fermé de la tête aux pieds, avec un sous-vêtement simple intégré (jamais nu) ; pas besoin de le remplir ;
+2. garder la peau sous les vêtements, rentrée de quelques millimètres, au lieu de l'effacer (`<id>_corps.webp`) ;
+3. le faire pour la femme et l'homme, puis revérifier chaque vêtement en marchant, en courant et assis.
+
+À corriger aussi : relief du tissu éclairé à l'envers sur les vêtements d'avant `f_deux_marine` (vert de la normal map à inverser). Le deux-pièces marine refait est sur `ville`, pas en ligne.
+
 **Douche manuelle** (faite, réglage dans Échap) : première personne, seulement les mains et les avant-bras ; robinet chaud ou froid (chaud = vapeur, froid = frissons), savon, shampoing, rinçage, hygiène selon ce qui est lavé, sortie en peignoir. De l'extérieur, toujours l'ombre floue. La version automatique reste en option.
 
 Testé sur la 1.7.2 (navigateur sans écran) : démarrage sans erreur et toutes les tenues affichées debout sur les deux personnages. Le reste du jeu n'a pas été rejoué.

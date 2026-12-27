@@ -20,7 +20,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.14.0 | 6 conjoints ou colocataires dans les maisons, 8 passants | remplacée par la 1.15.0, commit e730a00 |
 | 1.15.0 | Événements sur la place (voleur, clés, dispute, musicien) et marché | remplacée par la 1.16.0, commit cfbec08 |
 | 1.16.0 | Vol des voitures de la circulation, conducteur mis dehors, police | remplacée par la 1.17.0, commit e266cb4 |
-| 1.17.0 | Grande mission « La caisse de la fête » | **en ligne** (`main`) depuis le 27 décembre 2026 |
+| 1.17.0 | Grande mission « La caisse de la fête » | remplacée par la 1.18.0 |
+| 1.18.0 | Deux-pièces marine refait en vraie 3D, pied droit raccordé, habitants qui répondent par IA (mini-serveur Cloudflare) | **en ligne** (`main`) depuis le 27 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -102,6 +103,10 @@ Pas vérifié sur la 1.16.0 : viser la portière à la main ou à la manette ; s
 Testé sur la 1.17.0 (navigateur sans écran, en déplaçant le joueur par programme) : les 7 étapes de la mission jusqu'à la fête, récompenses, sauvegarde de l'étape.
 
 Pas vérifié sur la 1.17.0 : la mission jouée pour de vrai (difficulté de la filature et de la poursuite, visée des caisses et de l'affiche), reprise d'une partie au milieu, manette, chemin en avion pendant la mission.
+
+Testé sur la 1.18.0 (navigateur sans écran) : deux-pièces debout, marche, course, assis, nage, cintre ; chat avec la vraie IA (dix questions au serveur, deux échanges en jeu) ; panne et quota avec une fausse IA.
+
+Pas vérifié sur la 1.18.0 : le ton « plus cash » avec la vraie IA (code `serveur/worker.js` à recoller par le joueur dans Cloudflare) ; combien de messages tient le quota.
 
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).

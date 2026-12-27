@@ -1,0 +1,13 @@
+module.exports=async(p,shot)=>{const im=async(n)=>{await p.waitForTimeout(350);await p.screenshot({path:`outils/sortie/s_${n}.jpg`,type:'jpeg',quality:82})};await p.setViewportSize({width:1100,height:640});
+const r=[];const ev=async(f,a)=>{const x=await p.evaluate(f,a);if(x)r.push(x);return x};
+await ev(()=>{window.K=(k)=>{jeu.input.pressed.add(k);jeu.tick(1/30);jeu.input.endFrame();jeu.tick(1/30);jeu.input.endFrame()};window.R=()=>jeu.view.render(.016);const P=jeu.player,V=P.pos.constructor;if(P.state!=='free'){P.getUp();pas(80)}jeu.clock.minutes=10*60;P.warp(new V(7.2,.1,22),0);P.camYaw=-Math.PI/2;P.camPitch=.12;for(let i=0;i<20;i++){pas(30,1/30)}R();return 'messages '+JSON.stringify(jeu.tel.data.msgs)+' notif '+document.querySelectorAll('.notif').length});await im('t1');
+await ev(()=>{K('KeyT');pas(20);R();return 'ouvert '+jeu.tel.ouvert+' ctx '+jeu.contexte});await im('t2');
+await ev(()=>{K('Enter');K('Enter');return 'fil '+document.querySelector('.ecran').className+' '+document.querySelectorAll('.bulle').length+' non lus '+jeu.tel.nonLus});await im('t3');
+await ev(()=>{K('Backspace');K('Backspace');K('ArrowRight');K('Enter');K('Enter');return 'fiche '+document.querySelector('.fiche b').textContent});
+await ev(()=>{K('Enter');pas(110);const a=jeu.tel.appel;R();return 'appel '+a.etat+' « '+a.txt+' »'});await im('t4');
+await ev(()=>{K('Backspace');K('Backspace');K('Backspace');const T=[];for(let i=0;i<9;i++){const t=jeu.tel;t.ecran='accueil';t.pile=[];t.sel=i;t.cle='';t.dessine();}return 'accueil'});
+await ev(()=>{jeu.tel.sel=0;jeu.tel.va('taxi');pas(2);R();return 'taxi '+[...document.querySelectorAll('.corps .li')].map(e=>e.textContent.trim()).join(' | ')});await im('t5');
+await ev(()=>{K('Backspace');jeu.shops.data.ardoise.boulangerie=3.2;jeu.shops.pay(4.5,'La Mie Dorée');jeu.tel.va('banque');pas(2);const a=[...document.querySelectorAll('.corps>*')].map(e=>e.textContent).join(' | ');return 'banque '+a});await im('t6');
+await ev(()=>{K('Enter');pas(5);const a=JSON.stringify(jeu.shops.data.ardoise)+' argent '+jeu.money;K('Backspace');jeu.tel.va('meteo');pas(2);return 'réglé '+a});await im('t7');
+await ev(()=>{K('Backspace');jeu.tel.va('agenda');pas(2);return [...document.querySelectorAll('.corps>*')].map(e=>e.textContent).join(' | ')});await im('t8');
+return console.log(r.join('\n'))};

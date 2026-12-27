@@ -13,7 +13,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.7.2 | Personnage 1 refait, rendu de la peau, des cheveux et des tissus, clignement des yeux, vêtements repris, 2 shorts de bain et 5 une-pièce, mains posées en position assise | remplacée par la 1.8.0, commit 487cea2 |
 | 1.8.0 | Bloc 3, première partie : l'île (plage, mer où l'on nage, vacanciers), aller et retour par le menu Échap, bouton d'essai +500 € | remplacée par la 1.9.0, commit 3eda2f3 |
 | 1.9.0 | Bloc 3, suite : hôtel, aéroport de la ville, vol de 12 minutes, aéroport de l'île, retour, billet à 290 € | remplacée par la 1.10.0, commit 4bd901d |
-| 1.10.0 | Jet-skis et sous-marin à conduire, restaurant de l'hôtel (carte, fourchette), pêche au ponton et cuisine ouverte, manette PS5 et Xbox, phares en voiture, bateau navette de nouveau visible | **en ligne** (`main`) depuis le 27 décembre 2026 |
+| 1.10.0 | Jet-skis et sous-marin à conduire, restaurant de l'hôtel (carte, fourchette), pêche au ponton et cuisine ouverte, manette PS5 et Xbox, phares en voiture, bateau navette de nouveau visible | remplacée par la 1.11.0, commit 8e2529a |
+| 1.11.0 | Mini-carte, grande carte et GPS, téléphone, circulation, police après un vol, habitants qui parlent beaucoup plus, aéroport simplifié, jeu allégé | **en ligne** (`main`) depuis le 27 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -38,7 +39,9 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
    - retours sur l'île, à l'oral : nombre d'arbres jugé bon ; fluidité et nage pas encore commentées ;
    - fait aussi (1.10.0, en ligne) : jet-ski, sous-marin, restaurant, pêche, cuisine, manette.
 
-À caser quand on en reparlera : refaire les personnages.
+4. **Comme GTA** (1.11.0, en ligne) : carte et GPS, téléphone, circulation, police (sans étoiles pour l'instant), dialogues, aéroport, fluidité. Reste : les retours de test.
+
+À caser quand on en reparlera : refaire les personnages, étoiles de police.
 
 Plus tard : besoins renforcés (faim, etc.), pouvoirs (l'invisibilité d'abord), relations, restrictions d'entrée dans les maisons (`FREE_ENTRY` dans `src/world/homes.ts`).
 
@@ -56,6 +59,10 @@ Testé sur la 1.10.0 (navigateur sans écran) : jet-ski et sous-marin ; un repas
 
 Pas vérifié sur la 1.10.0 : une vraie manette (ordre des boutons, vibrations) ; tournée de livraison et avion à la manette ; pêche de nuit ; reprise d'une partie avec un plat en cuisine ; quitter la table puis revenir.
 
+Testé sur la 1.11.0 (navigateur sans écran) : carte, repères et GPS ; téléphone ; circulation ; vol à la boulangerie puis appel, voiture, agent, amende, dette effacée ; payer en pleine poursuite ; fuite à pied, semé ou rattrapé ; arrestation en voiture ; dialogues dans une quinzaine de situations et discussions dehors ; aéroport de la ville, montée à bord, descente, passeport, bagages et bateau, avec reprise de partie à plusieurs étapes ; début du retour de l’île (pas de deuxième billet) ; ancienne partie de la 1.9.0 ; île et retour en ville par le menu. Allègement : 35 à 43 % de triangles et 6 à 26 % d’objets dessinés en moins selon l’endroit (4 endroits mesurés), 6 vues comparées avant et après, aucun personnage touché.
+
+Pas vérifié sur la 1.11.0 : poursuite jusque dans une maison ; vol de vêtements repris ; réaction à une photo ; discussions à la maison ; vol entier d’une traite, repas à bord et suite du retour depuis l’île ; manette à l'aéroport et pendant la poursuite ; message « Il te manque X € » ; son de la sirène.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -67,7 +74,12 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - Homme = personnage de départ ; femme = Léna, colocataire de Karim. Les deux sont jouables via l'armoire.
 - Douche : personnage jamais nu ni dévêtu. Ombre noire et floue, serviette sur la silhouette de Léna, sortie en peignoir.
 - La plage n'est pas en ville : on y va en avion depuis l'aéroport. Une petite île suffit, avec peu d'arbres : elle doit rester légère pour l'ordinateur.
-- 2 ou 3 voitures suffisent.
+- 2 ou 3 voitures à conduire suffisent ; en plus, un peu de circulation.
+- On reprend les idées de GTA (carte, téléphone, police), jamais ses logos, noms, musiques ni sa carte.
+- Police : pas d'étoiles pour le moment, pas d'armes, personne n'est blessé. Se faire attraper = amende et objets rendus.
+- Aéroport : les agents demandent seulement le papier (« Votre passeport, s'il vous plaît »), l'objectif et la flèche jaune disent où aller.
+- Habitants : phrases courtes et naturelles, selon l'âge et la situation (« wesh », « gros » pour les jeunes).
+- Fluidité : on allège bâtiments et décor, jamais les personnages.
 - Style de la ville : petite ville française.
 - Manette : mêmes touches que GTA, surtout GTA 6. Là où GTA n'a pas l'action (porter, lancer, sous-marin), choix faits par nous.
 - Pêche : prise mangée gratuitement au restaurant ; un gros poisson peut casser la ligne, sans faire perdre patience.
@@ -94,6 +106,12 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 
 ## Repères dans le code
 
+- `src/ui/carte.ts` : mini-carte, grande carte (M), GPS. `src/data/routes.ts` : rues, sens et itinéraires (`distances`).
+- `src/systems/telephone.ts` : téléphone (T) : messages, appels, photo, taxi, banque, météo, agenda.
+- `src/entities/trafic.ts` : circulation. `src/systems/police.ts` : police (`g.police`, `alerte()` lance une poursuite, `phase`).
+- `src/data/paroles.ts` : toutes les phrases des habitants, par situation et par âge (jetons `{g}`, `{e}`…). `src/entities/parole.ts` : qui parle, quand, et les discussions entre habitants.
+- Objectif à l'écran : `hud.but(texte, point)` dans `src/ui/hud.ts` (mot entre `*` en jaune, repère avec la distance). Aéroport : `guichets()` et `objectif()` dans `voyage.ts`, `objectif()` dans `vol.ts`.
+- Fluidité : `src/render/leger.ts` (version légère des modèles de loin et dans les ombres ; `userData.entier = true` pour ne jamais alléger un objet), `src/render/tri.ts` (ce qui est trop petit ou trop loin n'est plus dessiné ; `userData.libre` pour l'éviter), `src/render/allege.ts` (regrouper un modèle), `finesse` et `auto` dans `src/render/renderer.ts`. Mesurer avec `outils/exemples/cout.cjs`.
 - `src/world/relief.ts` : forme de l'île (`rivage`, `sol`, `vague`, `LIMITE` de baignade). L'île est dans la même scène, à x = 3000, créée au premier voyage ; la ville est cachée pendant le séjour.
 - `src/world/island.ts` : l'île (décor, transats, bouées, `eau()` pour savoir où l'on nage, `CLAIRIERE` gardée libre pour l'hôtel). `src/world/flora.ts` : plantes, vrais modèles de près et images de loin (`NB` : nombre par espèce, `loin` : distance). `src/render/sea.ts` : la mer.
 - `src/entities/vacancier.ts` : les vacanciers (`GENS`, rôles, horaires, répliques).

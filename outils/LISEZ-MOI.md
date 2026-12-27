@@ -21,6 +21,10 @@ Restaurant : `repas.cjs` et `repas.page.js`. Pêche et cuisine : `peche.cjs` et 
 
 Manette : `manette.cjs` (ville) et `manette_ile.cjs` (pêche, menus). `manette.page.js` ajoute une manette simulée : `btn(i, v)`, `tape(i)`, `sticks(gx, gz, dx, dy)`, `tourner(n, tours/s)`, `aide()` (aides affichées) et `pm(n)`, à utiliser à la place de `pas(n)`.
 
+Ville (1.11.0) : `carte.cjs`, `telephone.cjs`, `trafic.cjs`, `police.cjs`, `police_fuite.cjs`, `police_voiture.cjs`, `paroles.cjs`. Aéroport simplifié, dans l'ordre et sans recharger (le premier en `neuf`, les autres en `suite`) : `aeroport_guichets.cjs`, `aeroport_porte.cjs`, `avion_annonces.cjs`, `arrivee_guichets.cjs`.
+
+Fluidité : `cout.cjs` (ce qui coûte le plus dans 4 endroits), `vues_ville.cjs` (6 images pour comparer avant et après).
+
 Deux essais en même temps : `GARDER=1`, l'un sur `http://localhost:8233/`, l'autre sur `http://127.0.0.1:8233/`.
 
 Pour tester le site construit : servir `docs/` et donner son adresse en 3e argument de `essai.cjs`.

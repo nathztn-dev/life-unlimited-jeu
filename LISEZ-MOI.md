@@ -1,4 +1,4 @@
-# Life Unlimited (V1.10)
+# Life Unlimited (V1.11)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -24,6 +24,8 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | Clic droit | lancer ce que tu tiens |
 | R | tourner ce que tu tiens (basculé, un gros meuble passe les portes) |
 | F | manger, dormir, ouvrir l'agenda, lire une étiquette |
+| M | grande carte : clique sur un endroit pour lancer le GPS |
+| T | téléphone |
 | Échap | pause et réglages |
 
 **En voiture** : clic sur la portière pour monter. Z avancer, S freiner ou reculer, Q et D tourner, Espace frein à main, H klaxon, F phares, E sortir (la voiture freine toute seule), molette au plus près pour la vue du conducteur.
@@ -42,8 +44,14 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | R2 / L2 | RT / LT | accélérer / freiner ; R2 lance l'objet tenu |
 | L1 | LB | tourner l'objet tenu |
 | R1 | RB | plonger en sous-marin |
+| Croix bas | pareil | grande carte |
+| Croix haut | pareil | téléphone |
 | Croix bas + □ | croix bas + X | changer de vue |
 | Options | Menu | pause |
+
+**Aller à l'aéroport** : prends la navette à l'arrêt en face de ton jardin (l'avion sur la carte), ou commande un taxi avec le téléphone. Ensuite, suis la flèche jaune.
+
+**Si tu voles** : quelqu'un appelle la police. Paie, cache-toi ou cours. Si l'agent t'attrape, tu rends tout et tu as une amende.
 
 **À la pêche** : prends une canne sur le ponton de l'île. Garde le clic (ou R2) appuyé puis relâche pour lancer, ferre quand ça mord, puis garde le clic (ou tourne le stick droit) pour ramener. Quand un gros tire, relâche, sinon la ligne casse. Apporte ta prise à la cuisine du restaurant : elle est grillée et servie gratuitement.
 
@@ -57,6 +65,16 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Livreur : charge les colis à l'arrière de la fourgonnette, trouve le numéro, sonne, donne le colis.
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
+
+## Nouveau dans la V1.11
+
+- Une mini-carte en bas à gauche, une grande carte et un GPS.
+- Un téléphone : messages, appels, photos, taxi, banque, météo et agenda.
+- Un peu de circulation dans les rues.
+- La police te poursuit après un vol.
+- Les habitants parlent beaucoup plus, selon la situation, et discutent entre eux.
+- L'aéroport est plus simple : une phrase par agent, un objectif en haut de l'écran et une flèche jaune à suivre.
+- Le jeu est allégé : les arbres, les meubles et les bâtiments sont plus simples de loin. Les personnages ne changent pas.
 
 ## Nouveau dans la V1.10
 
@@ -137,12 +155,15 @@ La partie est sauvegardée dans ton navigateur.
 - `src/entities/habits.ts` : les vêtements (`MARQUES` : afficher ou retirer les logos)
 - `src/world/bath.ts` : la douche à la main
 - `src/world/homes.ts` : les maisons des voisins (`FREE_ENTRY` : entrée libre ou sur invitation)
+- `src/ui/carte.ts` : la carte et le GPS ; `src/systems/telephone.ts` : le téléphone
+- `src/entities/trafic.ts` : la circulation ; `src/systems/police.ts` : la police
+- `src/data/paroles.ts` : ce que disent les habitants
 - `src/world/island.ts` : l'île ; `src/world/hotel.ts` : l'hôtel
 - `src/world/aeroport.ts` et `src/world/escale.ts` : l'aéroport de la ville et celui de l'île ; `src/world/avion.ts` : l'avion
 - `src/systems/voyage.ts` : les étapes du voyage ; `src/systems/vol.ts` : le vol
 - `src/entities/engins.ts` : le jet-ski et le sous-marin ; `src/systems/peche.ts` : la pêche ; `src/systems/repas.ts` et `src/world/cuisine.ts` : le restaurant et sa cuisine
 - `src/core/manette.ts` : les touches de la manette
-- `src/data/people.ts` : les habitants et leurs répliques
+- `src/data/people.ts` : les habitants et leurs horaires
 - `src/data/lessons.ts` : les cours et l'emploi du temps
 - `src/data/articles.ts` : les prix
 - `src/systems/` : les besoins, l'école, les achats, les métiers, l'agenda

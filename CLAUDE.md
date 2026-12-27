@@ -12,8 +12,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.7.1 | Short de bain pour le personnage 1 (torse et pieds nus), chez Fil & Coton et dans l’armoire | remplacée par la 1.7.2, commit aaf2351 |
 | 1.7.2 | Personnage 1 refait, rendu de la peau, des cheveux et des tissus, clignement des yeux, vêtements repris, 2 shorts de bain et 5 une-pièce, mains posées en position assise | remplacée par la 1.8.0, commit 487cea2 |
 | 1.8.0 | Bloc 3, première partie : l'île (plage, mer où l'on nage, vacanciers), aller et retour par le menu Échap, bouton d'essai +500 € | remplacée par la 1.9.0, commit 3eda2f3 |
-| 1.9.0 | Bloc 3, suite : hôtel, aéroport de la ville, vol de 12 minutes, aéroport de l'île, retour, billet à 290 € | **en ligne** (`main`) depuis le 27 décembre 2026, commit 4bd901d |
-| 1.10.0 | Jet-skis et sous-marin à conduire, restaurant de l'hôtel (carte, fourchette), pêche au ponton et cuisine ouverte, manette PS5 et Xbox, phares en voiture, bateau navette de nouveau visible | sur `ville`, pas encore en ligne |
+| 1.9.0 | Bloc 3, suite : hôtel, aéroport de la ville, vol de 12 minutes, aéroport de l'île, retour, billet à 290 € | remplacée par la 1.10.0, commit 4bd901d |
+| 1.10.0 | Jet-skis et sous-marin à conduire, restaurant de l'hôtel (carte, fourchette), pêche au ponton et cuisine ouverte, manette PS5 et Xbox, phares en voiture, bateau navette de nouveau visible | **en ligne** (`main`) depuis le 27 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -22,7 +22,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
 
 ## À faire
 
-**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 en ligne (1.9.0) ; la suite (1.10.0) est codée sur `ville`, mise en ligne à décider.
+**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 en ligne (1.9.0, puis 1.10.0), retours de test attendus.
 
 1. **La ville**
    - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
@@ -36,7 +36,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
    - fait aussi (1.9.0, en ligne) : hôtel, aéroport avec guide, avion, arrivée et bagages, retour quand on veut, billet. Détail et limites dans **`PROMPT-NUIT.md`** ;
    - reste : les retours de test ;
    - retours sur l'île, à l'oral : nombre d'arbres jugé bon ; fluidité et nage pas encore commentées ;
-   - fait aussi (1.10.0, sur `ville`) : jet-ski, sous-marin, restaurant, pêche, cuisine, manette.
+   - fait aussi (1.10.0, en ligne) : jet-ski, sous-marin, restaurant, pêche, cuisine, manette.
 
 À caser quand on en reparlera : refaire les personnages.
 

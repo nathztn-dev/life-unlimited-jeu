@@ -69,6 +69,7 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 ## Nouveau dans la V1.12
 
+- Trois maillots deux-pièces sport (noir, rouge, à rayures), au rayon Vêtements de plage.
 - Parler par écrit : approche-toi d'un habitant, appuie sur Entrée, écris ce que tu veux. Il répond (questions, chemin, compliments, insultes…). Échap ferme. Clavier seulement.
 - Un temps différent chaque jour : température, soleil, nuages, pluie, orage. L'île est plus chaude.
 - Un bulletin chaque vendredi à 16 h : boîte aux lettres, ou Agenda du téléphone.

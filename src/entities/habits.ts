@@ -17,6 +17,10 @@ export type Habit = {
   bain?: boolean;
   /** Rangé au rayon « Vêtements de plage » (armoire et boutique). */
   plage?: boolean;
+  /** Fichiers d'une autre pièce à réutiliser (modèle 3D et masque du corps). */
+  modele?: string;
+  /** Deux-pièces : bande de hauteur (mètres) laissée libre au milieu. */
+  ventre?: [number, number];
   /** Peau, pas un vêtement : ni vendu, ni proposé dans l'armoire. */
   peau?: boolean;
 };
@@ -39,7 +43,10 @@ export const HABITS: Habit[] = [
   { id: 'f_robe', nom: 'Robe longue', slot: 'haut', prix: 89, entier: true, rugosite: 0.7 },
   { id: 'f_maillot_rouge', nom: 'Une-pièce rouge', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62 }, { id: 'f_maillot_anneau', nom: 'Une-pièce rouge à anneau', slot: 'haut', prix: 45, entier: true, bain: true, plage: true, rugosite: 0.62 },
   { id: 'f_maillot_noir', nom: 'Une-pièce noir', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62 }, { id: 'f_maillot_rayures', nom: 'Une-pièce à rayures', slot: 'haut', prix: 42, entier: true, bain: true, plage: true, rugosite: 0.62 },
-  { id: 'f_maillot_leopard', nom: 'Une-pièce léopard', slot: 'haut', prix: 45, entier: true, bain: true, plage: true, rugosite: 0.62 }, { id: 'f_pieds', nom: 'Pieds nus', slot: 'pieds', prix: 0, peau: true, leve: -0.017, rugosite: 0.68 },
+  { id: 'f_maillot_leopard', nom: 'Une-pièce léopard', slot: 'haut', prix: 45, entier: true, bain: true, plage: true, rugosite: 0.62 }, 
+  { id: 'f_deux_noir', nom: 'Deux-pièces sport noir', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_noir', ventre: [1.015, 1.15] }, { id: 'f_deux_rouge', nom: 'Deux-pièces sport rouge', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_rouge', ventre: [1.015, 1.15] },
+  { id: 'f_deux_rayures', nom: 'Deux-pièces sport à rayures', slot: 'haut', prix: 42, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_rayures', ventre: [1.015, 1.15] },
+  { id: 'f_pieds', nom: 'Pieds nus', slot: 'pieds', prix: 0, peau: true, leve: -0.017, rugosite: 0.68 },
   { id: 'f_jean', nom: 'Jean droit', slot: 'bas', prix: 49, ourlet: 0.105 }, { id: 'f_jogging', nom: 'Jogging noir', slot: 'bas', prix: 39, ourlet: 0.125 }, { id: 'f_jupe', nom: 'Mini-jupe noire', slot: 'bas', prix: 29 },
   { id: 'f_sandales', nom: 'Sandales', slot: 'pieds', prix: 35, leve: -0.012, rugosite: 0.6 }, { id: 'f_talons', nom: 'Talons', slot: 'pieds', prix: 59, leve: 0.029, rugosite: 0.65 }, { id: 'f_baskets', nom: 'Baskets noires', slot: 'pieds', prix: 75, rugosite: 0.75 },
 ];
@@ -68,7 +75,8 @@ const image = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const
 export function piece(assets: Assets, id: string) {
   let p = cache.get(id);
   if (!p) {
-    p = Promise.all([assets.glb(`models/habits/${id}.glb`), image(`models/habits/${id}_corps.webp`)]).then(([g, corps]) => {
+    const src = habit(id)?.modele ?? id;
+    p = Promise.all([assets.glb(`models/habits/${src}.glb`), image(`models/habits/${src}_corps.webp`)]).then(([g, corps]) => {
       const parts: Part[] = [];
       g.traverse((o) => {
         const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const mat = m.material as THREE.MeshStandardMaterial; if (mat.name === 'logo') { if (!MARQUES) return; mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; mat.transparent = true; mat.alphaTest = 0.02; mat.depthWrite = false; }
@@ -115,13 +123,13 @@ function etendue(geo: THREE.BufferGeometry, ech: number) {
 /** Copie du matériau pour un personnage. cut : hauteur au-dessus de laquelle la pièce est cachée ; serre : rentre le tissu sous le haut. */
 export function coupe(part: Part, cut: number, serre: boolean) {
   const mat = part.mat.clone(), b = part.geo.boundingBox!, ech = (b.max.y - b.min.y) / Math.max(1e-6, part.y1 - part.y0), toY = (y: number) => b.min.y + (y - part.y0) * ech;
-  const u = { uCut: { value: toY(cut) }, uSerre: { value: serre ? 0.02 * ech : 0 }, uDoux: { value: 0.05 * ech } };
+  const v = habit(part.id)?.ventre, u = { uVentre: { value: new THREE.Vector2(v ? toY(v[0]) : 1e6, v ? toY(v[1]) : 1e6) }, uCut: { value: toY(cut) }, uSerre: { value: serre ? 0.02 * ech : 0 }, uDoux: { value: 0.05 * ech } };
   const nu = part.nom === 'peau' || !!habit(part.id)?.peau || /sandales|talons/.test(part.id);   // peau visible : même lumière que le corps
   const t = part.nom === 'habit' ? trameDe(part.id) : null, k = t && TRAMES[t], f = t && k ? { uFil: { value: trame(t) }, uPas: { value: etendue(part.geo, ech) / (k.pas * N_FILS) }, uGrain: { value: new THREE.Vector2(k.relief, k.teinte) } } : null;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, f ?? {});
     s.vertexShader = 'varying float vHaut; uniform float uCut, uSerre, uDoux;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHaut = position.y; transformed -= normalize(objectNormal) * uSerre * smoothstep(uCut - uDoux * 1.6, uCut - uDoux * .6, position.y);');
-    s.fragmentShader = 'varying float vHaut; uniform float uCut;\n' + s.fragmentShader.replace('#include <map_fragment>', 'if (vHaut > uCut) discard;\n#include <map_fragment>');
+    s.fragmentShader = 'varying float vHaut; uniform float uCut; uniform vec2 uVentre;\n' + s.fragmentShader.replace('#include <map_fragment>', 'if (vHaut > uCut || (vHaut > uVentre.x && vHaut < uVentre.y)) discard;\n#include <map_fragment>');
     if (nu) chair(s);
     if (f) s.fragmentShader = 'uniform sampler2D uFil; uniform float uPas; uniform vec2 uGrain; vec3 fil = vec3(.5);\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfil = texture2D(uFil, vMapUv * uPas).rgb; diffuseColor.rgb *= 1. + (fil.b - .5) * uGrain.y;').replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy = mapN.xy * normalScale + (fil.rg * 2. - 1.) * uGrain.x;'));
   };

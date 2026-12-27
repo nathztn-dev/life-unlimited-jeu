@@ -19,7 +19,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.13.0 | Demandes exécutées (dons, suivre, attendre, guider), Léna dehors et Noah, deux-pièces, ombres allégées à l'intérieur | remplacée par la 1.14.0, commit 8255e37 |
 | 1.14.0 | 6 conjoints ou colocataires dans les maisons, 8 passants | remplacée par la 1.15.0, commit e730a00 |
 | 1.15.0 | Événements sur la place (voleur, clés, dispute, musicien) et marché | remplacée par la 1.16.0, commit cfbec08 |
-| 1.16.0 | Vol des voitures de la circulation, conducteur mis dehors, police | **en ligne** (`main`) depuis le 27 décembre 2026 |
+| 1.16.0 | Vol des voitures de la circulation, conducteur mis dehors, police | remplacée par la 1.17.0, commit e266cb4 |
+| 1.17.0 | Grande mission « La caisse de la fête » | **en ligne** (`main`) depuis le 27 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -45,7 +46,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
    - fait aussi (1.10.0, en ligne) : jet-ski, sous-marin, restaurant, pêche, cuisine, manette.
 
 4. **Comme GTA** (1.11.0, en ligne) : carte et GPS, téléphone, circulation, police (sans étoiles pour l'instant), dialogues, aéroport, fluidité. Reste : les retours de test.
-5. **Vie et dialogue** (1.12.0, en ligne) : chat écrit, météo, bulletin, leçons. Reste : les retours de test ; ensuite (validé, dans cet ordre) maisons habitées et ville vivante avec événements, vol de voiture avec conducteur éjecté, mission « La caisse de la fête » ; puis la voix (micro), le couple (avec un personnage adulte seulement).
+5. **Vie et dialogue** (1.12.0, en ligne) : chat écrit, météo, bulletin, leçons. Reste : les retours de test ; fait (1.13.0 à 1.17.0) : demandes aux habitants, maisons habitées, événements, vol de voiture, mission « La caisse de la fête » ; ensuite la voix (micro), le couple (avec un personnage adulte seulement).
 
 À caser quand on en reparlera : refaire les personnages, étoiles de police.
 
@@ -89,6 +90,10 @@ Testé sur la 1.16.0 (navigateur sans écran) : arrêt d'une voiture, vol, condu
 
 Pas vérifié sur la 1.16.0 : viser la portière à la main ou à la manette ; semer la police avec la voiture ; reprise d'une partie avec une voiture volée (elle n'est pas gardée).
 
+Testé sur la 1.17.0 (navigateur sans écran, en déplaçant le joueur par programme) : les 7 étapes de la mission jusqu'à la fête, récompenses, sauvegarde de l'étape.
+
+Pas vérifié sur la 1.17.0 : la mission jouée pour de vrai (difficulté de la filature et de la poursuite, visée des caisses et de l'affiche), reprise d'une partie au milieu, manette, chemin en avion pendant la mission.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -131,6 +136,8 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - Version à changer dans `src/ui/menu.ts`, `package.json`, `package-lock.json` et `LISEZ-MOI.md`.
 
 ## Repères dans le code
+
+- `src/systems/mission.ts` : la grande mission (`g.mission`, `data.etape` 0 à 8, `BUTS`, `INDICES`).
 
 - `src/systems/braquage.ts` : vol d'une voiture de la circulation (`g.braquage`).
 

@@ -129,6 +129,7 @@ export class Npc {
   talk() {
     if (this.g.jobs.give(this)) return;
     const c = this.g.school.reply(this); if (c) { this.say(c); this.greet = 3; return; }
+    const i = this.g.mission.indice(this); if (i) { this.dis([i], 7); this.greet = 4; this.pause = 6; return; }
     const m = this.mem; this.dis(this.g.parole.reponse(this), 5); if (this.act !== 'sit') { this.pause = Math.max(this.pause, 5); this.gestT = 3.5; }
     if (this.g.clock.minutes - m.lastTalk > 45) { m.lastTalk = this.g.clock.minutes; if (!m.stole.length) this.feel(m.relation < -25 ? 2 : 7); this.g.needs.add('social', 14); } m.talks++; m.bumped = Math.max(0, m.bumped - 1);
   }

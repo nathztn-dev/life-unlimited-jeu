@@ -67,6 +67,7 @@ export class Chat {
     const g = this.g, s = simplifie(texte), id = n.p.id, R = reg(id), m = n.mem, trouve = MOTIFS.filter(([, r]) => r.test(s)).map(([i]) => i);
     let k: Intent | undefined = trouve[0]; const salue = trouve.includes('salut') && k !== 'salut';
     const prof = g.school.reply(n); if (prof && k !== 'insulte' && k !== 'menace') return ['Chut, on est en cours. On en parle après.'];
+    if (g.mission.data.etape === 1 && /\b(caisse|fete|vol|voleur|indice|dario|vu quelque)/.test(s)) return [g.mission.indice(n) ?? 'La caisse ? J’ai rien vu, désolé.'];
     const vexe = this.insultes.get(id); if (vexe && g.clock.minutes - vexe.t > 600) this.insultes.delete(id);
     if (k === 'insulte' || k === 'menace') {
       const v = this.insultes.get(id) ?? { n: 0, t: 0 }; v.n++; v.t = g.clock.minutes; this.insultes.set(id, v); n.feel(k === 'menace' ? -18 : -9);

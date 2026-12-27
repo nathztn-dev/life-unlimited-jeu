@@ -67,6 +67,10 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
 
+## Nouveau dans la V1.17
+
+- Grande mission « La caisse de la fête » : lis l'affiche sur la place du Marché, près de la fontaine. Indices, filature de nuit, fouille, poursuite en voiture, l'île, le fond de l'eau, et la fête à la fin (500 €).
+
 ## Nouveau dans la V1.16
 
 - Voler une voiture qui roule : mets-toi devant pour qu'elle s'arrête, va à la portière, « Voler la voiture ». Le conducteur est mis dehors (sans mal) et la police te poursuit. Si tu te fais attraper : amende et voiture rendue.

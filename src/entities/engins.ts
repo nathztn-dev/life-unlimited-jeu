@@ -159,7 +159,8 @@ export class Engins implements Pilote {
   /** Le pilote à sa place, mains sur les commandes. */
   private assis() {
     const m = this.mien!, p = this.g.player, R = p.char.reach; p.facing = m.yaw; p.ride = { pos: p.pos, quat: m.quat };
-    if (m instanceof Jet) { p.pos.copy(m.at(0, 0.21, -0.36)); const a = m.braquage * 0.5, c = Math.cos(a), s = Math.sin(a); R.l = m.at(0.31 * c, 1.045 + s * 0.05, 0.2 - 0.31 * s); R.r = m.at(-0.31 * c, 1.045 - s * 0.05, 0.2 + 0.31 * s); } else { p.pos.copy(m.at(0, -0.4 - 0.47, -0.17)); R.r = m.at(-0.31 + this.sub.manette.rotation.z * -0.1, -0.165, 0.11 + this.sub.manette.rotation.x * 0.1); R.l = m.at(0.31, -0.165, 0.11 + this.sub.levier.rotation.x * 0.1); }
+    const jet = m instanceof Jet, dir = (x: number, y: number, z: number) => new V(x, y, z).applyQuaternion(m.quat), O = p.char.prise, plis: [number, number, number, number, number] = [0.6, 0.75, 0.85, 0.9, 0.95]; for (const [k, e] of [['r', -1], ['l', 1]] as const) O[k] = jet ? { doigts: dir(-e * 0.12, -0.3, 1), paume: dir(0, -1, -0.3), plis } : { doigts: dir(-e * 0.25, -0.15, 1), paume: dir(-e, -0.25, -0.2), plis };
+    if (m instanceof Jet) { p.pos.copy(m.at(0, 0.21, -0.36)); const a = m.braquage * 0.5, c = Math.cos(a), s = Math.sin(a); R.l = m.at(0.352 * c, 1.068 + s * 0.05, 0.262 - 0.35 * s); R.r = m.at(-0.352 * c, 1.068 - s * 0.05, 0.262 + 0.35 * s); } else { p.pos.copy(m.at(0, -0.4 - 0.47, -0.17)); R.r = m.at(-0.363 + this.sub.manette.rotation.z * -0.1, -0.15, 0.05 + this.sub.manette.rotation.x * 0.1); R.l = m.at(0.363, -0.15, 0.05 + this.sub.levier.rotation.x * 0.1); }
   }
   update(dt: number) {
     if (!this.sub) return; const g = this.g, I = g.input, on = (...k: string[]) => (I.is(...k) ? 1 : 0), gaz = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), turn = on('KeyA', 'ArrowLeft') - on('KeyD', 'ArrowRight'), cam = g.view.camera, basse = g.view.quality === 'basse';

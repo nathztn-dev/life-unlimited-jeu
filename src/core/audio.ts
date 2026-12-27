@@ -85,6 +85,11 @@ export class Sound {
   flush(v = 1) { if (v > 0.02) this.burst(500, 0.5, 2.2, 0.5 * v, 'lowpass'); }
   brush(v: number) { if (v > 0.02) this.burst(3200, 0.8, 0.22, 0.12 * v); }
   sizzle(v: number) { if (v > 0.02) this.burst(5200, 0.6, 0.45, 0.07 * v); }
+  /** À table : dents dans la nourriture, dents contre l'assiette, gorgée, verre posé. */
+  pique() { this.burst(520, 0.9, 0.07, 0.32); this.burst(1700, 1.2, 0.05, 0.1, 'bandpass', 0.03); }
+  tinte(v = 1) { this.tone(3150, 0.22, 0.05 * v, 'triangle', 3090); this.tone(5230, 0.12, 0.022 * v, 'sine', 5200); this.burst(4200, 2, 0.03, 0.12 * v); }
+  gorgee() { this.burst(330, 1.6, 0.13, 0.3, 'lowpass'); this.tone(210, 0.1, 0.03, 'sine', 130, 0.06); }
+  verre(v = 1) { this.tone(2480, 0.16, 0.035 * v, 'sine', 2450); this.burst(700, 1, 0.05, 0.2 * v); }
   munch(v: number) { this.burst(1300, 1.5, 0.07, 0.14 * v); }
   snore(v: number) { if (v > 0.02) { this.tone(85, 1.1, 0.05 * v, 'sawtooth', 62); this.burst(400, 0.7, 1, 0.05 * v, 'lowpass', 1.6); } }
   /** Petit air siffloté (toilettes, douche). */

@@ -1,12 +1,15 @@
 // Petites courses d'un habitant à son poste : aller quelque part, faire un geste, revenir.
 import * as THREE from 'three';
-import type { Npc } from '../entities/npc';
+import type { Character } from '../entities/character';
+
+/** Qui peut faire une course : habitant ou serveur de l'hôtel. */
+export type Serveur = { act: string; cue: { p: THREE.Vector3; face: number; busy: boolean } | null; pos: THREE.Vector3; facing: number; char: Character };
 
 export type Etape = { p: THREE.Vector3; /** Point regardé une fois arrivé. */ look?: THREE.Vector3; wait?: number; /** Main tendue vers ce point. */ hand?: THREE.Vector3; do?: () => void };
 /** Suite d'étapes ; l'objet « carry » suit la main pendant le trajet. */
 export class Errand {
   private t = 0; private there = false; private age = 0; carry: THREE.Object3D | null = null; done = false; private last = new THREE.Vector3();
-  constructor(public n: Npc, private steps: Etape[], private end?: () => void) {}
+  constructor(public n: Serveur, private steps: Etape[], private end?: () => void) {}
   /** Rend false quand c'est fini (ou interrompu). */
   update(dt: number) {
     const n = this.n, s = this.steps[0]; if (this.done) return false; if (n.act !== 'work' || !s) { this.stop(); return false; }

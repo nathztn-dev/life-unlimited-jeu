@@ -30,7 +30,7 @@ export class Player {
   drive(quoi: Pilote) { this.pilote = quoi; this.nage = false; this.drop(); this.exit.copy(this.pos); this.state = 'drive'; this.vel.set(0, 0, 0); this.col.setEnabled(false); this.char.play('sit_chair_idle_neutral_01', 0); this.char.pedals = true; }
   exitTo(p: THREE.Vector3) { this.exit.copy(p); }
   /** Descend du véhicule ; eau : dans la mer, à la hauteur donnée. */
-  alight(p: THREE.Vector3, eau = false) { this.ride = this.pilote = null; this.char.pedals = false; this.char.reach.r = this.char.reach.l = null; this.char.opacity(1); if (eau) { this.col.setEnabled(true); this.state = 'free'; this.warp(p); this.char.play('idle_breathe_01', 0.12); } else this.leave(p); if (this.zoom < 0.62) this.zoom = 0.8; }
+  alight(p: THREE.Vector3, eau = false) { this.ride = this.pilote = null; this.char.pedals = false; this.char.reach.r = this.char.reach.l = this.char.prise.r = this.char.prise.l = null; this.char.opacity(1); if (eau) { this.col.setEnabled(true); this.state = 'free'; this.warp(p); this.char.play('idle_breathe_01', 0.12); } else this.leave(p); if (this.zoom < 0.62) this.zoom = 0.8; }
   /** Où l'on se retrouvera en se levant. */
   get safePos() { return this.free ? this.pos : this.state === 'busy' ? this.pos : this.exit; }
   get free() { return this.state === 'free'; }

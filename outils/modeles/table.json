@@ -1,0 +1,7 @@
+[
+{"nom":"saumon","src":"e8bfd53d","l":0.275,"axe":0,"tex":2048,"q":84,"rug":0.55},
+{"nom":"salade","src":"e2a3f483","l":0.27,"axe":0,"tex":2048,"q":84,"rug":0.6},
+{"nom":"poulet","src":"7481fbdc","l":0.35,"axe":0,"tex":2048,"q":84,"rug":0.55},
+{"nom":"tarte","src":"9963bb7e","l":0.15,"axe":2,"tour":180,"tex":2048,"q":84,"rug":0.5},
+{"nom":"fourchette","src":"e98e7fb3","l":0.195,"axe":2,"tri":4200,"tex":256,"metal":1,"rug":0.22}
+]

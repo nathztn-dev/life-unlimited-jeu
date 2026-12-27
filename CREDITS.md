@@ -43,6 +43,12 @@
   - « Gauloise 4 Amphora », de Opus Poly : https://sketchfab.com/3d-models/a58c123e2c6d4184973d1eafbdb4e109
   - « Sunken Treasure Chest », de creepeecheesee : https://sketchfab.com/3d-models/fec8bf0273ff4b0eb149cd6a4521ef44
   - « anchor on the sea floor », de esdalex115 : https://sketchfab.com/3d-models/709824b6dbf64cce8d3833a89b27d0e7
+- Repas de l'hôtel, modèles sous licence CC BY 4.0, mis à l'échelle et allégés (le dessus se creuse dans le jeu) :
+  - « Salmon with whisky sauce », de Emm (Scenario) : https://sketchfab.com/3d-models/e8bfd53da4974957b0a6f662e6941ea0
+  - « Salad plate », de alban : https://sketchfab.com/3d-models/e2a3f48382574bfba83e1ae8ba52860a
+  - « Chicken Meal », de jjagdishwar : https://sketchfab.com/3d-models/7481fbdc55104b7eaee2db7cf40f91c5
+  - « Slice of strawberry and raspberry pie », de alban : https://sketchfab.com/3d-models/9963bb7eeaf346288aed83203174211d
+  - « Metal Fork - High Res », de LightSwitch : https://sketchfab.com/3d-models/e98e7fb33743442383812b68608f7006
 - Vêtements et chaussures : modélisés pour le projet (scripts locaux et simulation de tissu dans Blender). Pieds des sandales et des talons : MakeHuman, licence CC0. Torse et pieds nus du short de bain : volume obtenu avec TripoSG (licence MIT), retravaillé pour le projet. Les logos Nike, Essentials et Arena appartiennent à leurs marques, sans lien avec le projet ; `MARQUES` dans `src/entities/habits.ts` les retire tous.
 - Police de l'accueil : Cormorant (https://github.com/CatharsisFonts/Cormorant), licence SIL OFL 1.1. Image de l'accueil : créée pour le projet avec ChatGPT.
 - Écriture du tableau, des copies et de l'agenda : Patrick Hand (Patrick Wagesreiter) et Caveat (Pablo Impallari), licence SIL OFL 1.1, fichiers venant de Fontsource.

@@ -32,6 +32,8 @@ function court(m: THREE.SkinnedMesh) {
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aNu', new THREE.BufferAttribute(nu, 1)); courts.set(m.geometry, g); return g;
 }
 
+export type Prise = { doigts: THREE.Vector3; paume: THREE.Vector3; plis: [number, number, number, number, number] };
+
 export class Character {
   root = new THREE.Group();
   body = new THREE.Group();
@@ -41,6 +43,7 @@ export class Character {
   mats: THREE.MeshStandardMaterial[] = [];
   lookAt: THREE.Vector3 | null = null;
   reach: { r: THREE.Vector3 | null; l: THREE.Vector3 | null } = { r: null, l: null };
+  /** Mains qui tiennent un objet : direction des doigts, côté de la paume (repère du monde), doigts repliés (pouce, index, majeur, annulaire, auriculaire). */ prise: { r: Prise | null; l: Prise | null } = { r: null, l: null };
   private lapW = 0; private reachW = { r: 0, l: 0 }; private reachP = { r: V(), l: V() };
   private actions = new Map<string, THREE.AnimationAction>();
   private current = ''; private g: 'm' | 'f' = 'm';
@@ -221,8 +224,15 @@ export class Character {
     if (this.lapW > 0.01) for (const s of ['r', 'l'] as const) if (this.reachW[s] < 0.5) { const S = s === 'r' ? 'R' : 'L'; this.ik(S, this.joint(`Bip01_${S}_Hand`).add(new THREE.Vector3(s === 'r' ? -0.012 : 0.012, s === 'r' ? 0.035 : 0.07, 0.12).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()))), this.lapW); }
     for (const s of ['r', 'l'] as const) {
       const t = this.reach[s]; this.reachW[s] += ((t ? 1 : 0) - this.reachW[s]) * (1 - Math.exp(-dt * 9)); if (t) this.reachP[s].copy(t);
-      if (this.reachW[s] > 0.01) this.ik(s === 'r' ? 'R' : 'L', this.reachP[s], this.reachW[s]);
+      if (this.reachW[s] > 0.01) { this.ik(s === 'r' ? 'R' : 'L', this.reachP[s], this.reachW[s]); const g = this.prise[s]; if (g) this.serre(s === 'r' ? 'R' : 'L', g, this.reachW[s]); }
     }
+  }
+  /** Tourne la main et referme les doigts autour de ce qu'elle tient. */
+  private serre(s: 'R' | 'L', g: Prise, w: number) {
+    const ha = this.bones[`Bip01_${s}_Hand`]; if (!this.bones[`Bip01_${s}_Finger2`]) return; const J = (n: string) => this.joint(`Bip01_${s}_${n}`), o = J('Hand'), f = J('Finger2').sub(o).normalize(), t = J('Finger1').sub(J('Finger4')); t.addScaledVector(f, -t.dot(f)).normalize();
+    const paume = (a: THREE.Vector3, b: THREE.Vector3) => (s === 'R' ? b.clone().cross(a) : a.clone().cross(b)), base = (a: THREE.Vector3, n: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, n, a.clone().cross(n))), F = g.doigts.clone().normalize(), N = g.paume.clone().addScaledVector(F, -g.paume.dot(F)).normalize(), q = base(F, N).multiply(base(f, paume(f, t)).invert());
+    this.spin(ha, new THREE.Quaternion().slerp(q, w)); const pli = F.clone().cross(N), T = s === 'R' ? F.clone().cross(N) : N.clone().cross(F), pouce = T.clone().cross(N);
+    g.plis.forEach((a, i) => { for (const [k, c] of [['', 0.8], ['1', 1], ['2', 0.7]] as const) { const b = this.bones[`Bip01_${s}_Finger${i}${k}`]; if (b && a) this.spin(b, new THREE.Quaternion().setFromAxisAngle(i ? pli : k ? pli : pouce, a * c * w)); } });
   }
 
   /** Première personne : on ne dessine que les mains et les avant-bras. */
@@ -242,7 +252,7 @@ export class Character {
   private cheval() {
     const wq = this.body.getWorldQuaternion(new THREE.Quaternion()), axe = (x: number, y: number, z: number, a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z).applyQuaternion(wq), a);
     const dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(wq), h = this.joint('Bip01_Pelvis'); for (const [s, e] of [['L', 1], ['R', -1]] as const) { const f = this.bones[`Bip01_${s}_Foot`]; this.membre(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, h.clone().add(dir(e * 0.35, -0.4, 0.27)), 1, dir(e * 0.75, 0.5, 1)); const t = this.joint(`Bip01_${s}_Toe0`).sub(this.joint(`Bip01_${s}_Foot`)).normalize(); this.spin(f, new THREE.Quaternion().setFromUnitVectors(t, dir(e * 0.12, -0.42, 1).normalize())); }
-    this.spin(this.bones['Bip01_Spine'], axe(1, 0, 0, 0.32)); this.spin(this.bones['Bip01_Neck'], axe(1, 0, 0, -0.26));
+    this.spin(this.bones['Bip01_Spine'], axe(1, 0, 0, 0.42)); this.spin(this.bones['Bip01_Neck'], axe(1, 0, 0, -0.35));
   }
   private gaze(dt: number) {
     const head = this.bones['Bip01_Head'], neck = this.bones['Bip01_Neck']; let ty = 0, tp = 0;

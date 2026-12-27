@@ -17,7 +17,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.11.0 | Mini-carte, grande carte et GPS, téléphone, circulation, police après un vol, habitants qui parlent beaucoup plus, aéroport simplifié, jeu allégé | remplacée par la 1.12.0, commit b98d0f2 |
 | 1.12.0 | Chat écrit avec les habitants, météo et température par jour, bulletin du vendredi, 23 leçons en plus et la physique-chimie | remplacée par la 1.13.0, commit 4bc3991 |
 | 1.13.0 | Demandes exécutées (dons, suivre, attendre, guider), Léna dehors et Noah, deux-pièces, ombres allégées à l'intérieur | remplacée par la 1.14.0, commit 8255e37 |
-| 1.14.0 | 6 conjoints ou colocataires dans les maisons, 8 passants | **en ligne** (`main`) depuis le 27 décembre 2026 |
+| 1.14.0 | 6 conjoints ou colocataires dans les maisons, 8 passants | remplacée par la 1.15.0, commit e730a00 |
+| 1.15.0 | Événements sur la place (voleur, clés, dispute, musicien) et marché | **en ligne** (`main`) depuis le 27 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -79,6 +80,10 @@ Testé sur la 1.14.0 (navigateur sans écran) : une journée simulée avec les 3
 
 Pas vérifié sur la 1.14.0 : les nouveaux vus de près chez eux. Ils n'ont pas de lit dessiné : ils disparaissent pour dormir.
 
+Testé sur la 1.15.0 (navigateur sans écran) : les 4 événements (réussite et fuite du voleur), récompenses, achat au marché, déclenchement tout seul ; marché et musicien regardés.
+
+Pas vérifié sur la 1.15.0 : ramasser les clés en visant ; courir après le voleur en jouant vraiment ; son de la guitare. Les étals se traversent.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -121,6 +126,8 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - Version à changer dans `src/ui/menu.ts`, `package.json`, `package-lock.json` et `LISEZ-MOI.md`.
 
 ## Repères dans le code
+
+- `src/systems/evenements.ts` : événements de la place et marché (`g.evenements`, `lance('voleur')` pour essayer).
 
 - `src/systems/demandes.ts` : ce qu'on peut demander par écrit (dons, ordres). Les ordres sont exécutés par `commande()` et `obeis()` dans `src/entities/npc.ts`. `jumeau` dans `people.ts` : habitant absent quand le joueur a son apparence.
 

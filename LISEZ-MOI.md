@@ -67,6 +67,11 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
 
+## Nouveau dans la V1.15
+
+- Il se passe des choses sur la place du Marché, entre 9 h et 19 h 30 : un voleur à rattraper, des clés perdues à rendre, une dispute à calmer, un musicien. Une notification te prévient.
+- Le marché : mercredi et samedi de 8 h à 13 h, trois étals.
+
 ## Nouveau dans la V1.14
 
 - Les maisons sont habitées : six personnes de plus vivent avec ceux qui étaient seuls (cuisine, repas, télé, douche, ménage).

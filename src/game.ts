@@ -1,5 +1,6 @@
 // Chef d'orchestre : crée le monde, relie tous les systèmes et fait tourner la boucle du jeu.
 import { Island } from './world/island';
+import { Voyage } from './systems/voyage';
 import * as THREE from 'three';
 import { Assets } from './core/assets';
 import { Clock } from './core/clock';
@@ -42,7 +43,7 @@ export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
   school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
-  /** L'île des vacances, construite au premier voyage. */ ile!: Island;
+  /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
   settings: Settings = { shower: 'manuelle', quality: 'moyenne', volume: 0.7, sens: 1 };
@@ -61,7 +62,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this);
+    this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -69,8 +70,9 @@ export class Game {
     for (const i of this.things.items) if (!i.heavy) this.prise(i);
     await Promise.all([this.assets.ready(), ...['50px "Patrick Hand"', '50px Caveat'].map((f) => document.fonts.load(f).catch(() => null))]); this.light.bind(); this.bindChar(this.player.char.mats, true); this.player.char.onWear = () => { this.assets.insideMats.forEach((m) => { if (m.userData.fini) this.assets.insideMats.delete(m); }); this.bindChar(this.player.char.mats, this.inside); for (const m of this.player.char.mats) m.needsUpdate = true; };
     this.applySettings(this.settings);
-    if (save?.ile) { this.menu.progress('L’île se prépare…', 1); try { await this.ile.prepare(); this.ile.montre(true); } catch (e) { console.warn('Île indisponible', e); save.pos = null; } }
-    if (save) this.load(save); else { this.shops.own(); this.wakeInBed(); }
+    if (save?.ile) { this.menu.progress('L’île se prépare…', 1); try { await this.ile.prepare(); this.decor('ile'); } catch (e) { console.warn('Île indisponible', e); save.pos = null; } }
+    if (save?.voyage) { this.vol.data = { ...this.vol.data, ...save.voyage }; if (save.voyage.on) { this.menu.progress('L’aéroport se prépare…', 1); try { await this.vol.prepare(); this.decor('aero'); } catch (e) { console.warn('Aéroport indisponible', e); save.pos = null; this.vol.data.on = false; } } }
+    if (save) this.load(save); else { this.shops.own(); this.wakeInBed(); } if (this.vol.on) this.vol.installe(false);
     this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
     this.menu.ready(!!save, this.view.gpuName, this.when); this.last = performance.now(); this.view.gl.setAnimationLoop((t) => this.loop(t));
     addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); if (this.mode === 'play') this.pause(); } });
@@ -99,7 +101,7 @@ export class Game {
   /** « Mardi, 21:00 » */
   get when() { const m = Math.floor(this.clock.minutes); return `${this.clock.dayName}, ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
   play() { const first = this.mode === 'title'; this.mode = 'play'; this.menu.show(false); this.hud.show(true); this.sound.start(); this.input.enabled = true; this.input.lock(); this.view.canvas.focus(); if (first && this.player.state === 'lie') this.hud.toast('Bonjour ! Avance pour sortir du lit.'); }
-  pause() { this.mode = 'pause'; this.sound.engine(0, 0); this.sound.skid(0); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.surIle(this.ile.on); this.menu.show(true, true, this.when); this.hud.show(false); this.save(); }
+  pause() { this.mode = 'pause'; this.sound.engine(0, 0); this.sound.skid(0); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.surIle(!!this.loin); this.menu.show(true, true, this.when); this.hud.show(false); this.save(); }
   /** at, face, cam : où l'on se tient, où l'on regarde, côté de la caméra (par défaut : ta chambre). */
   openWardrobe(at = this.house.bed.front, face = -Math.PI / 2 - 0.35, cam = -Math.PI / 2 - 0.2) { this.robe(false); this.mode = 'wardrobe'; this.player.stand(); this.input.enabled = false; this.input.unlock(); this.player.orbit = true; this.player.vel.set(0, 0, 0); this.player.warp(at, face); this.player.camYaw = cam; this.player.camPitch = 0.1; this.player.char.play('idle_breathe_01'); this.menu.wardrobe(true, this.look); this.hud.show(false); }
   closeWardrobe() { this.menu.wardrobe(false); this.player.orbit = false; this.save(); this.mode = 'title'; this.play(); }
@@ -109,20 +111,30 @@ export class Game {
     this.hud.fade(true, night ? 'Tu dors…' : 'Petite sieste…');
     setTimeout(() => { this.skip(mins, true); this.save(); this.hud.fade(false); this.mode = 'play'; this.input.enabled = true; this.hud.toast(night ? 'Bien dormi ! On est ' + this.clock.dayName.toLowerCase() + '.' : 'Ça fait du bien.'); }, 1700);
   }
-  skip(mins: number, asleep = false) { this.clock.minutes += mins; this.needs.update(mins, asleep ? { energie: 0, plaisir: 0, social: 0.3, faim: 0.6, vessie: 0.6, ...(this.ile.on ? { faim: 0, vessie: 0, hygiene: 0 } : {}) } : {}); if (asleep) this.needs.add('energie', mins * 0.22); this.npcs.sync(); this.restock(); }
+  skip(mins: number, asleep = false) { this.clock.minutes += mins; this.needs.update(mins, asleep ? { energie: 0, plaisir: 0, social: 0.3, faim: 0.6, vessie: 0.6, ...(this.loin ? { faim: 0, vessie: 0, hygiene: 0 } : {}) } : {}); if (asleep) this.needs.add('energie', mins * 0.22); this.npcs.sync(); this.restock(); }
   /** Chaque matin, la nourriture revient. */
   private restock() { if (this.clock.day !== this.foodDay && this.clock.hour >= 5) { this.foodDay = this.clock.day; for (const i of this.things.items) if (i.kind.food && i.eaten && !i.broken) i.restore(); this.shops.restock(); } }
 
-  /** Part sur l'île, ou rentre en ville. (En attendant l'aéroport : depuis le menu pause.) */
+  /** Hors de la ville : l'île, ou la zone de l'aéroport et de l'avion. */
+  get loin(): { update(dt: number, live: boolean): void; lieu(p: THREE.Vector3): string; surface(p: THREE.Vector3): 'wood' | 'sable' | 'grass' | 'tile' | 'street'; plancher(x: number, z: number): number; arrivee: THREE.Vector3 } | null { return this.vol?.on ? this.vol : this.ile.on ? this.ile : null; }
+  private lieu: 'ville' | 'ile' | 'aero' = 'ville'; private caches: THREE.Object3D[] = [];
+  /** Montre un seul endroit : la ville, l'île, ou l'aéroport et l'avion. */
+  decor(z: 'ville' | 'ile' | 'aero') {
+    const S = this.view.scene, L = this.light; if (z === this.lieu) return; if (this.lieu === 'ville') { const garde = new Set<THREE.Object3D>([...this.ile.groupes, ...this.vol.groupes, this.player.char.root, ...this.sky.objets, ...L.objets]); this.caches = S.children.filter((c) => c.visible && !garde.has(c)); this.caches.forEach((c) => (c.visible = false)); } if (z === 'ville') { this.caches.forEach((c) => (c.visible = true)); this.caches = []; }
+    this.lieu = z; this.ile.montre(z === 'ile'); this.vol.montre(z === 'aero'); (S.fog as THREE.FogExp2).density = { ville: 0.0036, ile: 0.00105, aero: 0.00042 }[z]; this.view.camera.far = { ville: 420, ile: 1900, aero: 7000 }[z]; this.view.camera.updateProjectionMatrix();
+  }
+  /** Fondu au noir pendant qu'on change d'endroit. */
+  async passe(texte: string, f: () => Promise<void> | void, mot = '') {
+    this.mode = 'sleep'; this.input.enabled = false; this.input.down.clear(); this.hud.fade(true, texte); const t0 = performance.now(); await new Promise((r) => setTimeout(r, 500));
+    try { await f(); this.tick(0.016); await this.view.gl.compileAsync(this.view.scene, this.view.camera).catch(() => null); } catch (e) { console.warn(e); mot = ''; this.hud.toast('Le voyage n’a pas marché. Vérifie ta connexion et réessaie.'); }
+    await new Promise((r) => setTimeout(r, Math.max(0, 1600 - (performance.now() - t0)))); this.mode = 'play'; this.input.enabled = true; this.save(); this.hud.fade(false); if (mot) this.hud.toast(mot);
+  }
+  /** Arrive à la maison ou sur la plage. */
+  chez(z: 'ville' | 'ile') { const p = this.player; p.stand(); this.robe(false); this.decor(z); if (z === 'ville') { p.warp(new THREE.Vector3(7.2, 0.05, 13), 0); this.school.conge(); this.npcs.sync(); this.restock(); } else p.warp(this.ile.arrivee, 0); p.camYaw = Math.PI; p.camPitch = 0.08; p.zoom = 1; p.char.play('idle_breathe_01', 0); }
+  /** Raccourci du menu pause, pour les essais : l'île tout de suite, ou la maison. */
   async voyage() {
-    const p = this.player, dehors = this.ile.on; if (this.jobs.on || this.focus) { this.play(); this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
-    this.play(); this.mode = 'sleep'; this.input.enabled = false; this.hud.fade(true, dehors ? 'Retour à la maison…' : 'En route pour l’île…'); const t0 = performance.now(); await new Promise((r) => setTimeout(r, 500));
-    try {
-      if (!dehors) await this.ile.prepare(); p.stand(); this.robe(false); this.ile.montre(!dehors);
-      if (dehors) { p.warp(new THREE.Vector3(7.2, 0.05, 13), 0); p.camYaw = Math.PI; this.school.conge(); this.npcs.sync(); this.restock(); } else { p.warp(this.ile.arrivee, 0); p.camYaw = Math.PI; } p.camPitch = 0.08; p.zoom = 1; p.char.play('idle_breathe_01', 0);
-      this.tick(0.016); await this.view.gl.compileAsync(this.view.scene, this.view.camera).catch(() => null);
-    } catch (e) { console.warn(e); this.hud.toast('Le voyage n’a pas marché. Vérifie ta connexion et réessaie.'); }
-    await new Promise((r) => setTimeout(r, Math.max(0, 1600 - (performance.now() - t0)))); this.mode = 'play'; this.input.enabled = true; this.save(); this.hud.fade(false); if (this.ile.on) this.hud.toast('Bienvenue sur l’île ! L’eau est juste devant toi.');
+    const dehors = !!this.loin; this.play(); if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
+    await this.passe(dehors ? 'Retour à la maison…' : 'En route pour l’île…', async () => { if (!dehors) await this.ile.prepare(); if (this.vol.on) this.vol.ferme(); this.chez(dehors ? 'ville' : 'ile'); }, dehors ? '' : 'Bienvenue sur l’île ! L’eau est juste devant toi.');
   }
 
   knock(homeId: string) { this.sound.knock(); setTimeout(() => this.homes.of(homeId).knock(), 1100); }
@@ -152,16 +164,16 @@ export class Game {
 
   tick(dt: number, force = false) {
     this.frame++; const live = this.mode === 'play' || force, p = this.player;
-    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, { ...(p.running ? { energie: 3 } : {}), ...(this.ile.on ? { faim: 0, vessie: 0, hygiene: 0 } : {}) }); this.restock(); if (this.ile.on) { this.school.conge(); this.hud.money('', false); } else { this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.agenda.update(dt); } this.controls(); }
+    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, { ...(p.running ? { energie: 3 } : {}), ...(this.loin ? { faim: 0, vessie: 0, hygiene: 0 } : {}) }); this.restock(); if (this.loin) { this.school.conge(); if (this.ile.on) this.hud.money('', false); } else { this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.agenda.update(dt); } this.controls(); }
     if (this.mode === 'title') { this.yaw += dt; }
-    if (live || this.mode === 'wardrobe') { const ville = live && !this.ile.on; if (ville) this.cars.update(dt); p.update(dt); if (ville) { this.jobs.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } this.physics.step(dt); this.things.update(dt, p.pos); }
+    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin; if (ville) this.cars.update(dt); p.update(dt); if (ville) { this.jobs.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } this.physics.step(dt); this.things.update(dt, p.pos); }
     p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, this.house.bath.on ? 0.09 : p.pos.y);
     if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
     const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
-    this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.ile.on) this.ile.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
+    this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.loin) this.loin.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
     if (this.house.music.on && inside) this.needs.add('plaisir', dt * 0.1); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon') || p.seatId === 'ordi')) this.needs.add('plaisir', dt * 0.7); if (p.state === 'sit') this.needs.add('energie', dt * 0.06);
     const md = p.pos.distanceTo(this.house.music.pos); this.sound.update(dt, this.clock.hour, inside, this.house.music.on ? Math.max(0, 1 - md / 11) : 0, this.sky.cloud);
-    this.hud.setPlace(this.room?.name ?? (this.ile.on ? this.ile.lieu(p.pos) : placeName(p.pos.x, p.pos.z))); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos);
+    this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos);
     if (live && (this.saveT += dt) > 20) { this.saveT = 0; this.save(); }
     if (this.frame % 30 === 0) this.checkReturn();
   }
@@ -204,7 +216,7 @@ export class Game {
   /** Taille (en mètres) de la zone à viser autour de chaque chose. */
   private aimSize(t: Interactable) {
     const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
-    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (/^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (/^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
     return 0.22;
   }
 
@@ -221,7 +233,7 @@ export class Game {
   // ---------- Sauvegarde ----------
   save() {
     if (this.noSave || this.mode === 'title') return; const p = this.player, out = p.safePos;
-    Save.write({ v: 3, ile: this.ile.on || undefined, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
+    Save.write({ v: 3, ile: this.ile.on || undefined, voyage: this.vol.data, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
   }
   private load(s: SaveData) {
     const at = s.pos && roomAt(s.pos[0], s.pos[2], s.pos[1]); if (s.old && !(at && at.name !== '' && !GUEST_ROOMS.includes(at))) s.pos = null;

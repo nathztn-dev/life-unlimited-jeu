@@ -160,7 +160,7 @@ export class Player {
     this.ctrl.computeColliderMovement(this.col, want, undefined, groups(0xffff, G.STATIC | G.DOOR | G.NPC | G.PLAYER_WALL | G.ITEM), (c) => { const i = this.g.things.byCollider(c.handle); return !i || (i !== this.held && i.heavy); });
     const m = this.ctrl.computedMovement(), was = this.grounded; this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.01; if (this.grounded) { if (!was && this.vel.y < -3) { this.g.sound.step(this.surface(), true); this.shake = 0.03; } this.vel.y = -0.5; this.air = 0; } else this.air += dt;
     this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z });
-    if (this.pos.y < -4) this.warp(this.g.ile.on ? this.g.ile.arrivee : new THREE.Vector3(6.4, 0.1, 8));
+    if (this.pos.y < -4) this.warp(this.g.loin ? this.g.loin.arrivee : new THREE.Vector3(6.4, 0.1, 8));
     if (moving && this.grounded && Math.hypot(m.x, m.z) < Math.hypot(want.x, want.z) * 0.6 && !this.climb()) this.slip(dt);
     const real = Math.hypot(m.x, m.z) / Math.max(dt, 1e-4); if (moving && real < this.speed * 0.5) { const k = Math.max(real, 0.7) / Math.max(this.speed, 0.01); if (k < 1) { this.vel.x *= k; this.vel.z *= k; } } // garde un peu d'élan pour monter les marches
     // Personnage bousculé ?
@@ -197,7 +197,7 @@ export class Player {
     }
   }
 
-  surface(): 'wood' | 'tile' | 'grass' | 'street' | 'sable' { const r = this.g.room; if (r) return r.floor; if (this.g.ile.on) return this.g.ile.surface(this.pos); if (this.pos.y < GROUND - 0.06 || (this.pos.z > 19 && this.pos.z < 32.6)) return 'street'; return Math.abs(this.pos.x - 7.2) < 0.8 && this.pos.z > 10 && this.pos.z < 19 ? 'street' : 'grass'; }
+  surface(): 'wood' | 'tile' | 'grass' | 'street' | 'sable' { const r = this.g.room; if (r) return r.floor; if (this.g.loin) return this.g.loin.surface(this.pos); if (this.pos.y < GROUND - 0.06 || (this.pos.z > 19 && this.pos.z < 32.6)) return 'street'; return Math.abs(this.pos.x - 7.2) < 0.8 && this.pos.z > 10 && this.pos.z < 19 ? 'street' : 'grass'; }
 
   /** Caméra 3e personne : derrière l'épaule, évite les murs, se rapproche dans les petites pièces. */
   updateCamera(dt: number) {
@@ -218,7 +218,7 @@ export class Player {
     const at = (a: number) => P.sweep(start, dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a), want, 0.12, mask, skip), mid = at(0), free = Math.min(mid, at(0.16) * 1.12, at(-0.16) * 1.12);
     if (jump) this.camDist = mid; else if (free < this.camDist - 0.02) { this.wait = 0.35; this.camDist += (free - this.camDist) * (1 - Math.exp(-dt * 11)); } else if ((this.wait -= dt) < 0) this.camDist += (free - this.camDist) * (1 - Math.exp(-dt * 2.6));
     cam.position.copy(start).addScaledVector(dir, Math.min(this.camDist, mid + 0.1)); cam.position.y += 0.36 * (1 - THREE.MathUtils.smoothstep(this.camDist, 0.45, 1.15)) * (lie ? 0 : 1); /* dos au mur : on regarde par-dessus la tête */ this.shake *= Math.exp(-dt * 9); cam.position.y -= this.shake;
-    const bas = this.g.ile.on ? this.g.ile.plancher(cam.position.x, cam.position.z) : GROUND + 0.12; if (cam.position.y < bas && !inside) cam.position.y = bas;
+    const bas = this.g.loin ? this.g.loin.plancher(cam.position.x, cam.position.z) : GROUND + 0.12; if (cam.position.y < bas && !inside) cam.position.y = bas;
     cam.rotation.set(-this.camPitch, this.camYaw, 0, 'YXZ');
     const fov = this.running ? 67 : 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
     this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near ? 0 : 1);

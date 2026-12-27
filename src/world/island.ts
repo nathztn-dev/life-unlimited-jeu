@@ -21,7 +21,7 @@ function hasard(s: number) { return () => ((s = (s * 48271) % 2147483647) - 1) /
 export class Island {
   /** Le joueur est sur l'île. */
   on = false; private made: Promise<void> | null = null; group = new THREE.Group(); private monde = new THREE.Group(); sea!: Sea; private flore!: Flore; gens!: Vacanciers;
-  private bouees!: THREE.InstancedMesh; private bouPos: [number, number, number, number][] = []; private uT = { value: 0 }; private hidden: THREE.Object3D[] = []; private trempe = 0; private remous = 0; private torches: THREE.Mesh[] = []; private ponZ = 0; private stepT = 0;
+  private bouees!: THREE.InstancedMesh; private bouPos: [number, number, number, number][] = []; private uT = { value: 0 }; private trempe = 0; private remous = 0; private torches: THREE.Mesh[] = []; private ponZ = 0; private stepT = 0;
   coins: Coin[] = []; hotel: Hotel;
   constructor(private g: Game) { this.hotel = new Hotel(g, this); this.group.position.set(ILE.x, 0, ILE.z); this.group.visible = this.monde.visible = false; g.view.scene.add(this.group, this.monde); }
   get ready() { return !!this.sea; }
@@ -45,12 +45,9 @@ export class Island {
 
   // ---------- Aller et venir ----------
   prepare() { return (this.made ??= this.build().catch((e) => { this.made = null; throw e; })); }
-  /** Montre l'île et cache la ville (ou l'inverse). */
-  montre(v: boolean) {
-    const g = this.g, S = g.view.scene, L = g.light; if (v === this.on) return; this.on = v; this.group.visible = this.monde.visible = v;
-    if (v) { const garde = new Set<THREE.Object3D>([this.group, this.monde, g.player.char.root, ...g.sky.objets, ...L.objets]); this.hidden = S.children.filter((c) => c.visible && !garde.has(c)); this.hidden.forEach((c) => (c.visible = false)); } else { this.hidden.forEach((c) => (c.visible = true)); this.hidden = []; }
-    (S.fog as THREE.FogExp2).density = v ? 0.00105 : 0.0036; g.view.camera.far = v ? 1900 : 420; g.view.camera.updateProjectionMatrix(); g.sound.mer(0, 0, 0);
-  }
+  /** Montre ou cache l'île (voir decor() dans game.ts). */
+  montre(v: boolean) { this.on = v; this.group.visible = this.monde.visible = v; this.g.sound.mer(0, 0, 0); }
+  get groupes() { return [this.group, this.monde]; }
 
   // ---------- Construction ----------
   private async build() {

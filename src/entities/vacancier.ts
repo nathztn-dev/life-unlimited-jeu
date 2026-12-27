@@ -1,0 +1,87 @@
+// Les vacanciers : ils bronzent, nagent, se promènent au bord de l'eau et bavardent. Plus simples que les habitants de la ville.
+import * as THREE from 'three';
+import type { Game } from '../game';
+import type { Island } from '../world/island';
+import { G, groups, RAPIER } from '../core/physics';
+import { auSud, ILE, sol } from '../world/relief';
+import { Character, wrap, type Look } from './character';
+
+/** Place où s'installer : transat ou serviette. */
+export type Coin = { type: 'transat' | 'serviette'; id: string; p: THREE.Vector3; face: number; pris: boolean };
+type Role = 'transat' | 'serviette' | 'debout' | 'marche' | 'nage' | 'poste';
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+
+/** Allures d'été : personnage, prénom, haut, bas (short), voix. */
+const GENS: [string, string, string | null, string, number][] = [
+  // transats, puis serviettes
+  ['Female_Adult_17', 'Léa', '#f3e3c2', '#e8e4da', 1.25], ['Male_Adult_16', 'Tom', '#e9eef0', '#2f5d8a', 0.92], ['Female_Adult_01', 'Camille', '#fff1ea', '#6fa7b8', 1.15], ['Male_Adult_09', 'Kenji', '#d9583b', '#2c3a4a', 0.95], ['Female_Adult_03', 'Mei', '#2f8f8a', '#efe9dc', 1.3], ['Male_Adult_08', 'Marc', '#f4f1e8', '#b79f74', 0.85], ['Male_Adult_14', 'Gérard', '#bcd8e2', '#8a7a5a', 0.78], ['Female_Adult_01', 'Clara', '#cfe3b4', '#f0e8d8', 1.2],
+  // debout, puis promeneurs
+  ['Female_Adult_17', 'Julie', '#9ad0cc', '#f1ece0', 1.18], ['Male_Adult_16', 'Hugo', '#f0c23c', '#30424f', 1], ['Female_Adult_03', 'Yuna', '#f4f0e6', '#4c7f9c', 1.28], ['Male_Adult_09', 'Paul', '#ffffff', '#3f7d6a', 0.9], ['Female_Adult_17', 'Zoé', '#e97f6b', '#efe6d4', 1.3], ['Male_Adult_08', 'Antoine', '#8fb7c9', '#e6dcc4', 0.88],
+  // nageurs, maître-nageur, barman
+  ['Female_Adult_08', 'Inès', '#f2b84b', '#e9e2d2', 1.2], ['Male_Adult_16', 'Lucas', '#3f8fae', '#e4dcc8', 0.96], ['Female_Adult_13', 'Sophie', '#f6d9d2', '#d9cfb8', 1.1], ['Male_Adult_14', 'Bernard', '#f3efe4', '#5a7488', 0.75], ['Male_Adult_16', 'Théo', '#d8322c', '#efd35a', 1.02], ['Male_Adult_09', 'Samuel', '#f2e2b8', '#7d4a3a', 0.9],
+];
+const MOTS: Record<Role, string[]> = {
+  transat: ['Je ne bouge plus d’ici.', 'Le bruit des vagues, c’est ça les vacances.', 'Tu me passes la crème solaire ?', 'J’ai déjà lu trois livres cette semaine.'], serviette: ['Chut… je dors.', 'Le sable est brûlant aujourd’hui !', 'Encore cinq minutes et je vais me baigner.'],
+  debout: ['L’eau est super bonne, vas-y !', 'On se retrouve à la paillote ce soir ?', 'Tu viens d’arriver ? Tu vas adorer.', 'Regarde-moi cette couleur !', 'Il paraît que le coucher de soleil est magnifique depuis le ponton.'], marche: ['Belle balade, non ?', 'Je fais le tour de la plage tous les jours.', 'Attention, le sable est mou par ici.'],
+  nage: ['Elle est bonne !', 'Ne dépasse pas les bouées !', 'Tu sautes du ponton ? Il y a du fond.'], poste: ['Bienvenue sur l’île !'],
+};
+
+export class Vacancier {
+  char: Character; pos = new THREE.Vector3(); facing = 0; aim = new THREE.Vector3(); hidden = false; mem = { talks: 0 }; p: { name: string }; private body: RAPIER.RigidBody | null = null; private greet = 0; private gest = 0; private wait = 0; private late = 0; private dir = 1; private a = Math.random() * 6.28; private mots: string[];
+  /** Groupe de discussion, ligne de marche ou parcours de nage. */
+  ami: Vacancier | null = null; ligne = 4; bornes = [-26, 42]; tour: { x: number; z: number; r: number; k: number } | null = null; seat: Coin | null = null; anim = 'idle_breathe_01'; mene = false; /** Heures de présence sur la plage. */ heures: [number, number] = [8, 20];
+  constructor(private g: Game, private ile: Island, private i: number, public role: Role, private pitch: number, look: Look, name: string, parent: THREE.Object3D, mots?: string[]) {
+    this.p = { name }; this.mots = mots ?? MOTS[role]; this.char = new Character(g.assets, look); parent.add(this.char.root);
+    if (role !== 'transat' && role !== 'serviette') { this.body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -80, 0)); g.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.62, 0.23).setCollisionGroups(groups(G.NPC, 0xffff)), this.body); }
+    g.things.add({ id: 'npc-ile-' + i, pos: this.aim, reach: 2.4, sight: false, label: () => (!this.ile.on || this.hidden || g.player.state === 'lie' ? null : role === 'poste' ? 'Parler au ' + this.p.name.slice(3) : 'Parler à ' + (this.mem.talks ? this.p.name : 'ce vacancier')), use: () => this.talk() });
+  }
+  place(x: number, z: number, face: number, y?: number) { this.pos.set(ILE.x + x, y ?? sol(x, z), ILE.z + z); this.facing = face; }
+  private talk() { this.mem.talks++; this.greet = 5; this.gest = 3; const h = this.g.clock.hour; this.say(this.mem.talks === 1 && this.role !== 'poste' ? `Salut ! Moi, c’est ${this.p.name}. ` + pick(this.mots) : h > 19.5 || h < 6 ? pick(['Quelle belle nuit.', 'Tu as vu toutes ces étoiles ?', ...this.mots]) : pick(this.mots)); this.g.needs.add('social', 5); }
+  say(t: string) { this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.pitch, Math.min(9, Math.ceil(t.length / 6))); }
+
+  update(dt: number, cam: THREE.Vector3, F: THREE.Frustum) {
+    const pl = this.g.player.pos, dc = cam.distanceTo(this.pos), d = Math.hypot(pl.x - this.pos.x, pl.z - this.pos.z), C = this.char, r = C.root; this.greet -= dt; this.gest -= dt; let v = 0; const vu = F.intersectsSphere(new THREE.Sphere(new THREE.Vector3(this.pos.x, this.pos.y + 0.8, this.pos.z), 1.5));
+    // Le soir ils rentrent, le matin ils reviennent (jamais sous tes yeux)
+    const H = this.g.clock.hour, la = H >= this.heures[0] && H < this.heures[1] && (this.g.view.quality !== 'basse' || this.i % 2 === 0 || this.role === 'poste'); /* qualité basse : deux fois moins de monde */ if (la === this.hidden && (!vu || dc > 90 || this.g.mode === 'sleep')) { this.hidden = !la; if (this.seat) this.seat.pris = la; } if (this.hidden) { r.visible = false; this.body?.setNextKinematicTranslation({ x: this.pos.x, y: -80, z: this.pos.z }); return; }
+    if (this.role === 'marche') {
+      if (this.wait > 0) this.wait -= dt; else {
+        const x = this.pos.x - ILE.x, nx = x + this.dir * 1.2, tz = auSud(nx, this.ligne) + ILE.z, h = Math.atan2(this.dir * 1.2, tz - this.pos.z), front = Math.abs(wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - h)); this.facing += wrap(h - this.facing) * (1 - Math.exp(-dt * 4)); v = (1.05 + (this.i % 4) * 0.07) * (Math.abs(wrap(h - this.facing)) > 1 ? 0.25 : 1); if (d < 0.85 && front < 1) v = 0;
+        this.pos.x += Math.sin(this.facing) * v * dt; this.pos.z += Math.cos(this.facing) * v * dt; if ((x > this.bornes[1] && this.dir > 0) || (x < this.bornes[0] && this.dir < 0)) { this.dir *= -1; this.wait = 3 + Math.random() * 6; } else if (Math.random() < dt * 0.012) this.wait = 3 + Math.random() * 7;
+      } this.pos.y = sol(this.pos.x - ILE.x, this.pos.z - ILE.z);
+    } else if (this.role === 'nage' && this.tour) {
+      const t = this.tour, x = this.pos.x, z = this.pos.z; if (t.r > 1) { this.a += (dt * 0.85 * t.k) / t.r; this.pos.set(ILE.x + t.x + Math.cos(this.a) * t.r * 1.5, 0, ILE.z + t.z + Math.sin(this.a) * t.r * 0.6); const h = Math.atan2(this.pos.x - x, this.pos.z - z); if (dt > 0) this.facing += wrap(h - this.facing) * (1 - Math.exp(-dt * 3)); v = 0.9; } else { this.pos.set(ILE.x + t.x, 0, ILE.z + t.z); }
+    }
+    const near = d < (this.greet > 0 ? 8 : 3.2), still = this.role === 'debout' || this.role === 'poste' || (this.role === 'marche' && v === 0) || (this.role === 'nage' && v === 0); if (still && this.greet > 0) this.facing += wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing) * (1 - Math.exp(-dt * 4)); else if (this.ami) this.facing += wrap(Math.atan2(this.ami.pos.x - this.pos.x, this.ami.pos.z - this.pos.z) - this.facing) * (1 - Math.exp(-dt * 3));
+    this.body?.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + (this.role === 'nage' ? -0.55 : 0.86), z: this.pos.z });
+    // Hors champ : on ne dessine rien (sauf tout près, pour l'ombre). Loin : gestes moins souvent.
+    r.visible = vu || dc < 14; this.late += dt; const every = !r.visible ? 8 : dc < 28 ? 1 : dc < 60 ? 2 : 4; if ((this.g.frame + this.i) % every) return; const step = this.late; this.late = 0;
+    C.lookAt = near ? this.g.player.char.headPos() : this.ami ? this.ami.char.headPos() : null;
+    if (this.role === 'transat' && this.seat) { C.play('sit_chair_idle_neutral_01', 0); C.installe(this.seat.p, this.seat.face); this.aim.copy(this.pos).setY(this.pos.y + 0.75); }
+    else if (this.role === 'serviette' && this.seat) { C.play('idle_breathe_01', 0); C.lookAt = null; C.couche(this.seat.p, this.seat.face); this.aim.copy(this.pos).setY(this.pos.y + 0.3); }
+    else if (this.role === 'nage') { const w = this.ile.eau(this.pos.x, this.pos.z)?.y ?? 0; C.play('idle_breathe_01', 0); C.nage = { go: v > 0 ? 1 : 0, t: this.ile.sea.t * (v > 0 ? 1 : 0.8) + this.i * 1.7, k: 1 }; C.flotte(this.pos.x, this.pos.z, w, this.facing, v > 0 ? 1 : 0.06); this.aim.set(this.pos.x, w + 0.15, this.pos.z); }
+    else {
+      const turn = Math.floor(this.ile.sea.t / 7 + this.i * 0.01) % 2, parle = this.ami && (turn === 0) === this.mene; if (this.gest > 0) C.play('gestic_talk_neutral_01', 0.3); else if (v > 0.1) { C.play('walk_neutral_01', 0.25); C.speed(v / C.natural / C.look.height); } else C.play(this.ami ? (parle ? (this.i % 2 ? 'gestic_talk_relaxed_01' : 'gestic_talk_neutral_02') : 'idle_breathe_01') : this.role === 'marche' ? 'idle_look_around_01' : this.anim, 0.5);
+      if (parle && dc < 11 && Math.random() < step * 0.07) this.say(pick(MOTS.debout)); r.position.copy(this.pos); r.rotation.set(0, this.facing, 0, 'XYZ'); this.aim.set(this.pos.x, this.pos.y + 1.4, this.pos.z);
+    }
+    C.update(step);
+  }
+}
+
+export class Vacanciers {
+  list: Vacancier[] = [];
+  constructor(private g: Game, private ile: Island, private coins: Coin[]) {}
+  async load() { const A = this.g.assets, miss = [...new Set(GENS.map((x) => x[0]))].filter((n) => !A.avatars.has(n)); await Promise.all(miss.map(async (n) => A.avatars.set(n, await A.glb(`models/avatars/${n}.glb`)))); this.peuple(); }
+  private peuple() {
+    let i = 0; const parent = this.ile.gensParent, add = (role: Role, mots?: string[]) => { const [avatar, name, top, bottom, pitch] = GENS[i % GENS.length]; const v = new Vacancier(this.g, this.ile, i, role, pitch * (avatar.startsWith('Female') ? 190 : 128), { avatar, top, bottom, height: 0.97 + (i % 5) * 0.015, court: true }, name, parent, mots); v.heures = { transat: [8.5 + (i % 3) * 0.4, 19.6 + (i % 4) * 0.2], serviette: [9.5, 18.8 + (i % 3) * 0.3], debout: [8, 23.5], marche: [6.5 + (i % 3) * 0.5, 21.5], nage: [8.2 + (i % 4) * 0.3, 19.3 + (i % 3) * 0.2], poste: [8, 24] }[role] as [number, number]; this.list.push(v); i++; return v; };
+    const T = this.coins.filter((c) => c.type === 'transat'), S = this.coins.filter((c) => c.type === 'serviette'), assoir = (role: 'transat' | 'serviette', c: Coin) => { const v = add(role); c.pris = true; v.seat = c; v.pos.copy(c.p); v.facing = c.face; };
+    for (const k of [1, 4, 8, 13, 16]) if (T[k]) assoir('transat', T[k]); for (const k of [2, 5, 8]) if (S[k]) assoir('serviette', S[k]);
+    const duo = (x: number, d: number, a = 0) => { const p = add('debout'), q = add('debout'), z = auSud(x, d); p.place(x + Math.cos(a) * 0.55, z + Math.sin(a) * 0.55, 0); q.place(x - Math.cos(a) * 0.55, z - Math.sin(a) * 0.55, 0); p.ami = q; q.ami = p; p.mene = true; }; duo(13, 3.4, 0.3); duo(-13, 4.2, 1.2);
+    for (const [x, l, a, b] of [[-16, 3, -26, 42], [28, 4.8, -24, 40]]) { const v = add('marche'); v.ligne = l; v.bornes = [a, b]; v.place(x, auSud(x, l), 0); }
+    for (const [x, d, r, k] of [[-6, -12, 6, 1], [20, -15, 7, -1], [12, -7.5, 0, 1], [13.4, -7.9, 0, 1]]) { const v = add('nage'); v.tour = { x, z: auSud(x, d), r, k }; v.pos.set(ILE.x + x, 0, ILE.z + v.tour.z); v.facing = Math.PI; } const N = this.list.slice(-2); N[0].ami = N[1]; N[1].ami = N[0];
+    // Le maître-nageur sur son poste et le barman derrière son comptoir
+    const poste = (v: Vacancier, name: string, x: number, y: number, z: number, face: number) => { v.p.name = name; v.pos.set(x, y, z); v.facing = face; };
+    const s = this.ile.sauveteur, b = this.ile.bar, P = this.g.physics, dz = 0.7, gy = P.groundY(s.x + 0.6, s.z + dz, s.y + 1.9) ?? s.y; poste(add('poste', ['La baignade est surveillée jusqu’aux bouées.', 'Mets de la crème, le soleil tape fort !', 'Un souci dans l’eau ? Lève le bras, j’arrive.']), 'le maître-nageur', s.x + 0.6, gy, s.z + dz, 0);
+    poste(add('poste', ['Bienvenue à la paillote ! Installe-toi.', 'Ici, tout est frais du matin.', 'Le soir, on allume les guirlandes. C’est joli, tu verras.']), 'le barman', ILE.x + b.x + 0.6, b.y, ILE.z + b.z + 0.7, 0);
+  }
+  update(dt: number) { const cam = this.g.view.camera, F = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const v of this.list) v.update(dt, cam.position, F); }
+}

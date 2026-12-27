@@ -28,6 +28,7 @@ export class Lighting {
     for (let i = 0; i < 3; i++) { const p = new THREE.PointLight('#ffb870', 0, 17, 1.6); p.position.y = -50; this.points.push(p); scene.add(p); }
   }
 
+  get objets(): THREE.Object3D[] { return [...this.spots, ...this.spots.map((s) => s.target), ...this.points]; }
   setQuality(q: Quality) { this.spots.forEach((s, i) => { const on = q !== 'basse' || i < 2; s.visible = on; if (!on) this.spotLamp[i] = null; }); }
 
   /** Petite pièce virtuelle qui sert de lumière ambiante réaliste pour les intérieurs. */

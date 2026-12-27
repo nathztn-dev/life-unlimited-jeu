@@ -23,6 +23,8 @@ export class Player {
   hurry() { if (this.state === 'busy') this.busyT = 0; }
   /** Au volant : la voiture décide de la position. */
   ride: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
+  /** En train de nager. */
+  nage = false; private nk = 0; private go = 0; private nt = 0; private crie = 0;
   drive() { this.drop(); this.exit.copy(this.pos); this.state = 'drive'; this.vel.set(0, 0, 0); this.col.setEnabled(false); this.char.play('sit_chair_idle_neutral_01', 0); this.char.pedals = true; }
   exitTo(p: THREE.Vector3) { this.exit.copy(p); }
   alight(p: THREE.Vector3) { this.ride = null; this.char.pedals = false; this.char.reach.r = this.char.reach.l = null; this.char.opacity(1); this.leave(p); if (this.zoom < 0.62) this.zoom = 0.8; }
@@ -119,17 +121,34 @@ export class Player {
     if (this.state === 'busy') { this.busyT -= dt; if (this.busyT <= 0) { const d = this.busyDone; this.busyDone = null; this.state = 'free'; d?.(); this.col.setEnabled(true); if (this.state === 'free') this.char.play('idle_breathe_01', 0.25); } }
     const wantMove = I.is('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight');
     if ((this.state === 'sit' && this.char.playing === 'sit_chair_idle_neutral_01' || this.state === 'lie') && wantMove && !this.g.focus) this.getUp();
-    if (this.state === 'free') this.walk(dt);
+    const W = this.state === 'free' ? this.g.ile.eau(this.pos.x, this.pos.z) : null, H = this.char.look.height; // l'eau, s'il y en a ici
+    if (this.nage) { if (!W || W.calme - W.fond < 1.1 * H || this.pos.y > W.y + 0.1) this.nage = false; } else if (W && W.y - this.pos.y > 1.22 * H && W.calme - W.fond > 1.16 * H) { this.nage = true; if (this.held) this.drop(); if (this.vel.y < -2.2) this.g.ile.eclabousse(-this.vel.y); }
+    if (this.state === 'free') { if (this.nage && W) this.swim(dt, W); else this.walk(dt, W ? Math.max(0, W.y - this.pos.y) : 0); }
     // Position lissée en hauteur (marches)
     this.y += (this.pos.y - this.y) * (this.state === 'free' && this.grounded ? 1 - Math.exp(-dt * 16) : 1);
     const r = this.char.root; r.position.set(this.pos.x, this.y, this.pos.z); r.rotation.set(0, this.facing, 0, 'XYZ');
     if (this.state === 'lie') { const l = 1.68 * this.char.look.height - 0.12; r.rotation.set(-Math.PI / 2, this.lieYaw, 0, 'YXZ'); r.position.set(this.pos.x + Math.sin(this.lieYaw) * l, this.pos.y + 0.12, this.pos.z + Math.cos(this.lieYaw) * l); }
+    if (this.state === 'sit' && this.seatId.startsWith('transat')) this.char.installe(new THREE.Vector3(this.pos.x, this.pos.y + 0.47, this.pos.z), this.facing, this.char.playing === 'sit_chair_idle_neutral_01' ? (this.rec = Math.min(1, this.rec + dt * 2.2)) : (this.rec = 0));
+    this.nk += ((this.nage ? 1 : 0) - this.nk) * (1 - Math.exp(-dt * 6)); if (this.nk > 0.01) { this.nt += dt * (0.55 + 0.45 * Math.min(1.5, this.speed / 1.1)); const roll = Math.sin(this.nt * 4.1) * 0.3 * this.go; this.char.nage = { go: this.go, t: this.nt, k: this.nk }; if (W) this.char.flotte(this.pos.x, this.pos.z, W.y - this.sous, this.facing, this.go, this.nk, roll); } else this.char.nage = null;
     if (this.ride) { r.position.copy(this.ride.pos); r.quaternion.copy(this.ride.quat); } else this.carry(dt); this.gestures?.(dt); this.char.update(dt);
   }
 
-  private walk(dt: number) {
+  private rec = 0; private sous = 0;
+  /** Nage : on flotte sur les vagues, on avance au crawl, et les bouées marquent la limite. */
+  private swim(dt: number, W: { y: number; calme: number; fond: number }) {
+    const I = this.g.input, x = (I.is('KeyD', 'ArrowRight') ? 1 : 0) - (I.is('KeyA', 'ArrowLeft') ? 1 : 0), z = (I.is('KeyS', 'ArrowDown') ? 1 : 0) - (I.is('KeyW', 'ArrowUp') ? 1 : 0), moving = x !== 0 || z !== 0, fast = moving && I.is('ShiftLeft', 'ShiftRight') && this.g.needs.get('energie') >= 8, top = fast ? 2 : 1.25, H = this.char.look.height;
+    const a = this.camYaw + Math.atan2(x, z), acc = 1 - Math.exp(-dt * 2.4); this.vel.x += ((moving ? Math.sin(a) * top : 0) - this.vel.x) * acc; this.vel.z += ((moving ? Math.cos(a) * top : 0) - this.vel.z) * acc; if (moving) this.facing += wrap(a - this.facing) * (1 - Math.exp(-dt * 4));
+    this.go += (Math.min(1, this.speed / 0.75) * (moving ? 1 : 0.4) - this.go) * (1 - Math.exp(-dt * 2.6));
+    // La poussée de l'eau : on remonte à la surface comme un bouchon, après un plongeon aussi
+    const but = Math.max(W.y - 1.4 * H, W.fond + 0.03); this.vel.y += ((but - this.pos.y) * 16 - this.vel.y * 5) * dt; this.vel.y = THREE.MathUtils.clamp(this.vel.y, -9, 3); this.ctrl.disableSnapToGround();
+    this.ctrl.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, undefined, groups(0xffff, G.STATIC | G.NPC | G.PLAYER_WALL)); const m = this.ctrl.computedMovement(); this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; this.sous = Math.max(0, W.y - 1.4 * H - this.pos.y - 0.12);
+    const loin = this.g.ile.dehors(this.pos.x, this.pos.z); if (loin > 0) { this.pos.x -= this.vel.x * dt * Math.min(1, loin * 2); this.pos.z -= this.vel.z * dt * Math.min(1, loin * 2); this.vel.x *= 0.9; this.vel.z *= 0.9; this.g.hud.hint('Les bouées marquent la limite de baignade.'); }
+    this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); this.grounded = false; this.air = 0; this.char.play('idle_breathe_01', 0.3); this.crie -= dt * (0.4 + this.speed); if (this.crie < 0 && moving) { this.crie = 1; this.g.sound.splash(); }
+  }
+
+  private walk(dt: number, eau = 0) {
     const I = this.g.input, x = (I.is('KeyD', 'ArrowRight') ? 1 : 0) - (I.is('KeyA', 'ArrowLeft') ? 1 : 0), z = (I.is('KeyS', 'ArrowDown') ? 1 : 0) - (I.is('KeyW', 'ArrowUp') ? 1 : 0);
-    const moving = x !== 0 || z !== 0, tired = this.g.needs.get('energie') < 8, load = this.burden, run = moving && I.is('ShiftLeft', 'ShiftRight') && !tired && load > 0.85, top = (run ? 4.5 : 1.95) * load;
+    const moving = x !== 0 || z !== 0, tired = this.g.needs.get('energie') < 8, load = this.burden, run = moving && I.is('ShiftLeft', 'ShiftRight') && !tired && load > 0.85, top = (run ? 4.5 : 1.95) * load * (1 - 0.62 * THREE.MathUtils.smoothstep(eau, 0.2, 1.1)); this.go = 0; // on avance moins vite dans l'eau
     if (tired && moving && I.is('ShiftLeft')) this.g.hud.hint('Tu es trop fatigué pour courir.');
     const a = this.camYaw + Math.atan2(x, z), tx = moving ? Math.sin(a) * top : 0, tz = moving ? Math.cos(a) * top : 0, acc = 1 - Math.exp(-dt * (this.grounded ? (moving ? 9 : 12) : 2));
     this.vel.x += (tx - this.vel.x) * acc; this.vel.z += (tz - this.vel.z) * acc;
@@ -141,7 +160,7 @@ export class Player {
     this.ctrl.computeColliderMovement(this.col, want, undefined, groups(0xffff, G.STATIC | G.DOOR | G.NPC | G.PLAYER_WALL | G.ITEM), (c) => { const i = this.g.things.byCollider(c.handle); return !i || (i !== this.held && i.heavy); });
     const m = this.ctrl.computedMovement(), was = this.grounded; this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.01; if (this.grounded) { if (!was && this.vel.y < -3) { this.g.sound.step(this.surface(), true); this.shake = 0.03; } this.vel.y = -0.5; this.air = 0; } else this.air += dt;
     this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z });
-    if (this.pos.y < -4) this.warp(new THREE.Vector3(6.4, 0.1, 8));
+    if (this.pos.y < -4) this.warp(this.g.ile.on ? this.g.ile.arrivee : new THREE.Vector3(6.4, 0.1, 8));
     if (moving && this.grounded && Math.hypot(m.x, m.z) < Math.hypot(want.x, want.z) * 0.6 && !this.climb()) this.slip(dt);
     const real = Math.hypot(m.x, m.z) / Math.max(dt, 1e-4); if (moving && real < this.speed * 0.5) { const k = Math.max(real, 0.7) / Math.max(this.speed, 0.01); if (k < 1) { this.vel.x *= k; this.vel.z *= k; } } // garde un peu d'élan pour monter les marches
     // Personnage bousculé ?
@@ -153,7 +172,7 @@ export class Player {
     else if (v > 0.25) { this.char.play('walk_neutral_01', 0.22); this.char.speed(v / this.char.natural / this.char.look.height); }
     else { this.idleT += dt; if (this.idleT > 14 && !this.held) { this.idleT = -8; this.char.play('idle_look_around_01', 0.5, { once: true, done: () => { if (this.free && this.speed < 0.2) this.char.play('idle_breathe_01', 0.4); } }); } else if (!(this.char.playing === 'idle_look_around_01' && this.idleT < 0)) this.char.play('idle_breathe_01', 0.28); }
     if (v > 0.25) this.idleT = 0;
-    if (this.grounded && v > 0.5) { this.stepT -= dt * v; if (this.stepT < 0) { this.stepT = v > 2.6 ? 1.25 : 0.72; this.g.sound.step(this.surface(), v > 2.6); } }
+    if (this.grounded && v > 0.5) { this.stepT -= dt * v; if (this.stepT < 0) { this.stepT = v > 2.6 ? 1.25 : 0.72; if (eau < 0.05) this.g.sound.step(this.surface(), v > 2.6); } }
   }
 
   /** Une marche (jusqu'à 48 cm) juste devant : on monte dessus tout seul, sans sauter. */
@@ -178,7 +197,7 @@ export class Player {
     }
   }
 
-  surface(): 'wood' | 'tile' | 'grass' | 'street' { const r = this.g.room; if (r) return r.floor; if (this.pos.y < GROUND - 0.06 || (this.pos.z > 19 && this.pos.z < 32.6)) return 'street'; return Math.abs(this.pos.x - 7.2) < 0.8 && this.pos.z > 10 && this.pos.z < 19 ? 'street' : 'grass'; }
+  surface(): 'wood' | 'tile' | 'grass' | 'street' | 'sable' { const r = this.g.room; if (r) return r.floor; if (this.g.ile.on) return this.g.ile.surface(this.pos); if (this.pos.y < GROUND - 0.06 || (this.pos.z > 19 && this.pos.z < 32.6)) return 'street'; return Math.abs(this.pos.x - 7.2) < 0.8 && this.pos.z > 10 && this.pos.z < 19 ? 'street' : 'grass'; }
 
   /** Caméra 3e personne : derrière l'épaule, évite les murs, se rapproche dans les petites pièces. */
   updateCamera(dt: number) {
@@ -187,6 +206,7 @@ export class Player {
     const head = new THREE.Vector3(this.pos.x + (lie ? Math.sin(this.lieYaw) * 0.5 : 0), lie ? this.pos.y + 0.45 : this.y + (sit ? 1.18 : 1.52) * h, lie ? this.pos.z + Math.cos(this.lieYaw) * 0.5 : this.pos.z);
     if (this.view) { this.view(dt, cam); this.pivot.set(0, -99, 0); this.char.opacity(1); return; }
     if (this.eye) { cam.position.copy(this.eye.from); cam.lookAt(this.eye.to); this.pivot.set(0, -99, 0); this.char.opacity(0); this.ghosts(dt, cam.position); return; }
+    if (this.nk > 0.01) head.y += 0.42 * this.nk;
     const jump = this.pivot.distanceTo(head) > 3, k = jump ? 1 : 1 - Math.exp(-dt * 18); this.pivot.lerp(head, k);
     const dir = this.camDir().negate(), right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw)), P = this.g.physics;
     // Seuls les murs arrêtent la caméra. Les meubles, eux, deviennent transparents s'ils gênent (voir ghosts).
@@ -198,7 +218,7 @@ export class Player {
     const at = (a: number) => P.sweep(start, dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a), want, 0.12, mask, skip), mid = at(0), free = Math.min(mid, at(0.16) * 1.12, at(-0.16) * 1.12);
     if (jump) this.camDist = mid; else if (free < this.camDist - 0.02) { this.wait = 0.35; this.camDist += (free - this.camDist) * (1 - Math.exp(-dt * 11)); } else if ((this.wait -= dt) < 0) this.camDist += (free - this.camDist) * (1 - Math.exp(-dt * 2.6));
     cam.position.copy(start).addScaledVector(dir, Math.min(this.camDist, mid + 0.1)); cam.position.y += 0.36 * (1 - THREE.MathUtils.smoothstep(this.camDist, 0.45, 1.15)) * (lie ? 0 : 1); /* dos au mur : on regarde par-dessus la tête */ this.shake *= Math.exp(-dt * 9); cam.position.y -= this.shake;
-    if (cam.position.y < GROUND + 0.12 && !inside) cam.position.y = GROUND + 0.12;
+    const bas = this.g.ile.on ? this.g.ile.plancher(cam.position.x, cam.position.z) : GROUND + 0.12; if (cam.position.y < bas && !inside) cam.position.y = bas;
     cam.rotation.set(-this.camPitch, this.camYaw, 0, 'YXZ');
     const fov = this.running ? 67 : 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
     this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near ? 0 : 1);

@@ -3,7 +3,7 @@ import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
 import { enfile, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
 import { Home } from './home';
-export const VERSION = '1.7.2';
+export const VERSION = '1.8.0';
 export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number };
 export const AVATARS = ['Male_Perso', 'Female_Perso', 'Male_Adult_17', 'Male_Adult_10', 'Male_Adult_16', 'Male_Adult_04', 'Female_Adult_01', 'Female_Adult_17', 'Female_Adult_05'];
 const COLORS = ['#22262b', '#e8e6e0', '#7b8490', '#a3262e', '#c8662b', '#d9b13b', '#3f6b45', '#2b6f86', '#27407a', '#6b4a7f', '#c98ba0', '#7a5a3e'];
@@ -13,8 +13,8 @@ const seg = (k: string, list: string[]) => `<div class="seg">${list.map((q) => `
 
 export class Menu {
   private el: HTMLElement; private ward: HTMLElement; private sheet: HTMLElement; private home = new Home();
-  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
-    this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-tidy>Tout ranger et réparer</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
+  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; /** Aller sur l'île ou en revenir. */ voyage: () => void; /** Bouton d'essai : de l'argent facile. */ argent: () => void; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
+    this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-tidy>Tout ranger et réparer</button><button data-ile>Partir sur l’île</button><button data-argent>Recevoir 500 € (essai)</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
     this.sheet = html(`<div class="sheet" role="dialog" aria-label="Réglages"><div class="page"><header><h2 class="script">Réglages</h2><button data-back>Retour</button></header>
       <div class="set"><label>Qualité graphique</label>${seg('q', ['basse', 'moyenne', 'haute'])}<label>Douche</label>${seg('s', ['manuelle', 'automatique'])}
       <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="${s.volume}"><label for="sens">Sensibilité de la souris</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="${s.sens}"></div>
@@ -30,7 +30,7 @@ export class Menu {
       $('[data-play]', r).onclick = () => cb.play(); $('[data-set]', r).onclick = () => this.settings(true); let sure = 0;
       $('[data-new]', r).onclick = (e) => { const b = e.currentTarget as HTMLElement; if (!sure) { b.textContent = 'Effacer ta partie ?'; sure = window.setTimeout(() => { sure = 0; b.textContent = 'Nouvelle vie'; }, 3500); } else { clearTimeout(sure); cb.reset(); } };
     }
-    $('[data-tidy]').onclick = () => cb.tidy(); $('[data-back]', this.sheet).onclick = () => this.settings(false); this.sheet.onclick = (e) => { if (e.target === this.sheet) this.settings(false); };
+    $('[data-tidy]').onclick = () => cb.tidy(); $('[data-ile]').onclick = () => cb.voyage(); $('[data-argent]').onclick = () => cb.argent(); $('[data-back]', this.sheet).onclick = () => this.settings(false); this.sheet.onclick = (e) => { if (e.target === this.sheet) this.settings(false); };
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.sheet.classList.contains('on')) this.settings(false); });
     this.sheet.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => { this.s.quality = b.dataset.q as Quality; this.marks(); cb.settings(this.s); }));
     this.sheet.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => (b.onclick = () => { this.s.shower = b.dataset.s as Settings['shower']; this.marks(); cb.settings(this.s); }));
@@ -66,6 +66,8 @@ export class Menu {
   ready(saved: boolean, gpu: string, when: string) {
     const H = this.home, play = H.$('[data-play]') as HTMLButtonElement; play.textContent = saved ? 'Continuer' : 'Commencer'; (H.$('[data-new]') as HTMLButtonElement).hidden = !saved; H.$('nav').querySelectorAll('button').forEach((b) => (b.disabled = false)); H.$('.load').classList.add('done'); H.$('[data-when]').textContent = saved ? when : ''; (this.sheet.querySelector('[data-gpu]') as HTMLElement).textContent = ' · ' + gpu;
   }
+  /** Libellé du bouton de voyage. */
+  surIle(v: boolean) { (this.el.querySelector('[data-ile]') as HTMLElement).textContent = v ? 'Rentrer en ville' : 'Partir sur l’île'; }
   show(v: boolean, pause = false, when = '') { if (!v) { this.home.leave(); this.settings(false); } if (pause || !v) this.el.classList.toggle('on', v); if (pause) (this.el.querySelector('[data-when]') as HTMLElement).textContent = when; }
   wardrobe(v: boolean, look?: Look) { if (look) { this.look = { ...look }; this.change(false); } this.ward.classList.toggle('on', v); }
 }

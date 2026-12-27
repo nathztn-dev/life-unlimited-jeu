@@ -1,4 +1,4 @@
-# Life Unlimited (V1.7)
+# Life Unlimited (V1.8)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -38,6 +38,14 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Livreur : charge les colis à l'arrière de la fourgonnette, trouve le numéro, sonne, donne le colis.
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
+
+## Nouveau dans la V1.8
+
+- Une île où partir en vacances : Échap, puis « Partir sur l'île ». Pour revenir : Échap, puis « Rentrer en ville ». L'aéroport et l'avion arrivent plus tard.
+- On nage dans la mer : avance dans l'eau, le personnage se met à nager tout seul. Au ponton, l'échelle permet de remonter.
+- Transats et serviettes pour s'installer, un ballon, une paillote, et des vacanciers à qui parler.
+- Pas d'absence à l'école pendant les vacances.
+- Pour essayer : « Recevoir 500 € » dans la pause.
 
 ## Nouveau dans la V1.7
 
@@ -91,6 +99,7 @@ La partie est sauvegardée dans ton navigateur.
 - `src/entities/habits.ts` : les vêtements (`MARQUES` : afficher ou retirer les logos)
 - `src/world/bath.ts` : la douche à la main
 - `src/world/homes.ts` : les maisons des voisins (`FREE_ENTRY` : entrée libre ou sur invitation)
+- `src/world/island.ts` : l'île
 - `src/data/people.ts` : les habitants et leurs répliques
 - `src/data/lessons.ts` : les cours et l'emploi du temps
 - `src/data/articles.ts` : les prix

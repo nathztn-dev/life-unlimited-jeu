@@ -3,7 +3,7 @@ export class Sound {
   private ctx?: AudioContext;
   private master!: GainNode;
   private noise!: AudioBuffer;
-  private wind!: GainNode; private windFilter!: BiquadFilterNode;
+  private houle!: GainNode; private ecume!: GainNode; private mouetteT = 6; private wind!: GainNode; private windFilter!: BiquadFilterNode;
   private motor?: { o: OscillatorNode[]; f: BiquadFilterNode; g: GainNode }; private tyres?: GainNode;
   private shower!: GainNode; private water!: GainNode;
   private birdT = 2; private cricketT = 1; private songT = 0; private songI = 0;
@@ -18,7 +18,7 @@ export class Sound {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     [this.wind, this.windFilter] = this.loop('lowpass', 420, 0);
-    [this.shower] = this.loop('highpass', 1800, 0); [this.water] = this.loop('bandpass', 650, 0);
+    [this.shower] = this.loop('highpass', 1800, 0); [this.water] = this.loop('bandpass', 650, 0); [this.houle] = this.loop('lowpass', 420, 0); [this.ecume] = this.loop('highpass', 1500, 0);
   }
   setVolume(v: number) { this.volume = v; if (this.ctx) this.master.gain.value = v; }
   private loop(type: BiquadFilterType, freq: number, gain: number): [GainNode, BiquadFilterNode] {
@@ -41,11 +41,12 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
-  step(surface: 'wood' | 'tile' | 'grass' | 'street', run: boolean) {
+  step(surface: 'wood' | 'tile' | 'grass' | 'street' | 'sable', run: boolean) {
     const v = run ? 0.3 : 0.16;
     if (surface === 'wood') { this.burst(170, 1.2, 0.12, v * 1.6); this.burst(900, 1, 0.04, v * 0.3); }
     else if (surface === 'tile') { this.burst(520, 1, 0.07, v); this.burst(2400, 1, 0.03, v * 0.4); }
     else if (surface === 'grass') this.burst(2600, 0.6, 0.16, v * 0.45);
+    else if (surface === 'sable') { this.burst(700, 0.5, 0.17, v * 0.5); this.burst(4200, 0.5, 0.1, v * 0.12); }
     else { this.burst(320, 0.8, 0.09, v); this.burst(3000, 0.8, 0.05, v * 0.25); }
   }
   door(open: boolean) { this.burst(1500, 4, 0.05, 0.3); this.tone(open ? 190 : 240, 0.35, 0.02, 'sawtooth', open ? 260 : 170); if (!open) this.burst(120, 1, 0.18, 0.8, 'bandpass', 0.38); }
@@ -82,6 +83,14 @@ export class Sound {
   setShower(on: number) { if (this.ctx) { this.shower.gain.setTargetAtTime(on * 0.12, this.ctx.currentTime, 0.2); this.water.gain.setTargetAtTime(on * 0.09, this.ctx.currentTime, 0.2); } }
   /** Eau qui éclabousse quand on se frotte. */
   splash() { for (let i = 0; i < 4; i++) this.burst(900 + Math.random() * 1800, 1.4, 0.06, 0.05 + Math.random() * 0.05, 'bandpass', i * 0.045 + Math.random() * 0.03); }
+
+  /** Plongeon : v = force (0 à 1). */
+  plouf(v: number) { this.burst(260, 0.6, 0.45, 0.5 * v + 0.1, 'lowpass'); this.burst(1500, 0.5, 0.6, 0.28 * v + 0.05); for (let i = 0; i < 7; i++) this.burst(1200 + Math.random() * 2200, 1.4, 0.08, 0.08 * v + 0.02, 'bandpass', 0.15 + Math.random() * 0.5); }
+  /** La mer : v = volume (proche ou loin), vague = où en est la vague (0 à 1). Avec des mouettes de temps en temps. */
+  mer(v: number, vague: number, dt: number) {
+    if (!this.ctx) return; const t = this.ctx.currentTime; this.houle.gain.setTargetAtTime(v * (0.05 + 0.11 * vague), t, 0.35); this.ecume.gain.setTargetAtTime(v * (0.004 + 0.034 * vague ** 3), t, 0.3);
+    if (v > 0 && (this.mouetteT -= dt) < 0) { this.mouetteT = 9 + Math.random() * 16; const f = 1150 + Math.random() * 350, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) this.tone(f * (1 - i * 0.03), 0.26, 0.012, 'sawtooth', f * 0.72, i * 0.34); }
+  }
 
   /** Ambiance : vent, oiseaux le jour, grillons la nuit, étouffés à l'intérieur. music = volume du poste (0 à 1). */
   update(dt: number, hour: number, inside: boolean, music: number, cloud: number) {

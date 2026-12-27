@@ -44,6 +44,9 @@ export class School {
   /** Phrase d'un prof pendant l'heure de cours (null = conversation normale). */
   reply(n: Npc) { const c = this.cours; if (!c || (PROFS.includes(n.p.id) && n !== this.prof(c)) || !n.place.startsWith('poste')) return null; if (n === this.prof(c)) return this.data.fait === c.cle ? 'C’est bon pour toi, tu peux y aller. À la prochaine !' : pick(['Installe-toi, on est en plein cours.', 'Prends une place, on t’attendait.']); return ELEVES.includes(n.p.id) && n.place.startsWith('poste:cantine') ? null : pick(['Chut, on va se faire repérer !', 'Tu as compris, toi ?', 'Je peux copier sur toi ? Je plaisante.']); }
 
+  /** En vacances : les cours passés ne comptent pas comme des absences. */
+  conge() { this.last = this.g.clock.minutes; }
+
   /** Appelé à chaque image. */
   update(dt: number) {
     const G = this.g, day = G.clock.day, h = G.clock.hour, now = G.clock.minutes; if (this.last < 0) this.last = now;

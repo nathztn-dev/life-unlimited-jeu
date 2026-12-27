@@ -16,6 +16,10 @@ export class Sky {
     zenith: { value: new THREE.Color() }, horizon: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() },
     night: { value: 0 }, forEnv: { value: 0 },
   };
+  /** Couleurs du moment, partagées avec la mer (reflets). */
+  get uniforms() { return this.u; }
+  /** Ce qui sert partout, en ville comme sur l'île. */
+  get objets(): THREE.Object3D[] { return [this.mesh, this.sun, this.sun.target]; }
   private envScene = new THREE.Scene();
   private envMesh: THREE.Mesh;
   private pmrem: THREE.PMREMGenerator;

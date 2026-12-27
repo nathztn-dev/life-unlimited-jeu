@@ -5,7 +5,7 @@ import type { Assets } from '../core/assets';
 import { coupe, habit, peau, piece, visibles, type Tenue } from './habits';
 import { chair, doux } from './chair';
 
-export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; robe?: string | null; /** Vêtements choisis (personnages principaux) ; rien = tenue d'origine. */ tenue?: Tenue | null };
+export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; /** Pantalon coupé en short (vacanciers). */ court?: boolean; robe?: string | null; /** Vêtements choisis (personnages principaux) ; rien = tenue d'origine. */ tenue?: Tenue | null };
 /** Personnages faits d'après les planches de référence : leur texture contient un masque des vêtements (haut = 1, bas = 0,5). */
 const OWN = /_Perso$/;
 /** Cheveux : même éclairage des deux côtés, sinon l'envers des mèches devient noir. */
@@ -17,6 +17,20 @@ const TWO_PI = Math.PI * 2;
 export const wrap = (a: number) => ((((a + Math.PI) % TWO_PI) + TWO_PI) % TWO_PI) - Math.PI;
 const clipCache = new Map<string, THREE.AnimationClip>();
 export const STRIDE = new Map<string, number>(); // vitesse naturelle (m/s) des animations de marche
+
+/** Corps en short : le bas du pantalon est resserré sur la jambe et prend la couleur de la peau. */
+const courts = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function court(m: THREE.SkinnedMesh) {
+  const was = courts.get(m.geometry); if (was) return was; const g = m.geometry.clone(), B = m.skeleton.bones, inv = m.skeleton.boneInverses, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, src = g.attributes.position, n = src.count, P = new Float32Array(n * 3), nu = new Float32Array(n).fill(-1), v = V(), at = (name: string) => B.findIndex((b) => b.name === name), N = new Float32Array(n * 3), sn = g.attributes.normal;
+  const legs = ['L', 'R'].map((S) => { const ca = at(`Bip01_${S}_Calf`), th = at(`Bip01_${S}_Thigh`), fo = at(`Bip01_${S}_Foot`), T = inv[ca].clone().multiply(m.bindMatrix), back = T.clone().invert(), pied = V().applyMatrix4(inv[fo].clone().invert()).applyMatrix4(inv[ca]), L = pied.length(), ax = pied.divideScalar(L), av = new THREE.Vector3(0, 0, 1).transformDirection(inv[ca]), ch = av.addScaledVector(ax, -av.dot(ax)).normalize(); return { ca, th, fo, T, back, L, ax, av: ch }; }), femme = /Female/.test(m.name + (m.parent?.name ?? '')) ? 0.9 : 1;
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(src, i); const p0 = v.clone(); p0.toArray(P, i * 3); N[i * 3] = sn.getX(i); N[i * 3 + 1] = sn.getY(i); N[i * 3 + 2] = sn.getZ(i); let best = 0, leg = legs[0], calf = 0; for (const l of legs) { let w = 0, c = 0; for (let k = 0; k < 4; k++) { const j = si.getComponent(i, k), x = sw.getComponent(i, k); if (j === l.ca || j === l.th) w += x; if (j === l.ca) c += x; } if (w > best) { best = w; leg = l; calf = c; } } if (best < 0.2) continue;
+    const q = p0.clone().applyMatrix4(leg.T), t = q.dot(leg.ax), k = leg.L, r = q.clone().addScaledVector(leg.ax, -t), len = r.length(); nu[i] = t / k + 0.2; if (nu[i] < 0 || (calf < 0.12 && t > 0)) continue;
+    const u = THREE.MathUtils.clamp(t / k, -0.2, 1.05), lisse = THREE.MathUtils.smoothstep, devant = len > 0 ? r.dot(leg.av) / len : 0, R = k * femme * (0.142 - 0.055 * lisse(u, 0.45, 0.95) + 0.016 * lisse(u, 0, -0.2) + (devant < 0 ? 0.04 * -devant * Math.exp(-(((u - 0.27) / 0.2) ** 2)) : 0.008 * devant * Math.exp(-((u / 0.09) ** 2)))); if (len > R) r.multiplyScalar(R / len);
+    r.addScaledVector(leg.ax, t).applyMatrix4(leg.back).toArray(P, i * 3); const c = V().copy(leg.ax).multiplyScalar(t).applyMatrix4(leg.back), nn = V().fromArray(P, i * 3).sub(c).normalize(); nn.toArray(N, i * 3);
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aNu', new THREE.BufferAttribute(nu, 1)); courts.set(m.geometry, g); return g;
+}
 
 export class Character {
   root = new THREE.Group();
@@ -81,6 +95,29 @@ export class Character {
     this.calibrate(model); this.play(keep || 'idle_breathe_01', 0);
   }
 
+  // ---------- Dans l'eau, sur un transat ----------
+  /** Nage en cours : go = 1 au crawl, 0 sur place ; t = temps ; k = fondu avec la marche. */
+  nage: { go: number; t: number; k: number } | null = null;
+  /** Place le corps dans l'eau : debout jusqu'aux épaules (go = 0) ou à plat ventre (go = 1). eau = hauteur de la surface. */
+  flotte(x: number, z: number, eau: number, face: number, go: number, k = 1, roll = 0) {
+    const h = this.look.height, a = THREE.MathUtils.lerp(0.06, 1.44, go), ax = new THREE.Vector3(Math.sin(a) * Math.sin(face), Math.cos(a), Math.sin(a) * Math.cos(face)), c = new THREE.Vector3(x, eau - THREE.MathUtils.lerp(0.06, 0.1, go), z).addScaledVector(ax, -1.32 * h), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), face).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), roll));
+    if (k >= 1) { this.root.position.copy(c); this.root.quaternion.copy(q); } else { this.root.position.lerp(c, k); this.root.quaternion.slerp(q, k); }
+  }
+  /** Mouvements du crawl, ou petits gestes pour flotter sur place. */
+  private brasse(n: { go: number; t: number; k: number }) {
+    const q = this.body.getWorldQuaternion(new THREE.Quaternion()), X = new THREE.Vector3(1, 0, 0).applyQuaternion(q), Y = new THREE.Vector3(0, 1, 0).applyQuaternion(q), Z = new THREE.Vector3(0, 0, 1).applyQuaternion(q), turn = (a: number) => new THREE.Quaternion().setFromAxisAngle(X, a * n.k), f = n.t * 4.1;
+    this.spin(this.bones['Bip01_Neck'], turn(-0.42 * n.go)); this.spin(this.bones['Bip01_Head'], turn(-0.4 * n.go));
+    for (const [s, S, d] of [[1, 'L', 0], [-1, 'R', Math.PI]] as const) {
+      const kick = Math.sin(n.t * 11 + d), lent = Math.sin(n.t * 2.6 + d); this.spin(this.bones[`Bip01_${S}_Thigh`], turn(n.go * kick * 0.2 + (1 - n.go) * (-0.42 + lent * 0.22))); this.spin(this.bones[`Bip01_${S}_Calf`], turn(n.go * (0.16 - Math.sin(n.t * 11 + d - 0.9) * 0.16) + (1 - n.go) * (0.75 + Math.cos(n.t * 2.6 + d) * 0.3))); this.spin(this.bones[`Bip01_${S}_Foot`], turn(0.55 * n.go));
+      const a = this.joint(`Bip01_${S}_UpperArm`), L = 0.53 * this.look.height, p = f + d, sort = Math.max(0, -Math.sin(p)), crawl = a.clone().addScaledVector(Y, Math.cos(p) * L).addScaledVector(Z, Math.sin(p) * L * (1 - sort * 0.45)).addScaledVector(X, s * (0.05 + sort * 0.2));
+      const r = n.t * 2.1 + (s > 0 ? 0 : 0.5), rame = a.clone().addScaledVector(X, s * (0.27 + Math.sin(r) * 0.14)).addScaledVector(Z, 0.3 + Math.cos(r) * 0.07).addScaledVector(Y, -0.13 + Math.sin(r * 2) * 0.03); this.ik(S, rame.lerp(crawl, n.go), n.k);
+    }
+  }
+  /** Assis en arrière dans un transat. p = assise, face = direction du regard. */
+  installe(p: THREE.Vector3, face: number, k = 1) { const a = -0.5 * k, r = this.root; r.rotation.set(a, face, 0, 'YXZ'); const d = 0.47 * this.look.height; r.position.set(p.x - Math.sin(a) * Math.sin(face) * d, p.y - Math.cos(a) * d, p.z - Math.sin(a) * Math.cos(face) * d); }
+  /** Allongé sur le dos. p = position de la tête, yaw = direction des pieds. */
+  couche(p: THREE.Vector3, yaw: number) { const l = 1.68 * this.look.height - 0.12, r = this.root; r.rotation.set(-Math.PI / 2, yaw, 0, 'YXZ'); r.position.set(p.x + Math.sin(yaw) * l, p.y + 0.12, p.z + Math.cos(yaw) * l); }
+
   /** Vêtements recolorables : on repère haut / bas grâce au squelette, et on protège la peau grâce à sa couleur. */
   private dress(m: THREE.SkinnedMesh, mat: THREE.MeshStandardMaterial) {
     if (!m.geometry.getAttribute('aCloth')) {
@@ -95,11 +132,11 @@ export class Character {
       for (let i = 0; i < si.count; i++) if (hands.has(si.getX(i)) && sw.getX(i) > 0.8) { const x = Math.min(127, Math.floor((uv.getX(i) % 1) * 128)), y = Math.min(127, Math.floor((uv.getY(i) % 1) * 128)), p = (y * 128 + x) * 4; s[0] += d[p]; s[1] += d[p + 1]; s[2] += d[p + 2]; n++; }
       m.geometry.userData.skin = n ? new THREE.Color().setRGB(s[0] / n / 255, s[1] / n / 255, s[2] / n / 255, THREE.SRGBColorSpace) : new THREE.Color('#c08a6a');
     }
-    this.uSkin.value = m.geometry.userData.skin;
+    this.uSkin.value = m.geometry.userData.skin; const nu = !!this.look.court && !OWN.test(this.look.avatar); if (nu) m.geometry = court(m);
     const own = OWN.test(this.look.avatar), cloth = { value: new THREE.Vector2(...(this.look.avatar.startsWith('Male') ? [0.62, 0.012] : [0.012, 0.012])) };
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uCloth: cloth, uTop: this.uTop, uBot: this.uBot, uOn: this.uOn, uSkin: this.uSkin, uFlat: this.uFlat, uRobe: this.uRobe, uPuff: this.uPuff, uArms: this.uArms, uFoam: this.uFoam, uWear: this.uWear, uHide: this.uHide, uPeau: this.uPeau });
-      s.vertexShader = 'attribute vec3 aArm; varying vec3 vArm; attribute vec2 aCloth; varying vec2 vCloth; uniform float uPuff;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth; vArm = aArm;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uPuff * smoothstep(.5,.9, aCloth.x + aCloth.y);');
+      s.vertexShader = 'attribute vec3 aArm; varying vec3 vArm; attribute vec2 aCloth; varying vec2 vCloth; uniform float uPuff;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvCloth = aCloth; vArm = aArm;' + (nu ? ' vNu = aNu;' : '')).replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uPuff * smoothstep(.5,.9, aCloth.x + aCloth.y);');
       s.fragmentShader = 'uniform float uWear; uniform sampler2D uHide, uPeau; float nu = 0.; varying vec3 vArm; uniform float uArms; uniform vec2 uFoam; varying vec2 vCloth; uniform vec3 uTop, uBot, uSkin; uniform vec2 uOn; uniform float uFlat, uRobe; uniform vec2 uCloth;\n' + s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (nu > 0.) normal = normalize(mix(normal, nonPerturbedNormal, nu));').replace('#include <map_fragment>', `#include <map_fragment>
         ${own ? `if (uWear > .5) { if (texture2D(uHide, vMapUv).r > .5) discard; vec4 p = texture2D(uPeau, vMapUv); nu = smoothstep(.02,.6, p.a); diffuseColor.rgb = mix(diffuseColor.rgb, p.rgb, nu); }
         else if (uRobe > .5) { if (texture2D(roughnessMap, vMapUv).b > .5) discard; }
@@ -120,9 +157,10 @@ export class Character {
           float f = vArm.x > vArm.y ? uFoam.x : uFoam.y; vec2 p = vMapUv * 150.; float n = 0.; for (int i = 0; i < 3; i++) { vec2 c = floor(p), d = fract(p) - .5; float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5); n = max(n, smoothstep(.52,.2, length(d)) * (.35 + .65*h)); p = p * 1.7 + 3.1; }
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.93,.95,.96), clamp(smoothstep(1.02 - f * .9, 1.5 - f * .9, n + .1) + f * .3, 0., .94) * smoothstep(0., .08, f));
         }`);
+      if (nu) { s.vertexShader = 'attribute float aNu; varying float vNu;\n' + s.vertexShader; s.fragmentShader = 'varying float vNu;\n' + s.fragmentShader.replace('if (nu > 0.) normal', 'if (vNu > 0. && (vCloth.y > .4 || vNu < 1.13)) nu = 1.; if (nu > 0.) normal').replace('if (uArms > .5) {', 'if (vNu > 0. && (vCloth.y > .4 || vNu < 1.13)) diffuseColor.rgb = uSkin * (.94 + .1 * smoothstep(0., .5, vNu)); else if (vNu > -.03 && vCloth.y > .4) diffuseColor.rgb *= .8;\n        if (uArms > .5) {'); }
       if (own) chair(s);
     };
-    mat.customProgramCacheKey = () => (own ? 'habits-perso-' + this.g : 'habits');
+    mat.customProgramCacheKey = () => (own ? 'habits-perso-' + this.g : nu ? 'habits-court' : 'habits');
   }
 
   /** Les corps n'ont pas tous la même taille : on ajuste la hauteur du bassin pour que les pieds touchent le sol. */
@@ -177,7 +215,7 @@ export class Character {
     this.mixer.update(dt);
     this.lift = this.offset + (this.uWear.value ? this.heel : 0); b.position.y += this.lift;
     this.root.updateMatrixWorld(true);
-    this.gaze(dt); if (this.pedals) this.stretch();
+    if (this.nage && this.nage.k > 0.01) this.brasse(this.nage); this.gaze(dt); if (this.pedals) this.stretch();
     // Assise, la joueuse a les mains trop basses pour ses cuisses : on les pose dessus.
     this.lapW += ((this.look?.avatar === 'Female_Perso' && this.current === 'sit_chair_idle_neutral_01' ? 1 : 0) - this.lapW) * (1 - Math.exp(-dt * 6));
     if (this.lapW > 0.01) for (const s of ['r', 'l'] as const) if (this.reachW[s] < 0.5) { const S = s === 'r' ? 'R' : 'L'; this.ik(S, this.joint(`Bip01_${S}_Hand`).add(new THREE.Vector3(s === 'r' ? -0.012 : 0.012, s === 'r' ? 0.035 : 0.07, 0.12).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()))), this.lapW); }

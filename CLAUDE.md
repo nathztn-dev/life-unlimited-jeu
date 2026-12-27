@@ -11,6 +11,7 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 17 nouveaux personnages, 3 voitures, douche manuelle, nouvel accueil, 20 vêtements 3D, cours et contrôles, achats, restaurant, 3 métiers, agenda | remplacée par la 1.7.1 |
 | 1.7.1 | Short de bain pour le personnage 1 (torse et pieds nus), chez Fil & Coton et dans l’armoire | remplacée par la 1.7.2, commit aaf2351 |
 | 1.7.2 | Personnage 1 refait, rendu de la peau, des cheveux et des tissus, clignement des yeux, vêtements repris, 2 shorts de bain et 5 une-pièce, mains posées en position assise | **en ligne** (`main`) |
+| 1.8.0 | Bloc 3, première partie : l'île (plage, mer où l'on nage, vacanciers), aller et retour par le menu Échap, bouton d'essai +500 € | prête, pas encore en ligne |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -28,7 +29,11 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
 2. **La vie**
    - fait : cours niveau seconde (6 matières) avec contrôle de 10 minutes au plus, notes et remarques, jamais bloquant ; achats en rayon et à la caisse, vêtements à essayer et acheter, repas au restaurant ; métiers (boulanger, caissier, livreur) avec de vrais gestes, une fois par jour chacun ; agenda à prendre sur le bureau ; pas de loyer ;
    - reste : les retours de test (durée des cours, paies et prix à ajuster).
-3. **Les vacances** : aéroport en ville, avion, petite île avec plage et hôtel de luxe. Des modèles 3D seront fournis pour la plage.
+3. **Les vacances** (plan validé, dans cet ordre)
+   - fait : l'île (plage, mer, ponton, paillote, poste de secours, 20 vacanciers), la nage, sauvegarde sur place, bouton d'essai +500 € ;
+   - reste : l'hôtel (une chambre où dormir, piscine où l'on nage, restaurant en décor seulement), à poser dans `CLAIRIERE` ; puis l'aéroport avec un guide qui accompagne et apprend les vraies étapes (enregistrement, sécurité, embarquement) ; puis l'avion (se lever, aller aux toilettes, bouton en bas à droite pour passer le vol) ;
+   - séjour de durée libre, retour quand on veut ; prix du voyage : 3 ou 4 jours de travail. Le voyage par le menu Échap est provisoire ;
+   - plus tard : douane, jet-ski, sous-marin, animations au restaurant.
 
 À caser quand on en reparlera : refaire les personnages.
 
@@ -40,6 +45,8 @@ Testé sur la 1.7.2 (navigateur sans écran) : démarrage sans erreur et toutes 
 
 Reste sur la 1.7.2 : comparer la fluidité avec la 1.7.1 ; peignoir coupé droit aux épaules ; petit vide sous l'ourlet de la jupe en position assise ; décider si on garde les 4 une-pièce ajoutés (`f_maillot_anneau`, `_noir`, `_rayures`, `_leopard`), qui ne suivent pas les modèles fournis.
 
+Testé sur la 1.8.0 (navigateur sans écran) : aller et retour par le menu, sauvegarde et reprise sur l'île, nage, ponton et échelle, limite des bouées, transat et serviette, nuit sur la plage, vacanciers selon l'heure, ballon, escalier du poste de secours, aucune absence à l'école ; en ville, seulement s'asseoir, marcher et monter en voiture.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -50,7 +57,7 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - Graphismes réalistes.
 - Homme = personnage de départ ; femme = Léna, colocataire de Karim. Les deux sont jouables via l'armoire.
 - Douche : personnage jamais nu ni dévêtu. Ombre noire et floue, serviette sur la silhouette de Léna, sortie en peignoir.
-- La plage n'est pas en ville : on y va en avion depuis l'aéroport. Une petite île suffit.
+- La plage n'est pas en ville : on y va en avion depuis l'aéroport. Une petite île suffit, avec peu d'arbres : elle doit rester légère pour l'ordinateur.
 - 2 ou 3 voitures suffisent.
 - Style de la ville : petite ville française.
 - Tenues de bain sobres, uniquement à la plage, jamais sous la douche.
@@ -73,6 +80,9 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 
 ## Repères dans le code
 
+- `src/world/relief.ts` : forme de l'île (`rivage`, `sol`, `vague`, `LIMITE` de baignade). L'île est dans la même scène, à x = 3000, créée au premier voyage ; la ville est cachée pendant le séjour.
+- `src/world/island.ts` : l'île (décor, transats, bouées, `eau()` pour savoir où l'on nage, `CLAIRIERE` gardée libre pour l'hôtel). `src/world/flora.ts` : plantes, vrais modèles de près et images de loin (`NB` : nombre par espèce, `loin` : distance). `src/render/sea.ts` : la mer.
+- `src/entities/vacancier.ts` : les vacanciers (`GENS`, rôles, horaires, répliques).
 - `src/game.ts` : boucle, commandes, sauvegarde. Le jeu est accessible par `window.jeu` pour les tests.
 - `src/entities/player.ts` : déplacements, caméra, vue fixe (`eye`), gestes (`gestures`), `hurry()` pour écourter.
 - `src/entities/character.ts` : modèle, animations, mains guidées (`reach`), regard (`lookAt`), peignoir.

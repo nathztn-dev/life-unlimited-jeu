@@ -212,6 +212,7 @@ export class Game {
     else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.id === 'classeur') k.push(['F', 'Ouvrir l’agenda']); if (h.id.startsWith('colis-')) k.push(['F', 'Lire l’étiquette']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
   }
 
+  /** Pêche gardée tant que l'île n'est pas chargée. */ private ancienne: SaveData['peche'];
   private tipped = false;
   private press: { mouse: boolean; at: number; t: number; tap: Interactable; lift: Item } | null = null;
   /** Le meuble exactement sous le point, à portée de bras. */
@@ -223,12 +224,12 @@ export class Game {
   /** Taille (en mètres) de la zone à viser autour de chaque chose. */
   private aimSize(t: Interactable) {
     const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
-    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-') || id.startsWith('engin-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'cannes' || id === 'cuisine-hotel') return 0.55; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-') || id.startsWith('engin-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
     return 0.22;
   }
 
   /** Choisit la chose que tu regardes, à portée de main, sans mur entre les deux. */
-  private findTarget() {
+  findTarget() {
     const p = this.player, cam = this.view.camera, look = p.camDir(), chest = p.pos.clone(); chest.y += p.state === 'lie' ? 0.6 : 1.15; let best: Interactable | null = null, score = Infinity;
     const found: [number, Interactable][] = []; for (const t of this.things.list) { const d = Math.hypot(t.pos.x - chest.x, t.pos.z - chest.z), dy = Math.abs(t.pos.y - chest.y), reach = t.reach ?? 1.7; if (d > reach || dy > 1.35) continue; if (d > 0.45 && (t.pos.x - chest.x) * look.x + (t.pos.z - chest.z) * look.z < -0.1) continue; /* derrière toi */ const to = t.pos.clone().sub(cam.position), l = to.length(), a = Math.acos(THREE.MathUtils.clamp(to.dot(look) / l, -1, 1)); const size = this.aimSize(t), max = Math.atan2(size, l) + 0.035; if (a > max) continue; const s = a / max + size * 1.5; // à égalité, le plus petit gagne
       if (s < score && t.label()) found.push([s, t]); }
@@ -240,14 +241,14 @@ export class Game {
   // ---------- Sauvegarde ----------
   save() {
     if (this.noSave || this.mode === 'title') return; const p = this.player, out = this.ile.on ? this.ile.repli(p.safePos) : p.safePos;
-    Save.write({ v: 3, ile: this.ile.on || undefined, voyage: this.vol.data, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
+    Save.write({ v: 3, ile: this.ile.on || undefined, voyage: this.vol.data, peche: this.ile.peche ? { seau: this.ile.peche.data, plats: this.ile.hotel.cuisine?.data ?? [] } : this.ancienne, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
   }
   private load(s: SaveData) {
     const at = s.pos && roomAt(s.pos[0], s.pos[2], s.pos[1]); if (s.old && !(at && at.name !== '' && !GUEST_ROOMS.includes(at))) s.pos = null;
     this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; if (s.ecole) Object.assign(this.school.data, s.ecole); if (s.metiers) Object.assign(this.jobs.data, s.metiers); Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
     for (const l of this.light.lamps) if (l.id in s.lamps) l.on = s.lamps[l.id]; this.house.tv.on = !!s.lamps.tv; for (const d of this.things.doors) if (d.id in s.doors && !s.old) d.set(s.doors[d.id]);
     this.shops.load(s.magasin); for (const i of this.things.items) { const k = s.items[i.id]; if (!k || (s.old && (i.kind.owner || this.homes.inside(new THREE.Vector3(...(k.p as [number, number, number])))))) continue; if (i.fixed) i.free(); i.place(new THREE.Vector3(...(k.p as [number, number, number])), new THREE.Quaternion(...(k.q as [number, number, number, number]))); if (k.eaten) { i.broken = !!k.broken; if (i.broken) i.kind.onBreak?.(); i.consume(); } } for (const n of this.npcs.list) if (s.people[n.p.id]) n.mem = s.people[n.p.id];
-    this.cars.load(s.cars); this.homes.welcome();
+    this.cars.load(s.cars); this.homes.welcome(); this.ancienne = s.peche; if (s.peche && this.ile.peche) { this.ile.peche.load(s.peche.seau); this.ile.hotel.cuisine?.load(s.peche.plats); }
     this.pendingTheft = this.things.items.find((i) => i.kind.owner && i.obj.position.distanceTo(i.spawn) > 1.6) ?? null;
   }
 }

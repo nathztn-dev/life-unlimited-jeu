@@ -88,6 +88,13 @@ export class Sound {
   /** À table : dents dans la nourriture, dents contre l'assiette, gorgée, verre posé. */
   pique() { this.burst(520, 0.9, 0.07, 0.32); this.burst(1700, 1.2, 0.05, 0.1, 'bandpass', 0.03); }
   tinte(v = 1) { this.tone(3150, 0.22, 0.05 * v, 'triangle', 3090); this.tone(5230, 0.12, 0.022 * v, 'sine', 5200); this.burst(4200, 2, 0.03, 0.12 * v); }
+  /** Un cran du moulinet. */ cran(v = 1) { this.burst(4200, 5, 0.018, 0.11 * v); this.burst(1900, 4, 0.02, 0.06 * v); }
+  /** La canne fouette l'air. */ fouet() { this.burst(1500, 1.1, 0.26, 0.28); this.burst(3000, 1.4, 0.16, 0.12, 'bandpass', 0.05); }
+  /** Le bouchon se pose, ou un petit rond dans l'eau. */ goutte(v = 1) { this.tone(520 + Math.random() * 160, 0.09, 0.05 * v, 'sine', 1150); this.burst(1200, 1.2, 0.08, 0.12 * v); }
+  private corde?: { g: GainNode; f: BiquadFilterNode; o: OscillatorNode; v: GainNode };
+  /** Ligne tendue : elle siffle, puis grince quand elle va casser (0 à 1). */
+  tendu(v: number) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime; if (!this.corde) { if (!v) return; const [g, f] = this.loop('bandpass', 900, 0), o = c.createOscillator(), k = c.createGain(); f.Q.value = 7; o.type = 'sawtooth'; k.gain.value = 0; o.connect(k).connect(this.master); o.start(); this.corde = { g, f, o, v: k }; } const q = this.corde; q.g.gain.setTargetAtTime(v * v * 0.3, t, 0.06); q.f.frequency.setTargetAtTime(700 + v * 1900, t, 0.08); q.o.frequency.setTargetAtTime(170 + v * 260 + Math.random() * 40, t, 0.04); q.v.gain.setTargetAtTime(Math.max(0, v - 0.55) * 0.045, t, 0.05); }
+  /** Elle casse. */ casse() { this.tone(1500, 0.16, 0.2, 'triangle', 240); this.burst(3400, 0.9, 0.12, 0.5); this.burst(900, 1, 0.3, 0.18, 'bandpass', 0.04); }
   gorgee() { this.burst(330, 1.6, 0.13, 0.3, 'lowpass'); this.tone(210, 0.1, 0.03, 'sine', 130, 0.06); }
   verre(v = 1) { this.tone(2480, 0.16, 0.035 * v, 'sine', 2450); this.burst(700, 1, 0.05, 0.2 * v); }
   munch(v: number) { this.burst(1300, 1.5, 0.07, 0.14 * v); }

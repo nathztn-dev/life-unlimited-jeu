@@ -72,6 +72,8 @@ export type ItemKind = {
   fragile?: boolean;
   /** Appelé quand l'objet se casse. */
   onBreak?: () => void;
+  /** Objet long tenu en travers, posé sur les deux mains (gros poisson) : sa demi-épaisseur. */
+  long?: number;
   /** Meuble : reste fixe tant que personne n'y touche. */
   heavy?: boolean;
 };

@@ -6,6 +6,7 @@ import type { Island } from './island';
 import type { Lamp } from '../render/lighting';
 import type { Vacancier } from '../entities/vacancier';
 import { Repas } from '../systems/repas';
+import { Cuisine } from './cuisine';
 import { Builder, type Hole } from './builder';
 import { Door } from './things';
 import { GUEST_ROOMS } from './house';
@@ -24,7 +25,7 @@ export const JARDIN: [number, number, number, number][] = [[5, 6.4, 7.7, 1.1], [
 type Ajout = (role: Vacancier['role'], mots?: string[], profil?: [string, string, string | null, string | null, number]) => Vacancier;
 
 export class Hotel {
-  /** Restaurant et petit décor, puis intérieurs : cachés de loin. */ private pres = new THREE.Group(); private dedans = new THREE.Group(); portes: Door[] = []; private helices: THREE.Object3D[] = []; private vitres: THREE.MeshStandardMaterial[] = []; private bord = new V(0, -50, 0); private places = 0; private chaises: { p: THREE.Vector3; face: number; pris: boolean }[] = []; private b!: Builder; repas: Repas | null = null; private garcon: Vacancier | null = null;
+  /** Restaurant et petit décor, puis intérieurs : cachés de loin. */ private pres = new THREE.Group(); private dedans = new THREE.Group(); portes: Door[] = []; private helices: THREE.Object3D[] = []; private vitres: THREE.MeshStandardMaterial[] = []; private bord = new V(0, -50, 0); private places = 0; private chaises: { p: THREE.Vector3; face: number; pris: boolean }[] = []; private b!: Builder; repas: Repas | null = null; private garcon: Vacancier | null = null; cuisine: Cuisine | null = null;
   constructor(private g: Game, private ile: Island) {}
 
   // ---------- Où est-on ? ----------
@@ -181,7 +182,8 @@ export class Hotel {
     for (const [x, z] of tables) this.solide(x, 0.38, z, 0.62, 0.76, 0.62); C.forEach(([x, z, r], i) => { this.solide(x, 0.22, z, 0.4, 0.44, 0.4); const c = { p: h.at(x, 0.46, z), face: r, pris: [0, 1, 5, 6, 7].includes(i) }; this.chaises.push(c); if (!c.pris) this.assise(x, 0.46, z, r); });
     // On y mange pour de vrai : le couvert du décor laisse la place au tien
     const n0 = L.length, nt = tables.length, zero = new THREE.Matrix4().makeScale(0, 0, 0), change = (m: THREE.InstancedMesh, i: number, on: boolean, k: THREE.Matrix4) => { m.setMatrixAt(i, on ? k : zero); m.instanceMatrix.needsUpdate = true; }, MA = [...M(0.775, 0.25), ...M(0.775, -0.25)], MV = [...M(0.76, 0.16, 0.24), ...M(0.76, -0.16, -0.24)];
-    this.repas = new Repas(this.g, { chaises: this.chaises, serveur: () => (this.garcon && !this.garcon.hidden ? this.garcon : null), ouvert: () => this.g.clock.hour >= 7 && this.g.clock.hour < 23, couvert: (i, on) => { const j = (i >> 1) + (i % 2 ? 0 : nt); change(assiettes, n0 + j, on, MA[j]); change(verres, j, on, MV[j]); }, poste: h.at(-12.2, 0, -7.3), allee: ILE.z - 9.2, passe: ILE.x - 12.2, buffet: h.at(-12.85, 0, -11.35), plats: h.at(-12.85, 0.98, -12.05), parent: this.pres });
+    this.cuisine = new Cuisine(this.g, this.ile, this.pres, T); this.cuisine.build(b, d);
+    this.repas = new Repas(this.g, { cuisine: this.cuisine, chaises: this.chaises, serveur: () => (this.garcon && !this.garcon.hidden ? this.garcon : null), ouvert: () => this.g.clock.hour >= 7 && this.g.clock.hour < 23, couvert: (i, on) => { const j = (i >> 1) + (i % 2 ? 0 : nt); change(assiettes, n0 + j, on, MA[j]); change(verres, j, on, MV[j]); }, poste: h.at(-12.2, 0, -7.3), allee: ILE.z - 9.2, passe: ILE.x - 12.2, buffet: h.at(-12.85, 0, -11.35), plats: h.at(-12.85, 0.98, -12.05), parent: this.pres });
     // Suspensions
     const rotin = A.mat('weathered_planks', { size: 0.3, color: new THREE.Color(3.4, 2.7, 1.8) }), S1 = M(2.02), S2 = M(1.94); this.im(new THREE.SphereGeometry(0.2, 18, 9, 0, PI * 2, 0, PI * 0.55), rotin, S1); this.im(new THREE.SphereGeometry(0.07, 12, 8), feu, S2); this.im(new THREE.CylinderGeometry(0.006, 0.006, 0.6, 5), bois, M(2.45)); for (const x of [-18.2, -14.2, -10.2]) this.lampe('table' + x, x, 1.9, -9.2, 13, { auto: 'night', glow: [feu], color: '#ffbf78' });
     const e = sign('Restaurant', 1.9, 0.34, '#54402d', '#f6e3bb'); e.position.copy(h.at(-14.2, 2.42, -6.44)); this.pres.add(e); d.box(A.plain('#54402d', 0.6), -14.2, 2.42, -6.47, 1.98, 0.42, 0.04);
@@ -202,6 +204,7 @@ export class Hotel {
     const poste = (v: Vacancier, x: number, z: number, face: number) => { v.place(x, z, face, T); v.loin = 24; return v; };
     this.reception = poste(add('poste', ['Bienvenue à l’hôtel du Lagon ! Ta chambre est la numéro 2 : le couloir à droite, première porte.', 'La piscine est ouverte jour et nuit, profite !', 'Reste autant que tu veux, la chambre est à toi.', 'Le restaurant est juste à côté, sous la grande paillote.'], ['Female_Adult_15', 'la réceptionniste', null, null, 1.12]), -3.6, -12.15, 0); this.reception.heures = [0, 24];
     const s = poste(add('poste', ['Une table avec vue ? Elles ont toutes la vue !', 'Aujourd’hui : saumon grillé, poulet épicé et tarte aux fruits rouges.', 'Installe-toi où tu veux, la carte est sur la table.'], ['Male_Adult_14', 'le serveur', '#f7f4ec', '#23262b', 0.95]), -12.2, -7.3, 0.5); s.heures = [7, 23.3]; this.garcon = s;
+    const c = poste(add('poste', ['Tu pêches ? Apporte ta prise, je te la grille, c’est cadeau.', 'Il y a des cannes au bout du ponton.', 'Les gros poissons, il faut les laisser se fatiguer. Quand ça tire, tu relâches !'], ['Male_Adult_12', 'le cuisinier', '#f4f3ee', '#2b2d33', 0.86]), -9.55, -11.62, 0.15); c.heures = [7, 23.3]; this.cuisine?.embauche(c);
     const qui: [string, string, string | null, string | null, number][] = [['Female_Adult_13', 'Nadia', '#e8c27a', '#efe6d6', 1.16], ['Male_Adult_08', 'Philippe', '#a9cfd6', '#d8c9a8', 0.84], ['Female_Adult_08', 'Manon', '#ef9a86', '#f2ebdc', 1.24], ['Male_Adult_09', 'Rémi', '#f3efe2', '#3f6a7c', 0.94], ['Female_Adult_03', 'Alice', '#8fc7b0', '#f0e7d6', 1.3]];
     this.chaises.filter((c) => c.pris).forEach((c, i) => { const v = add('table', undefined, qui[i]); v.assis = c.p; v.pos.copy(c.p).y -= 0.47; v.facing = c.face; v.loin = 26; v.heures = [[7.4, 22.4], [7.4, 22.4], [8.1, 21.8], [11.6, 23], [11.6, 23]][i] as [number, number]; });
     for (const [x, z, r, k, p] of [[-11.4, 0.6, 2.5, 1, ['Female_Adult_17', 'Emma', '#e9c04f', '#e4dcc8', 1.22]], [-6.2, 2.4, 0, 1, ['Male_Adult_16', 'Nassim', '#4c8f7e', '#e9e2d2', 0.98]]] as [number, number, number, number, [string, string, string, string, number]][]) { const v = add('nage', ['On est mieux ici qu’en mer, il n’y a pas de vagues !', 'Je fais mes longueurs tous les matins.', 'Viens, elle est chaude !'], p); v.tour = { x, z, r, k, y: Q.eau }; v.pos.set(ILE.x + x, Q.eau, ILE.z + z); v.facing = -PI / 2; v.loin = 38; }
@@ -210,7 +213,7 @@ export class Hotel {
 
   // ---------- Chaque image ----------
   update(dt: number) {
-    this.repas?.update(dt); const g = this.g, c = g.view.camera.position, x = c.x - ILE.x, z = c.z - ILE.z, dx = Math.max(-21 - x, 0, x - 24), dz = Math.max(-13 - z, 0, z - 6); this.pres.visible = Math.hypot(dx, dz) < (this.pres.visible ? 27 : 25); const ix = Math.max(-7 - x, 0, x - 24), iz = Math.max(-13.5 - z, 0, z + 6.2); this.dedans.visible = Math.hypot(ix, iz) < (this.dedans.visible ? 17 : 15);
+    this.repas?.update(dt); this.cuisine?.update(dt); const g = this.g, c = g.view.camera.position, x = c.x - ILE.x, z = c.z - ILE.z, dx = Math.max(-21 - x, 0, x - 24), dz = Math.max(-13 - z, 0, z - 6); this.pres.visible = Math.hypot(dx, dz) < (this.pres.visible ? 27 : 25); const ix = Math.max(-7 - x, 0, x - 24), iz = Math.max(-13.5 - z, 0, z + 6.2); this.dedans.visible = Math.hypot(ix, iz) < (this.dedans.visible ? 17 : 15);
     if (this.dedans.visible) for (const h of this.helices) h.rotation.y += dt * 2.6; const nuit = g.clock.hour < 6.4 || g.clock.hour > 19.4; for (const v of this.vitres) v.emissiveIntensity = nuit ? 0.75 : 0;
     // Bord le plus proche quand on est dans le bassin
     const p = g.player.pos, px = p.x - ILE.x, pz = p.z - ILE.z; this.bord.y = -50; if (g.player.nage && px > Q.x0 && px < Q.x1 && pz > Q.z0 && pz < Q.z1) { const E: [number, number, number][] = [[px - Q.x0, Q.x0 - 0.12, pz], [pz - Q.z0, px, Q.z0 - 0.12], [Q.z1 - pz, px, Q.z1 + 0.12]]; E.sort((a, b) => a[0] - b[0]); if (E[0][0] < 0.95) this.bord.set(ILE.x + E[0][1], T + 0.05, ILE.z + E[0][2]); }

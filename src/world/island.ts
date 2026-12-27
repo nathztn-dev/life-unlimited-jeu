@@ -13,6 +13,7 @@ import { bateau } from './bagages';
 import { Kit } from './kit';
 import { Fonds, MARIN } from './fonds';
 import { Abysse } from '../render/abysse';
+import { Peche } from '../systems/peche';
 import { Engins } from '../entities/engins';
 import { Hotel, JARDIN, PARASOLS, PISCINE, TERRASSE, TRANSATS } from './hotel';
 
@@ -27,7 +28,7 @@ export class Island {
   /** Le joueur est sur l'île. */
   on = false; private made: Promise<void> | null = null; group = new THREE.Group(); private monde = new THREE.Group(); sea!: Sea; private flore!: Flore; gens!: Vacanciers;
   private bouees!: THREE.InstancedMesh; private bouPos: [number, number, number, number][] = []; private uT = { value: 0 }; private trempe = 0; private remous = 0; private torches: THREE.Mesh[] = []; private ponZ = 0; private stepT = 0;
-  coins: Coin[] = []; hotel: Hotel; /** Jet-skis et sous-marin. */ engins: Engins | null = null; fonds!: Fonds; private abysse!: Abysse; /** Numéro de la collision du relief. */ solId = -1; /** 1 quand la caméra est sous l'eau. */ uSous = { value: 0 }; private terre: THREE.Object3D[] = [];
+  coins: Coin[] = []; hotel: Hotel; /** Jet-skis et sous-marin. */ engins: Engins | null = null; /** Cannes, seau, poissons. */ peche: Peche | null = null; fonds!: Fonds; private abysse!: Abysse; /** Numéro de la collision du relief. */ solId = -1; /** 1 quand la caméra est sous l'eau. */ uSous = { value: 0 }; private terre: THREE.Object3D[] = [];
   constructor(private g: Game) { this.hotel = new Hotel(g, this); this.group.position.set(ILE.x, 0, ILE.z); this.group.visible = this.monde.visible = false; g.view.scene.add(this.group, this.monde); }
   get ready() { return !!this.sea; }
   get gensParent() { return this.monde; }
@@ -58,7 +59,7 @@ export class Island {
   // ---------- Aller et venir ----------
   prepare() { return (this.made ??= this.build().catch((e) => { this.made = null; throw e; })); }
   /** Montre ou cache l'île (voir decor() dans game.ts). */
-  montre(v: boolean) { this.on = v; this.group.visible = this.monde.visible = v; this.g.sound.mer(0, 0, 0); if (v) this.engins?.range(); }
+  montre(v: boolean) { if (!v) this.peche?.quitte(); this.on = v; this.group.visible = this.monde.visible = v; this.g.sound.mer(0, 0, 0); if (v) this.engins?.range(); }
   get groupes() { return [this.group, this.monde]; }
 
   // ---------- Construction ----------
@@ -68,7 +69,7 @@ export class Island {
     const plantes = this.plantes(); this.flore = new Flore(this.group, g.assets, plantes, this.group.position); 
     const [transat, parasol, cabane, barque, surf, ballon] = await Promise.all([...['transat_toile', 'parasol', 'cabane_sauveteur', 'barque', 'planche_surf', 'ballon_plage'].map((n) => g.assets.glb(`models/ile/${n}.glb`)), this.flore.load()]) as THREE.Group[];
     this.mobilier(transat, parasol); this.decor(cabane, barque, surf, ballon); this.balises(); this.lampes();
-    P.step(1 / 60); this.gens = new Vacanciers(g, this, this.coins); this.terre = this.group.children.filter((c) => c !== this.terrainMesh && c !== this.bouees && c !== this.bateau); this.fonds = new Fonds(g); this.group.add(this.fonds.group, this.fonds.dehors); const engins = new Engins(g, this, { x: PONTON.x, y: PONTON.y, e: this.ponZ + PONTON.n }); this.sea = sea; await Promise.all([this.gens.load(), this.fonds.build(sea.noise, this.uT), engins.build()]); this.sea = undefined!; this.abysse = new Abysse(this.group, g.sky, sea.noise); this.engins = engins; await g.assets.ready(); this.sea = sea; P.step(1 / 60);
+    P.step(1 / 60); this.gens = new Vacanciers(g, this, this.coins); this.terre = this.group.children.filter((c) => c !== this.terrainMesh && c !== this.bouees && c !== this.bateau); this.fonds = new Fonds(g); this.group.add(this.fonds.group, this.fonds.dehors); const engins = new Engins(g, this, { x: PONTON.x, y: PONTON.y, e: this.ponZ + PONTON.n }); const peche = new Peche(g, this, { x: PONTON.x, y: PONTON.y, e: this.ponZ + PONTON.n }); this.sea = sea; await Promise.all([this.gens.load(), this.fonds.build(sea.noise, this.uT), engins.build(), peche.build()]); this.peche = peche; this.sea = undefined!; this.abysse = new Abysse(this.group, g.sky, sea.noise); this.engins = engins; await g.assets.ready(); this.sea = sea; P.step(1 / 60);
   }
 
   /** Le sol : sable sec, sable mouillé, herbe et roche mélangés, avec les reflets du soleil au fond de l'eau. */
@@ -218,7 +219,7 @@ export class Island {
     for (const [i, f] of this.torches.entries()) f.scale.set(1 + Math.sin(S.t * 9 + i) * 0.1, 1 + Math.sin(S.t * 13 + i * 2) * 0.18, 1);
     const w = this.eau(p.pos.x, p.pos.z), im = w ? Math.max(0, w.y - p.pos.y) : 0, want = p.view || p.ride ? 0 : sm(im, 0.12, 0.9) * (0.3 + 0.7 * Math.min(1, p.speed / 1.1)); this.remous += (want - this.remous) * (1 - Math.exp(-dt * 4)); this.plouf = Math.max(0, this.plouf - dt * 0.8); u.set(lx, lz, Math.min(1.2, this.remous + this.plouf), Math.min(1, p.speed / 1.6) + this.plouf);
     const d = rivage(g.view.camera.position.x - ILE.x, g.view.camera.position.z - ILE.z), near = 1 - sm(Math.abs(d), 6, 70), ph = Math.sin(S.t * 0.85 + 1.2) * 0.5 + 0.5; this.sousLEau(dt); g.sound.mer(this.abysse.on ? 0 : 0.05 + near * 0.95, ph, dt);
-    this.hotel.update(dt); if (!live) return; for (const p of this.hotel.portes) p.update(dt); g.house.rideaux(dt); this.gens.update(dt);
+    this.hotel.update(dt); this.peche?.update(dt, live); if (!live) return; for (const p of this.hotel.portes) p.update(dt); g.house.rideaux(dt); this.gens.update(dt);
     const B = this.ballon; if (B && !B.held) { const o = B.obj.position, e = this.eau(o.x, o.z), k = e ? THREE.MathUtils.clamp((e.y - o.y) / 0.2, 0, 1) : 0; if (k > 0) { const l = B.body.linvel(), f = 1 - dt * 2.2; B.body.setLinvel({ x: l.x * f, y: (l.y + k * 26 * dt) * (1 - dt * 3), z: l.z * f }, true); } } // il flotte
     if (p.nage) { g.needs.add('plaisir', dt * 0.35); g.needs.add('energie', -dt * 0.05); g.needs.add('hygiene', dt * 0.1); this.trempe = 1; } else if (p.state === 'sit' || p.state === 'lie') g.needs.add('plaisir', dt * 0.4); else if (d < 34) g.needs.add('plaisir', dt * 0.12);
     if (im > 0.05 && !p.nage && p.speed > 0.4 && (this.stepT -= dt * p.speed) < 0) { this.stepT = 0.75; g.sound.splash(); }

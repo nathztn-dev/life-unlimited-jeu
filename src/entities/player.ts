@@ -100,12 +100,13 @@ export class Player {
   }
   camDir() { const c = Math.cos(this.camPitch); return new THREE.Vector3(-Math.sin(this.camYaw) * c, -Math.sin(this.camPitch), -Math.cos(this.camYaw) * c); }
 
+  private bras = false;
   private carry(dt: number) {
-    const i = this.held; if (!i) { this.char.reach.r = this.char.reach.l = null; return; }
+    const i = this.held; if (this.bras && !i?.kind.long) { this.bras = false; this.char.prise.r = this.char.prise.l = null; } if (!i) { this.char.reach.r = this.char.reach.l = null; return; }
     const f = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)), r = new THREE.Vector3(-f.z, 0, f.x), big = i.radius > 0.13 || i.heavy, hgt = this.char.look.height;
     // Encombrement réel dans la position tenue : un meuble reste devant toi, sans te rentrer dedans
-    const ext = (a: THREE.Vector3) => { const v = a.clone().applyQuaternion(this.hold.clone().invert()); return Math.abs(v.x) * i.half.x + Math.abs(v.y) * i.half.y + Math.abs(v.z) * i.half.z; }, deep = i.heavy ? ext(new THREE.Vector3(0, 0, 1)) : Math.min(0.3, i.radius), tall = i.heavy ? ext(new THREE.Vector3(0, 1, 0)) : 0, wide = i.heavy ? ext(new THREE.Vector3(1, 0, 0)) : i.radius;
-    const aim = THREE.MathUtils.clamp(-this.camPitch, -0.7, 0.7), want = this.pos.clone().addScaledVector(f, (i.heavy ? 0.36 : 0.42) + deep).addScaledVector(r, big ? 0 : 0.17); want.y += i.heavy ? Math.max(0.16 + tall, Math.min(1.05, 2.45 - tall)) + Math.max(0, aim) * 0.35 : 1.14 * hgt + aim * 0.45;
+    const ext = (a: THREE.Vector3) => { const v = a.clone().applyQuaternion(this.hold.clone().invert()); return Math.abs(v.x) * i.half.x + Math.abs(v.y) * i.half.y + Math.abs(v.z) * i.half.z; }, deep = i.heavy ? ext(new THREE.Vector3(0, 0, 1)) : i.kind.long ? i.kind.long : Math.min(0.3, i.radius), tall = i.heavy ? ext(new THREE.Vector3(0, 1, 0)) : 0, wide = i.heavy ? ext(new THREE.Vector3(1, 0, 0)) : i.radius;
+    const aim = THREE.MathUtils.clamp(-this.camPitch, -0.7, 0.7), want = this.pos.clone().addScaledVector(f, (i.heavy ? 0.36 : i.kind.long ? 0.3 : 0.42) + deep).addScaledVector(r, big ? 0 : 0.17); want.y += i.heavy ? Math.max(0.16 + tall, Math.min(1.05, 2.45 - tall)) + Math.max(0, aim) * 0.35 : 1.14 * hgt + aim * 0.45;
     // Près d'un mur, on rapproche l'objet de soi
     const chest = this.pos.clone().setY(this.pos.y + 1.1), oq = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.facing).multiply(this.hold);
     if (big && !this.g.things.fits(i, want, oq, chest)) { const w = want.clone(); for (let k = 1; k <= 10; k++) { w.addScaledVector(f, -(0.3 + deep) / 10); if (this.g.things.fits(i, w, oq, chest)) { want.copy(w); break; } } }
@@ -117,7 +118,7 @@ export class Player {
     // L'objet garde la même orientation par rapport à toi
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.facing).multiply(this.hold), cq = i.obj.quaternion.clone(), e = q.multiply(cq.invert()); if (e.w < 0) e.set(-e.x, -e.y, -e.z, -e.w); const ang = 2 * Math.acos(Math.min(1, e.w)), s = Math.sqrt(1 - e.w * e.w) || 1; const k = (ang / s) * 8; i.body.setAngvel(ang > 0.01 ? { x: e.x * k, y: e.y * k, z: e.z * k } : { x: 0, y: 0, z: 0 }, true);
     const side = big ? Math.min(0.24, wide) : 0.03, p = cur.clone().addScaledVector(f, i.heavy ? 0.04 - deep : -0.05); if (i.heavy) p.y = THREE.MathUtils.clamp(cur.y, this.pos.y + 0.85, this.pos.y + 1.2);
-    if (i.heavy && this.grab <= 0) this.g.things.nudge(i); this.char.reach.r = p.clone().addScaledVector(r, side); this.char.reach.l = big ? p.clone().addScaledVector(r, -side) : null;
+    if (i.heavy && this.grab <= 0) this.g.things.nudge(i); this.char.reach.r = p.clone().addScaledVector(r, side); this.char.reach.l = big ? p.clone().addScaledVector(r, -side) : null; const L = i.kind.long; this.bras = !!L; if (L) for (const s of ['r', 'l'] as const) { const k = s === 'r' ? 1 : -1; this.char.reach[s] = cur.clone().addScaledVector(f, -0.09).addScaledVector(r, k * 0.2).setY(cur.y - L - 0.03); this.char.prise[s] = { doigts: f.clone().addScaledVector(r, -k * 0.35).normalize(), paume: new THREE.Vector3(0, 1, 0), plis: [0.15, 0.25, 0.25, 0.3, 0.35] }; } // posé sur les deux mains, paumes vers le haut
   }
 
   // ---------- Boucle ----------
@@ -139,6 +140,7 @@ export class Player {
     if (this.ride) { r.position.copy(this.ride.pos); r.quaternion.copy(this.ride.quat); } else this.carry(dt); this.gestures?.(dt); this.char.update(dt);
   }
 
+  /** Direction où rester tourné quand on ne marche pas (pêche). */ cap: number | null = null; /** Champ de vision imposé (degrés). */ focale: number | null = null; /** Décalage de la caméra vers la droite (m). */ cadre: number | null = null;
   private rec = 0; private sous = 0;
   /** Nage : on flotte sur les vagues, on avance au crawl, et les bouées marquent la limite. */
   private swim(dt: number, W: { y: number; calme: number; fond: number }) {
@@ -159,7 +161,7 @@ export class Player {
     const a = this.camYaw + Math.atan2(x, z), tx = moving ? Math.sin(a) * top : 0, tz = moving ? Math.cos(a) * top : 0, acc = 1 - Math.exp(-dt * (this.grounded ? (moving ? 9 : 12) : 2));
     this.vel.x += (tx - this.vel.x) * acc; this.vel.z += (tz - this.vel.z) * acc;
     if (moving) this.facing += wrap(a - this.facing) * (1 - Math.exp(-dt * 11));
-    else if (this.held) this.facing += wrap(this.camYaw + Math.PI - this.facing) * (1 - Math.exp(-dt * 6));
+    else if (this.held || this.cap !== null) this.facing += wrap((this.cap ?? this.camYaw + Math.PI) - this.facing) * (1 - Math.exp(-dt * 6));
     if (this.grounded && I.hit('Space')) { this.vel.y = 4.1 * Math.sqrt(load); this.grounded = false; this.air = 0.2; }
     this.vel.y -= 11.5 * dt; if (this.vel.y < -20) this.vel.y = -20;
     const want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }; if (this.vel.y > 0) this.ctrl.disableSnapToGround(); else this.ctrl.enableSnapToGround(0.3);
@@ -217,7 +219,7 @@ export class Player {
     const dir = this.camDir().negate(), right = new THREE.Vector3(Math.cos(this.camYaw), 0, -Math.sin(this.camYaw)), P = this.g.physics;
     // Seuls les murs arrêtent la caméra. Les meubles, eux, deviennent transparents s'ils gênent (voir ghosts).
     const T = this.g.things, skip = (h: number) => !!T.byCollider(h) || T.doors.some((d) => Math.abs(d.angle) > 0.25 && d.owns(h)), mask = G.STATIC | G.DOOR;
-    const side = this.orbit ? 0 : inside ? 0.44 : 0.42, room = Math.max(0, P.sweep(this.pivot, right, side + 0.1, 0.12, mask, skip) - 0.1); this.side += (Math.min(side, room) - this.side) * (jump ? 1 : 1 - Math.exp(-dt * 7));
+    const side = this.orbit ? 0 : this.cadre ?? (inside ? 0.44 : 0.42), room = Math.max(0, P.sweep(this.pivot, right, side + 0.1, 0.12, mask, skip) - 0.1); this.side += (Math.min(side, room) - this.side) * (jump ? 1 : 1 - Math.exp(-dt * 7));
     const start = this.pivot.clone().addScaledVector(right, Math.min(this.side, room + 0.08));
     const want = (this.orbit ? 2.6 : (inside ? 1.75 : 2.9) * (lie ? 1.1 : 1)) * this.zoom + (this.running ? 0.35 : 0);
     // On regarde aussi un peu à gauche et à droite : la caméra commence à avancer avant d'atteindre l'angle du mur.
@@ -226,7 +228,7 @@ export class Player {
     cam.position.copy(start).addScaledVector(dir, Math.min(this.camDist, mid + 0.1)); cam.position.y += 0.36 * (1 - THREE.MathUtils.smoothstep(this.camDist, 0.45, 1.15)) * (lie ? 0 : 1); /* dos au mur : on regarde par-dessus la tête */ this.shake *= Math.exp(-dt * 9); cam.position.y -= this.shake;
     const bas = this.g.loin ? this.g.loin.plancher(cam.position.x, cam.position.z) : GROUND + 0.12; if (cam.position.y < bas && !inside) cam.position.y = bas; this.borne?.(cam.position);
     cam.rotation.set(-this.camPitch, this.camYaw, 0, 'YXZ');
-    const fov = this.running ? 67 : 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
+    const fov = this.running ? 67 : this.focale ?? 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
     this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near ? 0 : 1);
     this.ghosts(dt, cam.position);
   }

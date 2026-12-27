@@ -52,6 +52,17 @@
 - Vêtements et chaussures : modélisés pour le projet (scripts locaux et simulation de tissu dans Blender). Pieds des sandales et des talons : MakeHuman, licence CC0. Torse et pieds nus du short de bain : volume obtenu avec TripoSG (licence MIT), retravaillé pour le projet. Les logos Nike, Essentials et Arena appartiennent à leurs marques, sans lien avec le projet ; `MARQUES` dans `src/entities/habits.ts` les retire tous.
 - Police de l'accueil : Cormorant (https://github.com/CatharsisFonts/Cormorant), licence SIL OFL 1.1. Image de l'accueil : créée pour le projet avec ChatGPT.
 - Écriture du tableau, des copies et de l'agenda : Patrick Hand (Patrick Wagesreiter) et Caveat (Pablo Impallari), licence SIL OFL 1.1, fichiers venant de Fontsource.
+- Pêche et cuisine de l'hôtel (`public/models/peche/`, plats grillés de `public/models/table/`), modèles modifiés (allégés, redressés, passés au gril), sous licence [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) :
+  - [Atlantic Mackerel](https://sketchfab.com/3d-models/e4a92741c16448e38a0be59845ab369b) par NewViStudios ;
+  - [Bream Fish](https://sketchfab.com/3d-models/38b40ba469be42dfb319e01ce94df27f) par BlueMesh ;
+  - [シキシマハナダイ Yellowsail Red Bass](https://sketchfab.com/3d-models/56a6ea7c37394807a6affb0fb24bc476) par ffish.asia / floraZia.com ;
+  - [Model 69A - Striped Bass](https://sketchfab.com/3d-models/35be3af9a7c4441c98109e5562d36c09) par DigitalLife3D ;
+  - [Tuna](https://sketchfab.com/3d-models/9f13325cce744c29b5c3bf28ead2a8e6) par Carlos.Maciel ;
+  - [Salt-Grilled Pacific Saury](https://sketchfab.com/3d-models/0bde65b53e054946be9e6b31e5193ae3) par daidaiaoko ;
+  - [Fishing Rod](https://sketchfab.com/3d-models/86c77e3d23d341cd90245c21402f68b9) par emelyarules ;
+  - [METAL BUCKET](https://sketchfab.com/3d-models/186c3d0657a44e2ca04ea9544c453437) par eucocker ;
+  - [Gas Stove](https://sketchfab.com/3d-models/9a4b89d7ff5c482dae835df596fdcc2f) par Francesco Coldesina ;
+  - [Frying pan](https://sketchfab.com/3d-models/d501c3ff798945cebee84d7944edb19d) par Virtual Museums of Małopolska, domaine public (CC0).
 - Moteur : three.js, Rapier, postprocessing, N8AO, Vite, TypeScript (licences dans `node_modules` après installation).
 
 ## Licence de Microsoft Rocketbox

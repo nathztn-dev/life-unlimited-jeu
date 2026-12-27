@@ -6,6 +6,8 @@ import { HAND, PEN, Surface, layout, write, type Zone } from '../ui/surface';
 import { Assiette, oublie, prepare, type NomPlat } from '../world/assiette';
 import type { Lamp } from '../render/lighting';
 import { Errand } from './errand';
+import type { Cuisine } from '../world/cuisine';
+import { ESPECES } from './peche';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), clamp = THREE.MathUtils.clamp, sm = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 type Mets = { id: string; plat?: NomPlat; nom: string; detail?: string; dit?: string; faim?: number; jus?: string; soif?: number };
@@ -17,7 +19,7 @@ const CARTE: { titre: string; mets: Mets[] }[] = [
 ];
 const METS = CARTE.flatMap((c) => c.mets), PLATEAU = 0.76;
 /** Ce que l'hôtel donne : tables, chaises, couverts à remplacer, chemin du serveur. */
-export type Salle = { chaises: { p: THREE.Vector3; face: number; pris: boolean }[]; serveur: () => Vacancier | null; ouvert: () => boolean; /** Cache ou remontre l'assiette et le verre du décor. */ couvert: (chaise: number, on: boolean) => void; /** Poste du serveur, allée, buffet (monde). */ poste: THREE.Vector3; allee: number; passe: number; buffet: THREE.Vector3; plats: THREE.Vector3; parent: THREE.Object3D };
+export type Salle = { /** La cuisine grille ce qu'on a pêché. */ cuisine: Cuisine; chaises: { p: THREE.Vector3; face: number; pris: boolean }[]; serveur: () => Vacancier | null; ouvert: () => boolean; /** Cache ou remontre l'assiette et le verre du décor. */ couvert: (chaise: number, on: boolean) => void; /** Poste du serveur, allée, buffet (monde). */ poste: THREE.Vector3; allee: number; passe: number; buffet: THREE.Vector3; plats: THREE.Vector3; parent: THREE.Object3D };
 type Pose = { p: THREE.Vector3; q: THREE.Quaternion };
 type Geste = 'table' | 'suit' | 'pique' | 'leve' | 'tient' | 'porte' | 'retour';
 
@@ -47,14 +49,18 @@ export class Repas {
   private oeil() { const c = this.s.chaises[this.i]; return c.p.clone().addScaledVector(this.f, 0.12).add(new V(0, 0.74 * this.g.player.char.look.height, 0)); }
   private couche(o: THREE.Object3D, p: THREE.Vector3, tour: number) { const f = this.f.applyAxisAngle(UP, tour); o.position.copy(p); o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.clone().cross(UP), f, UP)); }
 
+  /** Ta pêche, grillée ou en train de cuire : offerte. */
+  private get prises(): Mets[] { return this.s.cuisine.plats.filter((c) => !c.pris).slice(0, 3).map((c) => { const e = ESPECES[c.nom]; return { id: c.id, plat: e.plat, nom: e.cuit, detail: 'pêché par toi, offert', dit: `Et voilà ${e.le} que tu as pêché !`, faim: e.faim }; }); }
+  /** Tout ce qu'on peut commander, dans l'ordre du service. */ private get tout() { return [...CARTE[0].mets, ...this.prises, ...CARTE.slice(1).flatMap((c) => c.mets)]; }
+
   // ---------- La carte ----------
   private ecrit() {
     const s = this.carte, x = s.ctx, W = s.W, H = s.H, mid = (t: string, y: number, z: number, f: string, c: string) => write(x, t, W / 2 - layout(x, t, z, f).width / 2, y, z, f, c); s.zones = []; x.fillStyle = '#f8f3e6'; x.fillRect(0, 0, W, H); x.strokeStyle = '#2f7f8b'; x.lineWidth = 5; x.strokeRect(34, 34, W - 68, H - 68); x.lineWidth = 1.5; x.strokeRect(46, 46, W - 92, H - 92);
-    mid('Hôtel du Lagon', 150, 104, PEN, '#2f7f8b'); mid('compris dans ton séjour', 200, 36, HAND, '#8a7a5e'); let y = 268;
-    for (const c of CARTE) { write(x, c.titre, 92, y, 50, PEN, '#c0673f'); x.strokeStyle = '#d9c9ab'; x.beginPath(); x.moveTo(92 + layout(x, c.titre, 50, PEN).width + 18, y - 12); x.lineTo(W - 92, y - 12); x.stroke(); y += 24; for (const m of c.mets) { const h = m.detail ? 96 : 66, z: Zone = { x: 70, y, w: W - 140, h, id: m.id }; s.zones.push(z); x.strokeStyle = '#6f6350'; x.lineWidth = 3; x.strokeRect(98, y + 16, 34, 34); write(x, m.nom, 156, y + 50, 50, HAND, '#2b2620'); if (m.detail) write(x, m.detail, 156, y + 84, 32, HAND, '#8a7a5e'); if (this.choix.has(m.id)) { x.strokeStyle = '#1f4fa0'; x.lineWidth = 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(102, y + 32); x.lineTo(116, y + 47); x.lineTo(146, y + 5); x.stroke(); } y += h; } y += 46; }
+    mid('Hôtel du Lagon', 150, 104, PEN, '#2f7f8b'); mid('compris dans ton séjour', 200, 36, HAND, '#8a7a5e'); let y = 268; const P = this.prises, L = P.length ? [{ titre: 'Ta pêche du jour', mets: P }, ...CARTE] : CARTE, k = Math.min(1, 862 / L.reduce((a, c) => a + 70 + c.mets.reduce((b, m) => b + (m.detail ? 96 : 66), 0), 0));
+    for (const c of L) { write(x, c.titre, 92, y, 50 * k, PEN, '#c0673f'); x.strokeStyle = '#d9c9ab'; x.beginPath(); x.moveTo(92 + layout(x, c.titre, 50 * k, PEN).width + 18, y - 12 * k); x.lineTo(W - 92, y - 12 * k); x.stroke(); y += 24 * k; for (const m of c.mets) { const h = (m.detail ? 96 : 66) * k, z: Zone = { x: 70, y, w: W - 140, h, id: m.id }; s.zones.push(z); x.strokeStyle = '#6f6350'; x.lineWidth = 3; x.strokeRect(98, y + 16 * k, 34 * k, 34 * k); write(x, m.nom, 156, y + 50 * k, 50 * k, HAND, '#2b2620'); if (m.detail) write(x, m.detail, 156, y + 84 * k, 32 * k, HAND, '#8a7a5e'); if (this.choix.has(m.id)) { x.strokeStyle = '#1f4fa0'; x.lineWidth = 7; x.lineCap = 'round'; x.beginPath(); x.moveTo(102, y + 32 * k); x.lineTo(116, y + 47 * k); x.lineTo(98 + 48 * k, y + 5 * k); x.stroke(); } y += h; } y += 46 * k; }
     if (this.choix.size) { s.zones.push({ x: 230, y: H - 134, w: W - 460, h: 76, id: 'ok' }); x.fillStyle = '#2f7f8b'; x.beginPath(); x.roundRect(230, H - 134, W - 460, 76, 16); x.fill(); mid('C’est choisi !', H - 80, 52, HAND, '#fff'); } s.dirty();
   }
-  private lire() { const g = this.g; this.i = this.assis; if (this.i < 0) return; for (const m of METS) if (m.plat) void prepare(g.assets, m.plat).catch(() => {}); this.vue = 'carte'; this.ecrit(); this.prend(); g.sound.pick(); }
+  private lire() { const g = this.g; this.i = this.assis; if (this.i < 0) return; for (const m of this.tout) if (m.plat) void prepare(g.assets, m.plat).catch(() => {}); for (const m of this.prises) this.choix.add(m.id); this.vue = 'carte'; this.ecrit(); this.prend(); g.sound.pick(); }
   private attable() { this.vue = 'table'; this.geste = 'table'; this.prend(); }
 
   /** Vue à la première personne, assis à table. */
@@ -120,16 +126,16 @@ export class Repas {
 
   // ---------- Le service ----------
   private commande() {
-    const g = this.g, n = this.s.serveur(); if (!n || !this.s.ouvert()) { this.lache(); g.hud.toast('Il n’y a plus personne en salle.'); return; } const L = METS.filter((m) => this.choix.has(m.id)); this.boisson = L.find((m) => m.jus) ?? null; this.file = L.filter((m) => m.plat); this.choix.clear(); this.carte.leave(); this.carte.mesh.visible = false; this.etat = 'attend'; this.pause = 0.4; this.absent = 0; n.say(this.file.length > 1 ? 'Très bon choix ! Je t’apporte ça.' : 'C’est noté, j’arrive !'); this.fourchette.visible = true; this.attable();
+    const g = this.g, n = this.s.serveur(); if (!n || !this.s.ouvert()) { this.lache(); g.hud.toast('Il n’y a plus personne en salle.'); return; } const L = this.tout.filter((m) => this.choix.has(m.id)); for (const c of this.s.cuisine.plats) if (this.choix.has(c.id)) c.pris = true; this.boisson = L.find((m) => m.jus) ?? null; this.file = L.filter((m) => m.plat); this.choix.clear(); this.carte.leave(); this.carte.mesh.visible = false; this.etat = 'attend'; this.pause = 0.4; this.absent = 0; n.say(this.file.length > 1 ? 'Très bon choix ! Je t’apporte ça.' : 'C’est noté, j’arrive !'); this.fourchette.visible = true; this.attable();
   }
   /** « J'ai fini » : on enlève l'assiette, même entamée. */
   private debarrasse(dit: string) { if (this.run) return; this.etat = 'attend'; this.pause = 0.8; this.geste = 'table'; if (this.bouchee) this.avale(true); this.s.serveur()?.say(dit); }
   private async sert() {
-    const g = this.g, s = this.s, n = s.serveur(); if (this.charge || !n) return; const m = this.file.shift() ?? null, jus = this.boisson; this.boisson = null; if (!m && !jus && !this.plat) { this.fin(); return; } this.charge = true; let A: Assiette | null = null; try { if (m?.plat) A = await Assiette.sert(g.assets, m.plat); } catch (e) { console.warn(e); g.hud.toast('Ce plat n’est pas arrivé, essaie encore.'); } this.charge = false; if (this.i < 0 || this.etat !== 'attend') { A?.dispose(); return; }
+    const g = this.g, s = this.s, n = s.serveur(); if (this.charge || !n) return; const K = s.cuisine, peche = K.plats.find((c) => c.id === this.file[0]?.id); if (peche && !peche.pret) { this.pause = 0.6; return; } const m = this.file.shift() ?? null, jus = this.boisson; this.boisson = null; if (!m && !jus && !this.plat) { this.fin(); return; } this.charge = true; let A: Assiette | null = null; try { if (m?.plat) A = await Assiette.sert(g.assets, m.plat); } catch (e) { console.warn(e); g.hud.toast('Ce plat n’est pas arrivé, essaie encore.'); } this.charge = false; if (this.i < 0 || this.etat !== 'attend') { A?.dispose(); return; }
     const y = n.pos.y, P = (x: number, z: number) => new V(x, y, z), but = this.tab(0, -0.25), ch = s.chaises[this.i].p, x = ch.x + this.f.x * 0.5, cote = Math.sign(ch.z - s.allee), pres = P(x, s.allee + cote * 0.42), pl = new THREE.Group(), pt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.185, 0.012, 36), g.assets.plain('#4a3626', 0.45)), V2 = jus ? new Verre(g, jus.jus!) : null; pt.castShadow = true; pl.add(pt); pl.position.set(0, -50, 0);
     const pose = (o: THREE.Object3D, a: number, b: number) => { pl.add(o); o.position.set(a, 0.007, b); }; if (n.hidden) return;
     const E = (this.run = new Errand(n, [
-      { p: P(s.passe, s.allee) }, { p: s.buffet.clone().setY(y), look: s.plats, wait: A ? 1.7 : 1, hand: s.plats, do: () => { if (A) { pose(A.objet, jus ? -0.03 : 0, 0); A.objet.rotation.y = 0; } if (V2) { pose(V2.objet, A ? 0.14 : 0, A ? 0.09 : 0); this.porte = V2; } s.parent.add(pl); E.carry = pl; g.sound.tinte(0.5); } }, { p: P(s.passe, s.allee) }, { p: P(x, s.allee) },
+      { p: P(s.passe, s.allee) }, ...(peche ? [{ p: P(s.passe, K.passe.poste.z) }] : []), { p: (peche ? K.passe.poste : s.buffet).clone().setY(y), look: peche ? K.passe.plat : s.plats, wait: A ? 1.7 : 1, hand: peche ? K.passe.plat : s.plats, do: () => { if (peche) K.sort(peche.id); if (A) { pose(A.objet, jus ? -0.03 : 0, 0); A.objet.rotation.y = 0; } if (V2) { pose(V2.objet, A ? 0.14 : 0, A ? 0.09 : 0); this.porte = V2; } s.parent.add(pl); E.carry = pl; g.sound.tinte(0.5); } }, ...(peche ? [{ p: P(s.passe, K.passe.poste.z) }] : []), { p: P(s.passe, s.allee) }, { p: P(x, s.allee) },
       { p: pres, look: but, wait: 0.75, hand: but, do: () => { const vieux = this.plat; if (vieux) { pose(vieux.objet, 0, 0); this.plat = null; } if (A) { this.met(A, m!); } if (V2) { this.verre?.dispose(); this.porte = null; this.verre = V2; s.parent.add(V2.objet); V2.base.copy(this.tab(-0.24, -0.16, 0.001)); V2.pose(); g.sound.verre(); } n.say(A ? (m!.dit ?? 'Voilà !') + (this.file.length ? '' : ' Bon appétit !') : V2 ? 'Voilà, bien frais !' : 'C’était bon ?'); if (!A) { if (V2 && !vieux) this.etat = 'fini'; else this.pause = 1.4; } this.vieux = vieux; } },
       { p: P(x, s.allee) }, { p: P(s.passe, s.allee) }, { p: s.buffet.clone().setY(y), look: s.plats, wait: 0.6, hand: s.plats, do: () => { this.vieux?.dispose(); this.vieux = null; } }, { p: P(s.passe, s.allee) }, { p: s.poste.clone().setY(y) },
     ]));
@@ -138,7 +144,7 @@ export class Repas {
   private met(A: Assiette, m: Mets) { this.plat = A; this.mets = m; this.s.parent.add(A.objet); A.objet.position.copy(this.tab(0, -0.25, 0.001)); A.objet.rotation.y = this.s.chaises[this.i].face + Math.PI; this.s.couvert(this.i, false); this.etat = 'mange'; this.g.sound.thud(0.7); this.g.sound.tinte(0.4); }
   private fin() { this.etat = 'fini'; this.g.save(); }
   /** On remet la table comme avant. */
-  private range() { this.run?.stop(); this.run = null; this.plat?.dispose(); this.vieux?.dispose(); this.verre?.dispose(); this.porte?.dispose(); this.plat = this.vieux = this.verre = this.porte = null; this.fourchette.visible = this.carte.mesh.visible = false; if (this.i >= 0) this.s.couvert(this.i, true); this.i = -1; this.lampe.on = false; this.etat = 'rien'; this.file = []; this.boisson = null; this.absent = 0; this.pause = 0; this.spot.y = -50; }
+  private range() { this.run?.stop(); this.run = null; this.plat?.dispose(); this.vieux?.dispose(); this.verre?.dispose(); this.porte?.dispose(); this.plat = this.vieux = this.verre = this.porte = null; this.fourchette.visible = this.carte.mesh.visible = false; for (const m of this.file) { const c = this.s.cuisine.plats.find((q) => q.id === m.id); if (c) c.pris = false; } if (this.i >= 0) this.s.couvert(this.i, true); this.i = -1; this.lampe.on = false; this.etat = 'rien'; this.file = []; this.boisson = null; this.absent = 0; this.pause = 0; this.spot.y = -50; }
 
   update(dt: number) {
     if (this.run && !this.run.update(dt)) this.run = null; this.porte?.surPlateau(); const k = this.assis; this.mache += dt; if (this.vue !== 'non' && (k < 0 || !this.g.ile?.on)) this.lache();

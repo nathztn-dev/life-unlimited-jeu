@@ -9,11 +9,15 @@ type Recette = {
   /** Couleur de l'intérieur là où elle diffère du dessus : x, z, demi-axes, angle, couleur. */ chair?: [number, number, number, number, number, string][]; /** Couches vues sur la tranche : jusqu'à cette hauteur, cette couleur. */ couches?: [number, string][];
   /** Taille d'une bouchée et profondeur. */ rayon: number; prof: number; /** Couleur des stries (chair de poisson). */ stries?: string; /** Un tas de feuilles se resserre sur la fourchette. */ serre?: number; /** Feuilles : le dessous du morceau est un autre dessus, retourné. */ feuilles?: boolean; assiette: string; /** Posé sur une petite assiette à part : le fond est vide. */ socle?: boolean;
 };
+const POISSON: Recette = { fond: [[0, 0.006], [0.115, 0.006], [0.127, 0.0075], [0.139, 0.0115], [0.152, 0.0168], [0.163, 0.0212], [0.168, 0.0225]], ovale: 1 / 0.68, bord: 0.166, rayon: 0.0195, prof: 0.04, couches: [[9, '#f0e4cf']], stries: '#fffaf0', assiette: '#e9e4d8' }, GARNI: [number, number, number][] = [[0.045, 0.069, 0.03], [0.07, 0.062, 0.032], [0.09, 0.06, 0.02], [-0.062, 0.073, 0.016], [-0.085, 0.066, 0.016], [-0.04, 0.0765, 0.016]];
 const RECETTES: Record<string, Recette> = {
   salade: { fond: [[0, 0.009], [0.07, 0.01], [0.095, 0.017], [0.106, 0.024], [0.12, 0.031]], pente: [-0.004, 0.008], bord: 0.106, rayon: 0.024, prof: 0.03, serre: 0.62, feuilles: true, assiette: '#e6e1d8' },
   saumon: { fond: [[0, 0.007], [0.085, 0.007], [0.095, 0.011], [0.104, 0.015], [0.115, 0.022]], pente: [-0.017, 0.016], bord: 0.112, sauf: [[-0.052, 0.062, 0.04]], retire: (x, y, z) => (y > 0.0475 && z > 0.005 && z < 0.055 && x < 0.045) || (y + 0.017 * x - 0.016 * z < 0.0165 && Math.hypot(x, z) > 0.1235), chair: [[0.05, 0.05, 0.07, 0.036, 0.84, '#f3ab8e'], [0.026, -0.004, 0.036, 0.02, 0.5, '#f1e6a4']], rayon: 0.0215, prof: 0.026, stries: '#fbd9c6', assiette: '#39443f' },
   poulet: { fond: [[0, 0.004], [0.115, 0.006], [0.135, 0.012], [0.15, 0.02]], ovale: 1.85, bord: 0.14, sauf: [[-0.113, 0, 0.048]], chair: [[-0.026, -0.005, 0.034, 0.066, 0.12, '#ecd3b4'], [0.02, 0.06, 0.028, 0.028, 0, '#eee9b0']], rayon: 0.022, prof: 0.028, assiette: '#e4e1dc' },
   tarte: { fond: [[0, 0]], bord: 0.2, couches: [[0.014, '#c08a50'], [0.034, '#f6ead4'], [9, '#c2263a']], rayon: 0.0175, prof: 0.032, assiette: '#2f7480', socle: true },
+  // Poissons pêchés par le joueur, grillés : assiette ovale fabriquée par outils/modeles/plat_peche.mjs (même profil)
+  grille_long: { ...POISSON, sauf: [...GARNI, [-0.128, 0, 0.03]] }, grille_sar: { ...POISSON, sauf: [...GARNI, [-0.112, 0, 0.032]] }, grille_barbier: { ...POISSON, sauf: [...GARNI, [-0.112, 0, 0.032]] }, grille_bar: { ...POISSON, sauf: [...GARNI, [-0.12, 0.004, 0.036]] },
+  grille_thon: { ...POISSON, sauf: [[-0.1, 0, 0.034], [0.107, 0.01, 0.028]], couches: [[0.01, '#b98a62'], [0.026, '#e59a8c'], [9, '#b0815a']], stries: undefined, rayon: 0.02, prof: 0.032 },
 };
 export type NomPlat = keyof typeof RECETTES;
 const N = 144, clamp = THREE.MathUtils.clamp, lin = (t: number, a: number, b: number) => clamp((t - a) / (b - a), 0, 1);

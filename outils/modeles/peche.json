@@ -1,0 +1,11 @@
+[
+{"nom":"maquereau","src":"e4a92741","l":0.34,"axe":2,"tour":180,"centre":true,"tex":1024,"q":84,"rug":0.34,"decoupe":0.4},
+{"nom":"sar","src":"38b40ba4","l":0.3,"axe":2,"centre":true,"tri":9000,"lisse":true,"err":0.02,"deborde":true,"tex":1024,"q":84,"rug":0.36},
+{"nom":"barbier","src":"56a6ea7c","l":0.27,"axe":0,"tour":90,"sans":"Material.001","centre":true,"tri":60000,"tex":2048,"q":90,"rug":0.4},
+{"nom":"bar","src":"35be3af9","l":0.68,"axe":2,"centre":true,"tri":12000,"tex":1024,"q":84,"rug":0.36},
+{"nom":"thon","src":"9f13325c","l":0.98,"axe":0,"tour":90,"centre":true,"tex":1024,"q":84,"rug":0.28},
+{"nom":"seau","src":"186c3d06","h":0.34,"tri":6000,"tex":1024,"norm":true,"metal":0.5,"rug":0.5},
+{"nom":"poele","src":"d501c3ff","l":0.34,"axe":0,"tri":4000,"tex":512,"metal":0.7,"rug":0.45},
+{"nom":"fourneau","src":"9a4b89d7","h":1.02,"tri":14000,"tex":1024,"metal":0.4,"rug":0.4},
+{"nom":"saury","src":"0bde65b5","l":0.31,"axe":2,"centre":true,"tri":40000,"tex":1024,"q":90,"rug":0.4}
+]

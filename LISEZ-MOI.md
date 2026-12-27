@@ -67,6 +67,11 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
 
+## Nouveau dans la V1.14
+
+- Les maisons sont habitées : six personnes de plus vivent avec ceux qui étaient seuls (cuisine, repas, télé, douche, ménage).
+- Huit passants de plus dans les rues.
+
 ## Nouveau dans la V1.13
 
 - Les habitants font ce que tu demandes (par écrit, avec Entrée) : « donne-moi un chocolat », « file-moi ton pull », « suis-moi », « attends ici », « va-t'en », « emmène-moi à la boulangerie ». L'argent, seulement s'ils t'aiment bien.

@@ -1,7 +1,7 @@
 // Ce que disent les habitants. Trois façons de parler selon l'âge, et des phrases qui collent à la situation.
 // Dans les phrases : {g} = « gros », « frérot »… ; {p} = « mon garçon », « ma grande »… ; {e} = accord avec toi ; {n} = prénom de celui qui parle ; {o} = l'objet dont on parle.
 export type Reg = 'jeune' | 'courant' | 'ancien';
-const JEUNES = ['adam', 'chloe', 'fig1', 'fig2', 'fig3', 'fig4', 'fig5', 'jules', 'theo', 'lena', 'noah', 'sofia'], ANCIENS = ['monique', 'henri', 'victor', 'marc'];
+const JEUNES = ['adam', 'chloe', 'fig1', 'fig2', 'fig3', 'fig4', 'fig5', 'jules', 'theo', 'lena', 'noah', 'sofia', 'manon', 'hugo', 'yanis', 'ines2'], ANCIENS = ['colette', 'monique', 'henri', 'victor', 'marc'];
 export const reg = (id: string): Reg => (JEUNES.includes(id) ? 'jeune' : ANCIENS.includes(id) ? 'ancien' : 'courant');
 type T3 = Record<Reg, string[]>;
 

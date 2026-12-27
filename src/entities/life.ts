@@ -30,7 +30,7 @@ export class Life {
     this.n.char.mats.forEach((m) => this.g.light.bindInside(m, true)); if (teleport) this.update(0.016);
   }
   /** Interrompt tout et rend ce qui était occupé. */
-  stop() { this.gen?.return(); this.gen = null; this.reset(); this.release(); if (this.priv) { this.priv.busy = null; this.priv = null; } this.shut = null; this.hidden = this.asleep = false; this.posture = 'stand'; this.inside = false; this.chatWith = null; this.h.blankets.get(this.id)!.visible = false; this.n.char.mats.forEach((m) => this.g.light.bindInside(m, false)); }
+  stop() { this.gen?.return(); this.gen = null; this.reset(); this.release(); if (this.priv) { this.priv.busy = null; this.priv = null; } this.shut = null; this.hidden = this.asleep = false; this.posture = 'stand'; this.inside = false; this.chatWith = null; (this.h.blankets.get(this.id) ?? {} as { visible: boolean }).visible = false; this.n.char.mats.forEach((m) => this.g.light.bindInside(m, false)); }
   wants(place: string) { this.leaving = place; }
 
   // ---------- Emploi du temps ----------
@@ -81,7 +81,7 @@ export class Life {
   private release() { for (const k of this.held) if (this.h.taken.get(k) === this.id) this.h.taken.delete(k); this.held.clear(); }
   /** Réserve une place ; si elle est prise, attend un peu avec son téléphone. */
   private *reserve(key: string): Step<boolean> { if (this.take(key)) return true; this.doing = 'attend'; let ok = false; yield* this.hold(18, this.phonePose(), { anim: 'cell_phone_textmessage', until: () => (ok = this.take(key)) }); this.reset(); return ok; }
-  private spot(id: string): Spot | null { const s = this.h.spots.find((k) => k.id === id)!; return this.h.usable(s) ? s : null; }
+  private spot(id: string): Spot | null { const s = this.h.spots.find((k) => k.id === id)!; return s && this.h.usable(s) ? s : null; }
   /** Point dans le repère de la personne (droite, haut, devant) → monde. */
   private at(x: number, y: number, z: number) { const f = this.n.facing, s = this.n.char.look.height; return new THREE.Vector3(this.n.pos.x - Math.cos(f) * x + Math.sin(f) * z, this.y + y * s, this.n.pos.z + Math.sin(f) * x + Math.cos(f) * z); }
   private *hold(secs: number, pose: Pose | null = null, o: { anim?: string; until?: () => boolean; free?: boolean } = {}): Step {
@@ -200,7 +200,8 @@ export class Life {
     yield* this.unlock(); yield* this.teeth(); this.reset(); this.release(); yield* this.dress(this.g.clock.hour > 19.5 || this.g.clock.hour < 5 ? 'pyjama' : 'jour'); return true;
   }
   private *sleep(key: string): Step {
-    yield* this.dress('pyjama'); const s = this.spot('lit-' + this.id); if (!s) return yield* this.phone(20); this.doing = 'dormir'; const edge = this.spot('bord-' + this.id)!; if (!(yield* this.sit(edge))) return yield* this.phone(12); if (!this.instant) yield* this.hold(0.8); const B = this.h.blankets.get(this.id)!, n = this.n; this.posture = 'lie'; this.asleep = true; n.pos.copy(s.pos); n.facing = this.faceOf(s); this.instant = false; B.visible = true; B.rotation.y = B.userData.turn + s.on!.turned; this.lights(false, this.room); let z = 3;
+    yield* this.dress('pyjama'); const s = this.spot('lit-' + this.id); if (!s) { // pas de lit à lui dessiné ici : il part se coucher et ne reparaît qu'au réveil
+      this.doing = 'dormir'; this.hidden = this.asleep = true; try { yield* this.hold(99999, null, { until: () => this.slot().key !== key && this.slot().task !== 'dormir' || !!this.leaving }); } finally { this.hidden = this.asleep = false; } return; } this.doing = 'dormir'; const edge = this.spot('bord-' + this.id)!; if (!(yield* this.sit(edge))) return yield* this.phone(12); if (!this.instant) yield* this.hold(0.8); const B = this.h.blankets.get(this.id)!, n = this.n; this.posture = 'lie'; this.asleep = true; n.pos.copy(s.pos); n.facing = this.faceOf(s); this.instant = false; B.visible = true; B.rotation.y = B.userData.turn + s.on!.turned; this.lights(false, this.room); let z = 3;
     try { yield* this.hold(99999, (_, dt) => { this.n.char.speed(0.6); if ((z -= dt) < 0) { z = 4.5; this.g.sound.snore(this.h.heard(n.pos) * (this.h.roomOf(this.g.player.pos)?.name === this.room ? 1 : 0.3)); } }, { until: () => this.slot().key !== key && this.slot().task !== 'dormir' || !!this.leaving || !this.h.usable(s) }); }
     finally { B.visible = false; this.asleep = false; this.posture = 'sit'; this.anim = 'sit_chair_idle_neutral_01'; n.pos.copy(edge.pos).y -= 0.47; n.facing = this.faceOf(edge); }
     yield* this.hold(1.4); yield* this.stand(edge);

@@ -109,6 +109,7 @@ Testé sur la 1.18.0 (navigateur sans écran) : deux-pièces debout, marche, cou
 Pas vérifié sur la 1.18.0 : le ton « plus cash » avec la vraie IA (code `serveur/worker.js` à recoller par le joueur dans Cloudflare) ; combien de messages tient le quota.
 
 Pas encore publié (après la 1.18.0) : la rencontre avec Léna ou Noah. Testé (navigateur sans écran, joueur déplacé par programme) : abordage, refus puis nouvel essai le lendemain, discussion, marche jusqu'au parc avec Léna, message, sauvegarde ; Noah jusqu'au départ, abandon si l'on s'éloigne. Pas vérifié : jouée pour de vrai, trajet vers la fontaine, reprise d'une partie.
+Pas encore publié non plus : âges adultes (élèves de 19 ans en cours pour adultes, Léna et Noah 20 ans) et début du couple. Testé avec Léna (navigateur sans écran) : refus avant la rencontre, demande, mots doux, câlin, bisou, message du matin, ruptures, écriture dans la sauvegarde. Pas vérifié : avec Noah, assis ou dans une maison, reprise d'une partie en couple.
 
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
@@ -153,6 +154,7 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 
 ## Repères dans le code
 
+- `src/systems/couple.ts` : le couple avec Léna ou Noah (`g.couple`, `data.avec`) : demande, mots doux, câlin, bisou, message du matin, rupture ; refus de tout ce qui est sexuel, avec tous les habitants (`interdit`). Les réponses d'amour sont écrites, l'IA n'est pas prévenue du couple. Essai : `outils/exemples/couple.cjs`.
 - `src/systems/rencontre.ts` : la rencontre avec Léna ou Noah (`g.rencontre`, `TEXTES`, `etape` 0 à 4, `lance(npc)` pour essayer). Essai : `outils/exemples/rencontre.cjs`.
 
 - `src/systems/mission.ts` : la grande mission (`g.mission`, `data.etape` 0 à 8, `BUTS`, `INDICES`).

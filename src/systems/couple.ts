@@ -5,7 +5,7 @@ import type { Game } from '../game';
 
 export type Histoire = { /** Avec qui (id), ou null. */ avec: string | null; /** Jour du début. */ depuis: number };
 const QUI = ['lena', 'noah'], pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
-const SEXUEL = / (sexe|sexuel|sexuelle|coucher? avec (moi|toi)|couche avec|faire l amour|fais moi l amour|baise|(te|me) baiser|niquer?|nue?s?|a poil|deshabille|seins?|nichons?|bite|penis|fesses|strip tease|striptease|porno?|orgasme|sodomi\w*|suce) /;
+const SEXUEL = / (sexe|sexuel|sexuelle|coucher? avec (moi|toi)|couche avec|faire l amour|(fait|faisons|fais moi) l amour|baise|(te|me) baiser|niquer?|nue?s?|a poil|deshabille|seins?|nichons?|bite|penis|fesses|strip tease|striptease|porno?|orgasme|sodomi\w*|suce) /;
 const ROMPRE = / (je te quitte|c est fini (entre nous|nous deux)|je veux rompre|on (se separe|rompt)|on arrete (nous deux|d etre ensemble)|je romps) /;
 const CALIN = / (calin|calins|serre moi|prends moi dans tes bras|dans tes bras|dans mes bras) /, BISOU = / (bisous?|embrasse( moi)?|t embrasser|un baiser) /;
 const DEMANDE = / (sors avec moi|sortir avec (moi|toi)|etre (ma|mon) (copine|copain|petite amie|petit ami|meuf|mec)|en couple|tu veux sortir|sortir ensemble|on sort ensemble) /, MARIAGE = / (epouse moi|marie moi|on se marie|m epouser|te marier) /;
@@ -58,9 +58,10 @@ export class Couple {
   /** Ils se rapprochent et se prennent dans les bras. Faux si ce n'est pas possible maintenant. */
   private enlace(n: Npc, bisou: boolean): boolean {
     const g = this.g, P = g.player; if (P.state !== 'free' || P.ride || P.held || P.gestures || this.geste) return false; const debout = n.act === 'sit' || !!n.life?.inside; if (debout && !n.order) n.commande('attend');
-    const f = new THREE.Vector3(P.pos.x - n.pos.x, 0, P.pos.z - n.pos.z); if (f.lengthSq() < 0.01) f.set(Math.sin(n.facing), 0, Math.cos(n.facing)); f.normalize(); const cap = Math.atan2(f.x, f.z), e = bisou ? 0.34 : 0.38;
+    const f = new THREE.Vector3(P.pos.x - n.pos.x, 0, P.pos.z - n.pos.z); if (f.lengthSq() < 0.01) f.set(Math.sin(n.facing), 0, Math.cos(n.facing)); f.normalize(); const cap = Math.atan2(f.x, f.z), e = bisou ? 0.27 : 0.29; n.col.setEnabled(false); // sinon les deux corps se repoussent
+   
     P.warp(new THREE.Vector3(n.pos.x + f.x * e, P.pos.y, n.pos.z + f.z * e), cap + Math.PI); n.facing = cap; this.geste = { n, t: bisou ? 2.2 : 3.4, bisou, debout };
-    P.gestures = () => { const [r, l] = this.mains(P.pos, P.facing, n.pos, bisou); P.char.reach.r = r; P.char.reach.l = l; }; return true;
+    P.gestures = () => { const [r, l] = this.mains(P.pos, P.facing, n.pos, bisou); P.char.reach.r = r; P.char.reach.l = l; P.char.lookAt = n.char.headPos(); }; return true;
   }
   /** Où vont les mains : dans le dos de l'autre, ou sur ses épaules pour un bisou. */
   private mains(moi: THREE.Vector3, cap: number, lui: THREE.Vector3, bisou: boolean) { const f = new THREE.Vector3(Math.sin(cap), 0, Math.cos(cap)), d = new THREE.Vector3(-f.z, 0, f.x), av = bisou ? 0.02 : 0.15; return [1, -1].map((s) => new THREE.Vector3(lui.x, moi.y + (bisou ? 1.4 : s > 0 ? 1.32 : 1.14), lui.z).addScaledVector(f, av).addScaledVector(d, s * (bisou ? 0.19 : 0.09))); }
@@ -69,7 +70,7 @@ export class Couple {
     const g = this.g, q = this.geste;
     if (q) {
       const { n } = q, P = g.player; q.t -= dt; n.greet = Math.max(n.greet, 1); n.pause = Math.max(n.pause, 1); n.gestT = 0; const [r, l] = this.mains(n.pos, n.facing, P.pos, q.bisou); n.char.reach.r = r; n.char.reach.l = l;
-      if (q.t <= 0 || n.hidden || P.state !== 'free' || n.pos.distanceTo(P.pos) > 1.2) { this.geste = null; P.gestures = null; for (const c of [P.char, n.char]) c.reach.r = c.reach.l = null; if (q.debout) n.libere(); if (P.state === 'free' && n.pos.distanceTo(P.pos) < 0.6) P.warp(P.pos.clone().add(new THREE.Vector3(Math.sin(n.facing) * 0.45, 0, Math.cos(n.facing) * 0.45)), P.facing); }
+      if (q.t <= 0 || n.hidden || P.state !== 'free' || n.pos.distanceTo(P.pos) > 1.2) { this.geste = null; P.gestures = null; P.char.lookAt = null; for (const c of [P.char, n.char]) c.reach.r = c.reach.l = null; if (q.debout) n.libere(); if (P.state === 'free' && n.pos.distanceTo(P.pos) < 0.6) P.warp(P.pos.clone().add(new THREE.Vector3(Math.sin(n.facing) * 0.45, 0, Math.cos(n.facing) * 0.45)), P.facing); n.col.setEnabled(!n.hidden); }
     }
     if (!this.data.avec || (this.tic -= dt) > 0) return; this.tic = 3; const n = g.npcs.get(this.data.avec); if (!n || g.look.avatar === n.p.look.avatar) return;
     if (n.mem.relation < -5) { this.fin(); g.tel.recoit(n.p.id, 'J’en peux plus de la façon dont tu me parles. C’est fini entre nous.'); return; }

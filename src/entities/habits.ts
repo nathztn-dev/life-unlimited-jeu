@@ -19,6 +19,8 @@ export type Habit = {
   plage?: boolean;
   /** Fichiers d'une autre pièce à réutiliser (modèle 3D et masque du corps). */
   modele?: string;
+  /** Deux-pièces assemblé : la brassière de sport et une culotte taillée dans un une-pièce, d'une seule couleur. */
+  compose?: string;
   /** Deux-pièces : bande de hauteur (mètres) laissée libre au milieu. */
   ventre?: [number, number];
   /** Peau, pas un vêtement : ni vendu, ni proposé dans l'armoire. */
@@ -44,6 +46,7 @@ export const HABITS: Habit[] = [
   { id: 'f_maillot_rouge', nom: 'Une-pièce rouge', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62 }, { id: 'f_maillot_anneau', nom: 'Une-pièce rouge à anneau', slot: 'haut', prix: 45, entier: true, bain: true, plage: true, rugosite: 0.62 },
   { id: 'f_maillot_noir', nom: 'Une-pièce noir', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62 }, { id: 'f_maillot_rayures', nom: 'Une-pièce à rayures', slot: 'haut', prix: 42, entier: true, bain: true, plage: true, rugosite: 0.62 },
   { id: 'f_maillot_leopard', nom: 'Une-pièce léopard', slot: 'haut', prix: 45, entier: true, bain: true, plage: true, rugosite: 0.62 }, 
+  { id: 'f_deux_marine', nom: 'Deux-pièces marine', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.7, compose: '#1d2750' },
   { id: 'f_deux_noir', nom: 'Deux-pièces sport noir', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_noir', ventre: [1.015, 1.15] }, { id: 'f_deux_rouge', nom: 'Deux-pièces sport rouge', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_rouge', ventre: [1.015, 1.15] },
   { id: 'f_deux_rayures', nom: 'Deux-pièces sport à rayures', slot: 'haut', prix: 42, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_rayures', ventre: [1.015, 1.15] },
   { id: 'f_pieds', nom: 'Pieds nus', slot: 'pieds', prix: 0, peau: true, leve: -0.017, rugosite: 0.68 },
@@ -68,12 +71,14 @@ export function valide(avatar: string, t?: Tenue | null): Tenue | null {
 }
 
 export type Part = { id: string; nom: string; geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; names: string[]; inverses: THREE.Matrix4[]; y0: number; y1: number };
-export type Piece = { parts: Part[]; corps: HTMLImageElement };
+export type Piece = { parts: Part[]; corps: HTMLImageElement; culotte?: { teinte: string; /** Une pièce dont on connaît la hauteur en mètres. */ repere: Part } };
 const cache = new Map<string, Promise<Piece>>(), peaux = new Map<string, Promise<THREE.Texture>>();
 const image = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Image introuvable : ' + src)); i.src = src; });
 
 export function piece(assets: Assets, id: string) {
   let p = cache.get(id);
+  const teinte = habit(id)?.compose;
+  if (!p && teinte) { p = assemble(assets, id, teinte); cache.set(id, p); p.catch(() => cache.delete(id)); }
   if (!p) {
     const src = habit(id)?.modele ?? id;
     p = Promise.all([assets.glb(`models/habits/${src}.glb`), image(`models/habits/${src}_corps.webp`)]).then(([g, corps]) => {
@@ -88,6 +93,12 @@ export function piece(assets: Assets, id: string) {
     cache.set(id, p); p.catch(() => cache.delete(id));
   }
   return p;
+}
+/** La brassière passée dans la couleur voulue. La culotte, elle, est dessinée sur le corps (voir character.ts) : rien ne dépasse, et elle suit les jambes. */
+async function assemble(assets: Assets, id: string, teinte: string): Promise<Piece> {
+  const [haut, repere] = await Promise.all([piece(assets, 'f_brassiere'), piece(assets, 'f_maillot_noir')]);
+  const parts = haut.parts.filter((q) => q.nom !== 'logo').map((q) => { const mat = q.mat.clone(); mat.map = null; mat.color.set(teinte); mat.roughness = habit(id)!.rugosite!; return { ...q, id, nom: 'maillot', mat }; });
+  return { parts, corps: haut.corps, culotte: { teinte, repere: repere.parts[0] } };
 }
 /** Peau à la place de l'ancienne tenue (encolures, dos, bretelles). */
 export function peau(sexe: string) {

@@ -7,6 +7,7 @@ import type { Npc } from '../entities/npc';
 import type { Game } from '../game';
 import { NOMS } from './meteo';
 import { Demandes } from './demandes';
+import { Ia } from './ia';
 
 const JEUNES_ELEVES = ['adam', 'chloe', 'fig1', 'fig2', 'fig3', 'fig4', 'fig5', 'theo', 'sofia'];
 const LIEUX: [RegExp, string, string][] = [
@@ -18,10 +19,13 @@ const CONSEILS: [RegExp, string][] = [
   [/math/, 'En maths, refais les exemples du cours sans regarder, puis vérifie. C’est là que ça rentre.'], [/francais/, 'En français, cite toujours le texte et dis quel effet ça produit.'], [/histoire|geo/, 'En histoire, fais une frise avec cinq dates, pas plus, et raconte-la à voix haute.'], [/svt/, 'En SVT, un schéma vaut dix lignes. Refais-le de mémoire.'], [/ses/, 'En SES, apprends les définitions et trouve un exemple pour chacune.'], [/anglais/, 'En anglais, dix mots par jour, à voix haute. Pas cent la veille.'], [/physique|chimie/, 'En physique-chimie, écris toujours la formule et les unités avant de calculer.'], [/./, 'Relis le soir même, puis deux jours après. Et dors, ça compte.'],
 ];
 
+/** Ici, c'est toujours le jeu qui répond : une vraie action, ou une information exacte. Pour le reste, l'IA prend la parole si elle est branchée. */
+const DU_JEU: Intent[] = ['partir', 'suivre', 'attendre', 'mener', 'ou_qui', 'lieu', 'cours', 'note', 'prix', 'heure', 'jour', 'meteo', 'argent', 'donner', 'travail', 'invite', 'aeroport_q', 'drague', 'couple', 'bye'];
+
 export class Chat {
-  readonly demandes: Demandes; ouvert: Npc | null = null; private el: HTMLElement | null = null; private champ!: HTMLInputElement; private fil!: HTMLElement;
+  readonly ia: Ia; /** La réponse trouvée peut être remplacée par celle de l'IA. */ private libre = false; private tour = 0; readonly demandes: Demandes; ouvert: Npc | null = null; private el: HTMLElement | null = null; private champ!: HTMLInputElement; private fil!: HTMLElement;
   private dernier = new Map<string, number>(); private insultes = new Map<string, { n: number; t: number }>(); private rien = 0;
-  constructor(private g: Game) { this.demandes = new Demandes(g); }
+  constructor(private g: Game) { this.demandes = new Demandes(g); this.ia = new Ia(g); }
 
   /** L'habitant à qui l'on peut écrire : le plus proche, visible et réveillé. */
   get proche(): Npc | null {
@@ -31,7 +35,7 @@ export class Chat {
 
   ouvre(n: Npc) {
     this.ferme(); this.ouvert = n; const g = this.g; g.input.down.clear();
-    const d = document.createElement('div'); d.className = 'chat'; d.innerHTML = '<div class="fil"></div><input type="text" maxlength="120" autocomplete="off" spellcheck="false"><small>Entrée : envoyer · Échap ou Entrée à vide : fermer</small>'; g.hud.root.append(d); this.el = d;
+    const d = document.createElement('div'); d.className = 'chat'; d.innerHTML = '<div class="fil"></div><input type="text" maxlength="120" autocomplete="off" spellcheck="false"><small>Entrée : envoyer · Échap ou Entrée à vide : fermer' + (this.ia.url ? '<br>Une IA répond : n’écris pas de vraies infos personnelles.' : '') + '</small>'; g.hud.root.append(d); this.el = d;
     this.fil = d.querySelector('.fil')!; this.champ = d.querySelector('input')!; this.champ.placeholder = `Écris à ${n.mem.talks ? n.p.name : 'cette personne'}…`;
     this.champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { this.ferme(); return; } if (e.key !== 'Enter') return; e.preventDefault(); const t = this.champ.value.trim(); if (!t) { this.ferme(); return; } this.champ.value = ''; this.envoie(t); });
     this.champ.addEventListener('keyup', (e) => e.stopPropagation()); this.tient(n, 8); this.champ.focus(); setTimeout(() => this.champ.focus(), 30);
@@ -46,12 +50,23 @@ export class Chat {
     this.tient(n, 1); if (G.input.hit('Mouse0')) this.champ.focus(); if (G.input.hitRaw('Escape')) this.ferme();
   }
 
-  private ligne(qui: string, t: string, moi = false) { const l = document.createElement('p'); if (moi) l.className = 'moi'; const b = document.createElement('b'); b.textContent = qui + ' '; l.append(b, t); this.fil.append(l); while (this.fil.children.length > 6) this.fil.firstChild!.remove(); }
+  private ligne(qui: string, t: string, moi = false) { const l = document.createElement('p'); if (moi) l.className = 'moi'; const b = document.createElement('b'); b.textContent = qui + ' '; l.append(b, t); this.fil.append(l); while (this.fil.children.length > 6) this.fil.firstChild!.remove(); return l; }
 
   envoie(texte: string) {
     const n = this.ouvert; if (!n) return; this.ligne('Toi', texte, true);
-    const L = this.reponse(n, texte); this.tient(n, 6); if (n.act !== 'sit') n.gestT = 2.5; n.dis([...L], 6); for (const t of L) this.ligne(n.p.name, this.g.hud.mots(t));
+    this.libre = false; const L = this.reponse(n, texte), tour = ++this.tour;
+    if (!this.libre || !this.ia.active) { this.repond(n, texte, L); }
+    else {
+      const att = this.ligne(n.p.name, '…'); this.tient(n, 13);
+      void this.ia.demande(n, texte).then((R) => { att.remove(); if (n.hidden || n.pos.distanceTo(this.g.player.pos) > 6) return; this.repond(n, texte, R ?? L, tour !== this.tour); });
+    }
     const g = this.g, m = n.mem; if (g.clock.minutes - m.lastTalk > 45 && !m.stole.length && m.relation > -25) { m.lastTalk = g.clock.minutes; n.feel(4); g.needs.add('social', 12); } m.talks++;
+  }
+
+  /** Il parle (bulle et fil). `tard` : tu as déjà écrit autre chose, on n'écrit que dans le fil. */
+  private repond(n: Npc, texte: string, L: string[], tard = false) {
+    this.ia.retient(n, texte, L.join(' ')); if (!tard) { this.tient(n, 6); if (n.act !== 'sit') n.gestT = 2.5; n.dis([...L], 6); }
+    if (this.ouvert === n) for (const t of L) this.ligne(n.p.name, this.g.hud.mots(t));
   }
 
   private une(n: Npc, L: string[]) {
@@ -71,12 +86,12 @@ export class Chat {
     const vexe = this.insultes.get(id); if (vexe && g.clock.minutes - vexe.t > 600) this.insultes.delete(id);
     if (k === 'insulte' || k === 'menace') {
       const v = this.insultes.get(id) ?? { n: 0, t: 0 }; v.n++; v.t = g.clock.minutes; this.insultes.set(id, v); n.feel(k === 'menace' ? -18 : -9);
-      if (v.n > 3) return [this.dit(n, 'saoule')]; if (k === 'menace' && v.n > 1) n.anger = 4; return [this.dit(n, k)];
+      if (v.n > 3) return [this.dit(n, 'saoule')]; if (k === 'menace' && v.n > 1) n.anger = 4; this.libre = k === 'insulte' && !m.stole.length; return [this.dit(n, k)];
     }
     if (k === 'excuse') { if (m.stole.length) return [this.dit(n, 'fachee')]; if (this.neuf(n, 'pardon')) { n.feel(8); this.insultes.delete(id); } return [this.dit(n, 'excuse')]; }
     if ((this.insultes.get(id)?.n ?? 0) > 3) return [this.dit(n, 'saoule')];
     if (m.stole.length) return [g.parole.dit(n, 'vole')]; if (m.relation < -25) return [g.parole.dit(n, 'froid')];
-    const out: string[] = []; if (salue) out.push(this.dit(n, 'salut'));
+    this.libre = !k || !DU_JEU.includes(k); const out: string[] = []; if (salue) out.push(this.dit(n, 'salut'));
     out.push(...this.corps(n, k, s, R)); return out;
   }
 

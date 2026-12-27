@@ -4,7 +4,7 @@ const MODELES = ['@cf/google/gemma-4-26b-a4b-it', '@cf/mistralai/mistral-small-3
 const ORIGINES = [/^https:\/\/nathztn-dev\.github\.io$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const c = (v, n) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').slice(0, n);
 
-const VILLE = `La ville : la rue des Tilleuls, un parc, la place du Marché avec sa fontaine, la boulangerie La Mie Dorée (tenue par Linh), la supérette (Omar), le restaurant Le Tilleul (Élise), la boutique Fil & Coton (Nora), l'École des Tilleuls, une navette pour l'aéroport. En avion, on va sur une petite île avec plage, hôtel, jet-ski, sous-marin et pêche.`;
+const VILLE = `La ville : la rue des Tilleuls, un parc, la place du Marché avec sa fontaine, la boulangerie La Mie Dorée (tenue par Linh), la supérette (Omar), le restaurant Le Tilleul (Élise), la boutique Fil & Coton (Nora), l'École des Tilleuls (un cours pour adultes qui reprennent leur seconde), une navette pour l'aéroport. En avion, on va sur une petite île avec plage, hôtel, jet-ski, sous-marin et pêche. Les habitants sont tous majeurs.`;
 const REGLES = `Règles :
 - Réponds toujours en français, à l'oral, en 1 ou 2 phrases courtes (30 mots au plus). Pas d'emoji, pas d'astérisques, pas de didascalies, pas ton nom devant.
 - Réponds d'abord, clairement, à la question posée : un vrai oui ou non, un vrai choix, un vrai avis, une vraie anecdote de ta vie de personnage. Jamais « on change de sujet », jamais « quelle drôle de question », jamais une question à la place d'une réponse.

@@ -1,5 +1,5 @@
 import { PLUS } from './lessons2';
-// Les cours de seconde : ce que dit le prof, ce qu'il écrit au tableau, sa question à la classe et le contrôle.
+// Les cours de seconde, suivis ici par des adultes (19 ans) qui la reprennent : ce que dit le prof, ce qu'il écrit au tableau, sa question à la classe et le contrôle.
 // Pour ajouter un cours : copie un bloc. Dans le contrôle, la bonne réponse est toujours la première (le jeu mélange).
 export type Matiere = 'maths' | 'francais' | 'histoire' | 'svt' | 'ses' | 'anglais' | 'pc';
 export const MATIERES: Record<Matiere, { nom: string; prof: string; salle: 'ecole' | 'sciences'; couleur: string }> = {

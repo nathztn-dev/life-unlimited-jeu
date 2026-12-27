@@ -14,13 +14,15 @@ const LIEUX: [RegExp, string, string][] = [
   [/boulang|pain/, 'boulangerie', 'La boulangerie, La Mie Dorée, sur la place'], [/superette|supermarche|courses|magasin|epicerie/, 'superette', 'La supérette du Marché, sur la place'], [/restaurant|resto|manger/, 'restaurant', 'Le Tilleul, le restaurant de la place'], [/vetement|habits|boutique|fil/, 'mode', 'Fil & Coton, sur la place'],
   [/ecole|lycee|college|classe/, 'ecole', 'L’École des Tilleuls'], [/colis|consigne|livraison/, 'consigne', 'La consigne à colis, au milieu de la place'], [/parc/, 'parc', 'Le parc'], [/chez moi|maison/, 'maison', 'Ta maison'], [/aeroport|navette|avion|plage|mer\b/, 'aeroport', 'La navette pour l’aéroport, en face de ton jardin'], [/place|fontaine/, 'consigne', 'La place du Marché'],
 ];
+const REDOUBLE = 'Dix-neuf ans, comme toi. J’ai raté ma seconde à l’époque, alors je la refais au cours pour adultes.';
+const AGES: Record<string, string> = { ...Object.fromEntries(['adam', 'chloe', 'fig1', 'fig2', 'fig3', 'fig4', 'fig5'].map((i) => [i, REDOUBLE])), lena: 'Vingt ans. Et je dors comme si j’en avais quatre-vingts.', noah: 'Vingt ans tout rond.' };
 const PROFS: Record<string, string> = { paul: 'les maths', helene: 'le français et l’anglais', marc: 'l’histoire et les SES', ines: 'la SVT et la physique' };
 const CONSEILS: [RegExp, string][] = [
   [/math/, 'En maths, refais les exemples du cours sans regarder, puis vérifie. C’est là que ça rentre.'], [/francais/, 'En français, cite toujours le texte et dis quel effet ça produit.'], [/histoire|geo/, 'En histoire, fais une frise avec cinq dates, pas plus, et raconte-la à voix haute.'], [/svt/, 'En SVT, un schéma vaut dix lignes. Refais-le de mémoire.'], [/ses/, 'En SES, apprends les définitions et trouve un exemple pour chacune.'], [/anglais/, 'En anglais, dix mots par jour, à voix haute. Pas cent la veille.'], [/physique|chimie/, 'En physique-chimie, écris toujours la formule et les unités avant de calculer.'], [/./, 'Relis le soir même, puis deux jours après. Et dors, ça compte.'],
 ];
 
 /** Ici, c'est toujours le jeu qui répond : une vraie action, ou une information exacte. Pour le reste, l'IA prend la parole si elle est branchée. */
-const DU_JEU: Intent[] = ['partir', 'suivre', 'attendre', 'mener', 'ou_qui', 'lieu', 'cours', 'note', 'prix', 'heure', 'jour', 'meteo', 'argent', 'donner', 'travail', 'invite', 'aeroport_q', 'drague', 'couple', 'bye'];
+const DU_JEU: Intent[] = ['partir', 'suivre', 'attendre', 'mener', 'ou_qui', 'lieu', 'cours', 'note', 'prix', 'heure', 'jour', 'meteo', 'argent', 'donner', 'travail', 'invite', 'aeroport_q', 'age', 'drague', 'couple', 'bye'];
 
 export class Chat {
   readonly ia: Ia; /** La réponse trouvée peut être remplacée par celle de l'IA. */ private libre = false; private tour = 0; readonly demandes: Demandes; ouvert: Npc | null = null; private el: HTMLElement | null = null; private champ!: HTMLInputElement; private fil!: HTMLElement;
@@ -81,6 +83,7 @@ export class Chat {
   reponse(n: Npc, texte: string): string[] {
     const g = this.g, s = simplifie(texte), id = n.p.id, R = reg(id), m = n.mem, trouve = MOTIFS.filter(([, r]) => r.test(s)).map(([i]) => i);
     let k: Intent | undefined = trouve[0]; const salue = trouve.includes('salut') && k !== 'salut';
+    const stop = g.couple.interdit(n, s); if (stop) return stop;
     const prof = g.school.reply(n); if (prof && k !== 'insulte' && k !== 'menace') return ['Chut, on est en cours. On en parle après.'];
     if (g.mission.data.etape === 1 && /\b(caisse|fete|vol|voleur|indice|dario|vu quelque)/.test(s)) return [g.mission.indice(n) ?? 'La caisse ? J’ai rien vu, désolé.'];
     const vexe = this.insultes.get(id); if (vexe && g.clock.minutes - vexe.t > 600) this.insultes.delete(id);
@@ -91,7 +94,7 @@ export class Chat {
     if (k === 'excuse') { if (m.stole.length) return [this.dit(n, 'fachee')]; if (this.neuf(n, 'pardon')) { n.feel(8); this.insultes.delete(id); } return [this.dit(n, 'excuse')]; }
     if ((this.insultes.get(id)?.n ?? 0) > 3) return [this.dit(n, 'saoule')];
     if (m.stole.length) return [g.parole.dit(n, 'vole')]; if (m.relation < -25) return [g.parole.dit(n, 'froid')];
-    const renc = g.rencontre.repond(n, texte, s); if (renc) return [...renc];
+    const renc = g.rencontre.repond(n, texte, s); if (renc) return [...renc]; const amour = g.couple.repond(n, s); if (amour) return amour;
     this.libre = !k || !DU_JEU.includes(k); const out: string[] = []; if (salue) out.push(this.dit(n, 'salut'));
     out.push(...this.corps(n, k, s, R)); return out;
   }
@@ -103,6 +106,7 @@ export class Chat {
     const g = this.g, id = n.p.id, m = n.mem, jeune = R === 'jeune', tu = (a: string, b: string) => (jeune ? a : b), D = this.demandes;
     if (!k) { this.rien++; const L = [this.dit(n, 'rien')]; if (this.rien % 2 === 0) L.push(tu('Demande-moi où est un truc, ce que je fais, la météo…', 'Demandez-moi un chemin, mon métier, le temps qu’il fait…')); return L; }
     switch (k) {
+      case 'age': { const a = AGES[id]; if (a) return [a]; return [this.dit(n, 'age')]; }
       case 'nom': return [tu(`Moi c’est ${n.p.name}, et toi ?`, `Je m’appelle ${n.p.name}. Enchanté${this.g.parole.qui(n).femme ? 'e' : ''}.`)];
       case 'metier': return [n.p.bio];
       case 'habite': return [n.life ? tu('J’habite dans le quartier. Si on s’entend bien, tu passeras.', 'J’habite dans le quartier. La porte est ouverte aux gens sympas.') : 'Pas très loin. Je viens ici tous les jours.'];

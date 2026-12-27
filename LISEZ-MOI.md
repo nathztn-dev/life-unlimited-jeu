@@ -142,7 +142,7 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Chaque maison a maintenant son propre plan. Celles de Karim et Léna et d'Henri ont un étage.
 - Deux nouvelles maisons et deux résidences avec cage d’escalier. Dix-sept nouveaux personnages, dont les profs, les élèves de ta classe et les vendeurs.
 - La supérette, la boulangerie, la boutique de vêtements, le restaurant et l'école se visitent. Les habitants y travaillent.
-- L'école : maths, français, histoire, SVT, SES et anglais, niveau seconde. Le prof écrit au tableau, pose une question à la classe, puis donne un contrôle noté.
+- L'école : maths, français, histoire, SVT, SES et anglais, niveau seconde, dans un cours pour adultes (tout le monde a 19 ans ou plus). Le prof écrit au tableau, pose une question à la classe, puis donne un contrôle noté.
 - L'argent sert enfin : courses à la supérette, croissants à la boulangerie, vêtements à essayer en cabine, repas servi à table au restaurant.
 - Trois métiers, avec de vrais gestes : boulanger, caissier et livreur.
 - L'agenda, sur le bureau de ta chambre : emploi du temps, notes, paies et dettes.

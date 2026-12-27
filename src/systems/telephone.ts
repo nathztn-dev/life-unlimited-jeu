@@ -95,20 +95,21 @@ export class Telephone {
       default: return ['', []];
     }
   }
-  private lien(n: Npc) { const r = n.mem.relation; return n.mem.stole.length ? 'Fâché·e : tu lui as pris quelque chose' : r < -20 ? 'Ne t’aime pas trop' : r < 12 ? 'Connaissance' : r < 40 ? 'Bon contact' : r < 70 ? 'Ami·e' : 'Meilleur·e ami·e'; }
+  private lien(n: Npc) { const r = n.mem.relation; return this.g.couple.est(n.p.id) ? 'En couple avec toi' : n.mem.stole.length ? 'Fâché·e : tu lui as pris quelque chose' : r < -20 ? 'Ne t’aime pas trop' : r < 12 ? 'Connaissance' : r < 40 ? 'Bon contact' : r < 70 ? 'Ami·e' : 'Meilleur·e ami·e'; }
   private connu(n: Npc) { return n.mem.talks > 0 || n.p.id === 'karim'; }
   private gps(id: string) { const g = this.g, r = g.carte.reperes().find((k) => k.id === id); if (!r) { g.hud.toast(g.loin ? 'Trop loin d’ici.' : 'Introuvable pour l’instant.'); return; } g.carte.vers({ x: r.x, z: r.z, nom: r.nom, id }); this.ferme(); }
 
   // ---------- Messages ----------
   /** Reçoit un message : le téléphone sonne et une bulle s'affiche. */
   recoit(de: string, txt: string, but?: string) { this.data.msgs.push({ de, t: this.g.clock.minutes, txt, but }); if (this.data.msgs.length > 60) this.data.msgs.shift(); if (!(this.ouvert && this.ecran === 'fil' && this.arg === de)) this.g.hud.notif(this.nom(de), txt, teinte(de)); this.g.sound.tone(1318, 0.11, 0.05, 'sine'); this.g.sound.tone(1760, 0.16, 0.045, 'sine', 1760, 0.1); this.g.input.vibre(0.1, 0.6, 160); }
-  private une(k: string, toujours = false) { const d = this.g.clock.day; if (toujours ? this.data.dit[k] : this.data.dit[k] === d) return false; this.data.dit[k] = d; return true; }
+  une(k: string, toujours = false) { const d = this.g.clock.day; if (toujours ? this.data.dit[k] : this.data.dit[k] === d) return false; this.data.dit[k] = d; return true; }
   /** Une fois par seconde : ce qui mérite un message, et les rendez-vous. */
   private veille() {
     const g = this.g, h = g.clock.hour, d = g.clock.day, p = g.player; if (g.mode !== 'play' || g.focus) return; this.vie++;
     for (const [id, r] of this.rdv) { const n = this.npc(id); if (!n || g.clock.minutes > r.fin || (!r.dit && n.mem.relation < -15)) { g.jobs.guests.delete(id); this.rdv.delete(id); continue; } if (!r.dit && n.act === 'sit' && n.place.startsWith('banc')) { r.dit = true; this.recoit(id, pick(['Je suis au parc, sur le banc. T’es où ?', 'Voilà, j’y suis. Je t’attends sur le banc.']), 'ami-' + id); g.carte.amis.add(id); } }
     if (g.loin || p.state === 'lie' || this.vie < 14) return;
     if (this.une('bienvenue', true)) { this.recoit('karim', 'Yo, c’est Karim, ton voisin ! J’ai eu ton numéro par Léna. Si t’as besoin d’un truc, tu m’appelles.'); return; }
+    if (this.une('bienvenue-ecole', true)) { this.recoit('École des Tilleuls', 'Bienvenue au cours pour adultes ! À 19 ans, il n’est jamais trop tard pour reprendre sa seconde. Dans ta classe, tout le monde l’a ratée une fois.', 'ecole'); return; }
     const j = (d - 1) % 7, C = HORAIRES.filter((k) => k[0] === j && h > k[1] - 0.65 && h < k[1] - 0.15)[0]; if (C && (g.school.data.inscrit || C[1] < 9) && this.une('cours' + C[1])) { this.recoit('École des Tilleuls', `Cours de ${MATIERES[C[2]].nom.toLowerCase()} à ${heure(C[1])}.`, 'ecole'); return; }
     if (h > 9.4 && h < 20) for (const [s, e] of Object.entries(g.shops.data.ardoise)) if (e > 0 && this.une('dette-' + s)) { this.recoit(DETTES[s] ?? s, `Il reste ${eur(e)} à régler chez nous. Tu peux passer, ou payer depuis ton appli Banque.`, s); return; }
     if (h > 8.7 && h < 11 && !g.jobs.data.paies.some((k) => k.m === 'livreur' && k.jour > d - 3) && !g.jobs.on && d % 2 === 0 && this.une('colis')) { this.recoit('Consigne à colis', '3 colis à livrer aujourd’hui, 8 € par colis remis en main propre. La fourgonnette est sur la place.', 'consigne'); return; }

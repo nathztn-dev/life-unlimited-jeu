@@ -31,12 +31,13 @@ export class Physics {
     for (let i = 0; i < n; i++) this.world.step();
   }
 
+  /** Pendant une construction : retient les boîtes créées, pour pouvoir les couper ensemble. */ liste: RAPIER.Collider[] | null = null;
   /** Boîte fixe (mur, sol, meuble). */
   staticBox(x: number, y: number, z: number, sx: number, sy: number, sz: number, rotY = 0, member = G.STATIC) {
     const [wx, wz] = this.pt(x, z); if (this.o.r % 2) { if (rotY) rotY += this.turn; else [sx, sz] = [sz, sx]; }
     const d = RAPIER.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setTranslation(wx, y + this.o.y, wz).setCollisionGroups(groups(member, ALL)).setFriction(0.8);
     if (rotY) d.setRotation({ x: 0, y: Math.sin(rotY / 2), z: 0, w: Math.cos(rotY / 2) });
-    return this.world.createCollider(d);
+    const c = this.world.createCollider(d); this.liste?.push(c); return c;
   }
 
   /** Collision exacte à partir de la forme 3D (étagères, tables...). */

@@ -40,6 +40,7 @@ export function pose(t: number): Pose {
 export class Vol {
   alt: Altitude; data: VolData = { t: -1, ceinture: false, repas: 0, arrivee: 0 }; pose = pose(0); face = new THREE.Quaternion(); /** Place occupée : rangée, colonne. */ place: [number, number] | null = null; private vise: [number, number] = [3, 0];
   private k!: Kit; private boucle!: THREE.Group; private ouverte!: THREE.Group; private fermee!: THREE.Group; private tab!: THREE.Group; private plateau!: THREE.Group; private restes: THREE.Object3D[] = []; private tabK = 0; private tabOn = false; private stores = new Map<number, number>(); private ecran!: { m: THREE.Mesh; redraw: () => void }; private mode = 0; private ecranT = 0; private chariot!: THREE.Group; private fait = 0; private vue = 0; private bouchee = -1; private rappel = 0; private signal = true; private dansWC = false; private de = new V(); private salue = false; private sert = -1;
+  static FIN = T.fin;
   constructor(private g: Game, private v: Voyage) { this.alt = new Altitude(g); }
   private get avion(): Avion { return this.v.avion; }
   get t() { return this.data.t; } get enCours() { return this.data.t >= 0 && this.data.t < T.fin; }

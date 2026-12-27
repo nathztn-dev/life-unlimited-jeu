@@ -134,7 +134,7 @@ export class Game {
   /** Raccourci du menu pause, pour les essais : l'île tout de suite, ou la maison. */
   async voyage() {
     const dehors = !!this.loin; this.play(); if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
-    await this.passe(dehors ? 'Retour à la maison…' : 'En route pour l’île…', async () => { if (!dehors) await this.ile.prepare(); if (this.vol.on) this.vol.ferme(); this.chez(dehors ? 'ville' : 'ile'); }, dehors ? '' : 'Bienvenue sur l’île ! L’eau est juste devant toi.');
+    await this.passe(dehors ? 'Retour à la maison…' : 'En route pour l’île…', async () => { if (!dehors) await this.ile.prepare(); if (this.vol.on) this.vol.ferme(); if (dehors && this.ile.on) this.vol.data.billet = false; this.chez(dehors ? 'ville' : 'ile'); }, dehors ? '' : 'Bienvenue sur l’île ! L’eau est juste devant toi.');
   }
 
   knock(homeId: string) { this.sound.knock(); setTimeout(() => this.homes.of(homeId).knock(), 1100); }
@@ -216,7 +216,7 @@ export class Game {
   /** Taille (en mètres) de la zone à viser autour de chaque chose. */
   private aimSize(t: Interactable) {
     const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
-    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (/^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
     return 0.22;
   }
 

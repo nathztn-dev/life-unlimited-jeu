@@ -9,6 +9,8 @@ import { Flore, type Plante } from './flora';
 import { Sea } from '../render/sea';
 import { auSud, bruit, ILE, LIMITE, retard, rivage, sol, vague, ZONE } from './relief';
 import { Vacanciers, type Coin } from '../entities/vacancier';
+import { bateau } from './bagages';
+import { Kit } from './kit';
 import { Hotel, JARDIN, PARASOLS, PISCINE, TERRASSE, TRANSATS } from './hotel';
 
 const sm = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
@@ -31,6 +33,8 @@ export class Island {
   // ---------- Coordonnées ----------
   /** Point de la plage sud : x, distance au bord de l'eau → monde. */
   private plage(x: number, d: number) { const z = auSud(x, d); return new THREE.Vector3(ILE.x + x, sol(x, z), ILE.z + z); }
+  /** Là où le bateau de l'aéroport te dépose. */ get debarque() { return new THREE.Vector3(ILE.x + PONTON.x - 1.6, PONTON.y + 0.05, ILE.z + this.ponZ + PONTON.n + 1.2); }
+  private bateau!: THREE.Group;
   get arrivee() { const p = this.plage(3, 23); p.y += 0.05; return p; }
   /** L'eau à cet endroit : surface (avec les vagues), niveau calme, fond. null = hors de l'île. */
   eau(x: number, z: number) { if (!this.on) return null; const lx = x - ILE.x, lz = z - ILE.z, bassin = this.hotel.eau(lx, lz); if (bassin) return bassin; const d = rivage(lx, lz); if (d > 4) return null; const fond = sol(lx, lz, d); return { y: vague(lx, lz, this.sea.t, d, fond, retard(lx, lz)), calme: 0, fond, d }; }
@@ -110,6 +114,9 @@ export class Island {
     const P = this.g.physics; for (let z = z0; z < e; z += 4) P.staticBox(x, y - 0.1, Math.min(z + 2, e - 0.01), l, 0.2, 4.02); P.staticBox(x, y - 0.1, e + 2, 6, 0.2, 4); P.staticBox(x, y - 0.3, z0 - 0.25, l, 0.4, 0.6);
     for (const s of [-1, 1]) b.box(pieu, x + 3.02, y - 0.55, e + 2 + s * 0.27, 0.06, 2.6, 0.06); for (let k = 0; k < 6; k++) b.box(bois[1], x + 3.04, y - 0.12 - k * 0.3, e + 2, 0.05, 0.05, 0.54);
     const pied = new THREE.Vector3(ILE.x + x + 3.1, 0.15, ILE.z + e + 2); this.g.things.add({ id: 'assise-echelle', pos: pied, reach: 2.4, sight: false, label: () => (this.on && this.g.player.nage ? 'Monter sur le ponton' : null), use: () => { this.g.sound.splash(); this.g.player.warp(new THREE.Vector3(ILE.x + x + 2.2, y + 0.03, ILE.z + e + 2), -Math.PI / 2); } });
+    // Navette pour l'aéroport, amarrée au bout du ponton
+    const k = new Kit(this.g, this.group, { ...ILE, y: 0 }, 'ponton'), bx = x - 4.25, bz = e + 2; this.bateau = bateau(k, bx, 0, bz, Math.PI / 2, 'Air Lagon · Navette'); P.staticBox(bx, 0.5, bz, 2.3, 1.2, 8); for (const s of [-1, 1]) b.box(pieu, x - 2.85, y + 0.55, e + 2 + s * 1.7, 0.16, 1.5, 0.16); b.box(pieu, x - 2.6, y + 1.15, e + 0.25, 0.1, 2.3, 0.1); for (const r of [0, Math.PI]) { k.texte('Navette bateau', x - 2.6, y + 2.1, e + 0.25 + (r ? -0.07 : 0.07), 1.5, 0.3, r, '#1fa7b4', '#ffffff', false); k.texte('Aéroport', x - 2.6, y + 1.8, e + 0.25 + (r ? -0.07 : 0.07), 1.5, 0.24, r, '#f3ead6', '#12405a', false); } b.box(pieu, x - 1.55, y + 0.95, z0 + 0.5, 0.09, 1.9, 0.09); k.texte('Bateau pour l’aéroport', x - 1.55, y + 1.72, z0 + 0.43, 1.7, 0.28, Math.PI, '#f3ead6', '#12405a', false);
+    this.g.things.add({ id: 'navette-bateau', pos: new THREE.Vector3(ILE.x + x - 3.1, y + 0.9, ILE.z + e + 2), reach: 2.4, sight: false, label: () => (this.on && this.g.player.free && !this.g.player.nage && !this.g.player.held ? 'Prendre le bateau pour l’aéroport' : null), use: () => void this.g.vol.part('ile') });
   }
 
   /** Bar de plage : poteaux, comptoir et grand toit de paille. */
@@ -196,6 +203,7 @@ export class Island {
 
   // ---------- Chaque image ----------
   update(dt: number, live: boolean) {
+    { const t = performance.now() / 1000; this.bateau.position.y = 0.02 + 0.05 * Math.sin(t * 0.9); this.bateau.rotation.set(0.018 * Math.sin(t * 0.8), Math.PI / 2, 0.012 * Math.sin(t * 0.63 + 1)); }
     const g = this.g, p = g.player, S = this.sea, u = S.u.uNage.value as THREE.Vector4, lx = p.pos.x - ILE.x, lz = p.pos.z - ILE.z; S.update(dt, g.sky, g.view.scene.fog as THREE.FogExp2); this.flore.quality = g.view.quality === 'basse' ? 0.55 : 1; this.uT.value = S.t; this.flore.update(dt, g.view.camera);
     const M = new THREE.Matrix4(); this.bouPos.forEach(([x, z, d, f], i) => this.bouees.setMatrixAt(i, M.makeRotationZ(Math.sin(S.t * 1.1 + i) * 0.16).setPosition(x, vague(x, z, S.t, d, f, retard(x, z)) + 0.06, z))); this.bouees.instanceMatrix.needsUpdate = true;
     for (const [i, f] of this.torches.entries()) f.scale.set(1 + Math.sin(S.t * 9 + i) * 0.1, 1 + Math.sin(S.t * 13 + i * 2) * 0.18, 1);

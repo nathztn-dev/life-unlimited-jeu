@@ -45,7 +45,7 @@ export class Peche {
   // Canne et fil
   private e = 1; private ar = 0; private coup = 0; private pli = 0; private vibre = 0; private mou = 0; private fin = new V(); private avant = new V(); private long = 0.6; private talon = 0;
   // Le lancer et l'attente
-  private de = new V(); private but = new V(); private duree = 1; private poisson: Poisson | null = null; private prochain = 0; private mordille = 0; private plonge = 0; private cote = 0; private rate = 0; private goute = false; /** Clic appuyé, même un peu trop tôt. */ private veut = false; private sillage = 0;
+  private de = new V(); private but = new V(); private duree = 1; private poisson: Poisson | null = null; private prochain = 0; private mordille = 0; private plonge = 0; private cote = 0; private rate = 0; private goute = false; /** Clic appuyé, même un peu trop tôt. */ private veut = false; /** Manette : prochain petit coup de moulinet. */ private attire = 0; private sillage = 0;
   // Le combat
   private phi = 0; private d = 0; private prof = 0.4; private T = 0; private tire = false; private ph = 0; private E = 1; private sens = 1; private saute = -1; private rouge = 0; private cran = 0; private dMax = 14; private prises = 0; private pitie = 0; /** Depuis quand il tire (s). */ private effort = 0; private aide = 0; private dep = new V();
   // Ce qui est pêché
@@ -87,12 +87,12 @@ export class Peche {
   /** L'eau où l'on peut pêcher : assez de fond, et rien au-dessus. */
   private eau(x: number, z: number) { const w = this.ile.eau(x, z); return w && w.calme - w.fond > 0.55 && (this.g.physics.groundY(x, z, 2.5) ?? -9) < w.calme - 0.2 ? w : null; }
   controls() {
-    const g = this.g, I = g.input, H = g.hud, clic = I.hit('Mouse0'), bas = I.is('Mouse0'); H.setAim(false);
+    const g = this.g, I = g.input, H = g.hud, E = I.hit('KeyE'), clic = I.hit('Mouse0') || (this.etat === 'touche' && I.moulin > 1), bas = I.is('Mouse0'); H.setAim(false);
     if (this.etat === 'tient') {
-      const t = this.t > 0.25 ? g.findTarget() : null; H.setAim(!!t); H.setKeys(t ? [['Clic', t.label() ?? '']] : [['Maintenir', 'Armer'], ['Relâcher', 'Lancer'], ['E', 'Ranger la canne']]); if (I.hit('KeyE')) { this.range(); return; } if (clic) this.veut = true; else if (!bas) this.veut = false; if (!this.veut || this.t < 0.2) return; this.veut = false;
+      const t = this.t > 0.25 ? g.findTarget() : null; H.setAim(!!t); H.setKeys(t ? [['Clic', t.label() ?? '']] : [['Maintenir', 'Armer'], ['Relâcher', 'Lancer'], ['E', 'Ranger la canne']]); if (E && (!t || t.id === 'cannes')) { this.range(); return; } if (E && t) { this.range(); t.use(); return; } if (clic) this.veut = true; else if (!bas) this.veut = false; if (!this.veut || this.t < 0.2) return; this.veut = false;
       if (t) { if (t.id !== 'cannes') this.range(); t.use(); return; } this.va('arme');
     } else if (this.etat === 'arme') { H.setKeys([['Relâcher', 'Lancer']]); if (!bas && this.t > 0.32) this.lance(); }
-    else if (this.etat === 'attend') { H.setKeys([['Clic', 'Agiter le bouchon'], ['E', 'Ramener la ligne']]); if (I.hit('KeyE')) this.rembobine(); else if (clic) this.agite(); }
+    else if (this.etat === 'attend') { H.setKeys([['Clic', 'Agiter le bouchon'], ['E', 'Ramener la ligne']]); if (E) this.rembobine(); else if (clic) this.agite(); else if (I.moulin > 0.35 && !this.goute && this.t > this.attire) { this.attire = this.t + 0.9; this.agite(); } }
     else if (this.etat === 'touche') { H.setKeys([['Clic', 'Ferrer !']]); H.setAim(true); if (clic) this.ferre(); }
     else if (this.etat === 'lutte') { const gros = this.poisson!.e.force > 0; H.setKeys(!gros ? [['Maintenir', 'Ramener']] : this.tire ? [['Relâcher', 'Il tire, laisse-lui du fil !']] : [['Maintenir', 'Ramener']]); }
     else if (this.etat === 'montre') { H.setKeys([['Clic', 'Garder'], ['Clic droit', 'Relâcher']]); if (this.t > 0.45) { if (clic || I.hit('KeyE')) this.garde(); else if (I.hit('Mouse2')) this.rend(); } }
@@ -103,7 +103,7 @@ export class Peche {
   private pose() {
     const g = this.g, w = this.ile.eau(this.but.x, this.but.z), ok = this.eau(this.but.x, this.but.z); if (!ok) { this.but.y = Math.max(g.physics.groundY(this.but.x, this.but.z, 2.5) ?? 0, w?.y ?? -9); g.sound.thud(0.6); g.hud.hint(w ? 'Il n’y a pas assez de fond ici.' : 'Vise l’eau, plus loin.'); this.rembobine(); return; }
     if (ok.d === -9 && ok.calme > 0.5) { g.sound.goutte(); g.hud.toast('Aucun poisson dans la piscine… essaie plutôt le ponton.'); this.rembobine(); return; }
-    this.va('attend'); this.dMax = Math.max(9, this.but.distanceTo(g.player.pos)); this.mou = 0.5; this.rate = 0; this.goute = false; this.prochain = this.prises ? alea(3.2, 6.5) : 3; if (this.pitie) this.prochain = 2.6; this.but.y = ok.y; this.ronds.pose(this.but, 0.75, 1.5); this.ronds.pose(this.but, 0.4, 1, 0.7); this.gicle(this.but, 14, 0.5); g.sound.goutte(1.4);
+    this.va('attend'); this.attire = 0; this.dMax = Math.max(9, this.but.distanceTo(g.player.pos)); this.mou = 0.5; this.rate = 0; this.goute = false; this.prochain = this.prises ? alea(3.2, 6.5) : 3; if (this.pitie) this.prochain = 2.6; this.but.y = ok.y; this.ronds.pose(this.but, 0.75, 1.5); this.ronds.pose(this.but, 0.4, 1, 0.7); this.gicle(this.but, 14, 0.5); g.sound.goutte(1.4);
   }
   /** Choisit qui vient voir : le premier est toujours petit ; plus on lance loin, plus il y a de gros. */
   private qui(): NomPoisson { const loin = this.but.distanceTo(this.g.player.pos), gros = !!this.prises && Math.random() < 0.18 + Math.max(0, loin - 6) * 0.03; const T = (gros ? GROS : PETITS).filter((n) => this.modeles.has(n)), L = T.length ? T : [...this.modeles.keys()]; return L[Math.floor(Math.random() * L.length)]; }
@@ -111,7 +111,7 @@ export class Peche {
   private ferre() { const g = this.g, P = this.poisson!; this.va('lutte'); this.coup = 1; const q = this.but.clone().sub(g.player.pos); this.phi = Math.atan2(q.x, q.z); this.d = Math.hypot(q.x, q.z); this.T = 0.3; this.E = 1; this.tire = false; this.ph = P.e.force ? alea(0.7, 1.2) : 9; this.saute = -1; this.rouge = 0; this.prof = 0.4; this.sens = Math.random() < 0.5 ? -1 : 1; this.gicle(this.but, 30, 1); this.ronds.pose(this.but, 1.1, 1.3); g.sound.splash(); g.sound.goutte(1.5); if (P.e.force && this.aide < 3) { this.aide++; g.hud.toast('C’est un gros ! Quand il tire, relâche. Quand il fatigue, ramène.'); } }
   private rembobine() { if (this.poisson) this.fuit(); this.de.copy(this.bouchon.position); this.va('leve'); this.g.sound.cran(); }
   private fuit() { const P = this.poisson; if (!P) return; const a = Math.random() * 6.28; this.poisson = null; this.fuyards.push({ p: P, v: new V(Math.sin(a) * 2.4, -0.35, Math.cos(a) * 2.4), t: 0 }); }
-  private casse() { const g = this.g; g.sound.casse(); g.sound.tendu(0); this.fuit(); this.pitie++; this.vibre = 1.6; this.va('casse'); g.hud.toast(this.pitie > 1 ? 'La ligne a cassé… il reviendra, relance !' : 'La ligne a cassé ! Relâche dès qu’elle devient rouge.'); }
+  private casse() { const g = this.g; g.sound.casse(); g.input.vibre(1, 0.6, 260); g.sound.tendu(0); this.fuit(); this.pitie++; this.vibre = 1.6; this.va('casse'); g.hud.toast(this.pitie > 1 ? 'La ligne a cassé… il reviendra, relance !' : 'La ligne a cassé ! Relâche dès qu’elle devient rouge.'); }
 
   /** On le garde : dans le seau s'il est petit et que le seau est près, sinon à tes pieds. */
   private garde() {
@@ -139,7 +139,7 @@ export class Peche {
 
   // ---------- Chaque image, canne en main ----------
   private gestes(dt: number) {
-    const g = this.g, p = g.player, C = p.char, c = this.canne, bas = g.input.is('Mouse0'), E = this.etat; this.t += dt; const eloigne = E === 'attend' || E === 'touche' || E === 'lutte' || E === 'vole'; const cible = E === 'lutte' ? this.fin : this.but, cap = eloigne ? Math.atan2(cible.x - p.pos.x, cible.z - p.pos.z) : null; p.cap = cap ?? p.camYaw + Math.PI; p.focale = E === 'attend' || E === 'touche' ? 38 : E === 'lutte' ? 42 : E === 'montre' || E === 'leve' ? 38 : null; p.cadre = E === 'lutte' || E === 'touche' || E === 'attend' ? 0.95 : E === 'montre' || E === 'leve' ? 0.6 : null;
+    const g = this.g, p = g.player, C = p.char, c = this.canne, bas = g.input.is('Mouse0') || g.input.moulin > 0.65, E = this.etat; this.t += dt; const eloigne = E === 'attend' || E === 'touche' || E === 'lutte' || E === 'vole'; const cible = E === 'lutte' ? this.fin : this.but, cap = eloigne ? Math.atan2(cible.x - p.pos.x, cible.z - p.pos.z) : null; p.cap = cap ?? p.camYaw + Math.PI; p.focale = E === 'attend' || E === 'touche' ? 38 : E === 'lutte' ? 42 : E === 'montre' || E === 'leve' ? 38 : null; p.cadre = E === 'lutte' || E === 'touche' || E === 'attend' ? 0.95 : E === 'montre' || E === 'leve' ? 0.6 : null;
     if (eloigne && cap !== null) { const dv = wrap(cap + Math.PI - p.camYaw), bord = E === 'lutte' ? 0.16 : 0.42; if (Math.abs(dv) > bord && Math.abs(g.input.mouseX) < 1) p.camYaw += (dv - Math.sign(dv) * bord) * (1 - Math.exp(-dt * 1.8)); }
     if (E === 'attend' || E === 'touche') this.attente(dt); else if (E === 'lutte') this.combat(dt, bas); else if (E === 'casse' && this.t > 0.95) { this.va('tient'); this.pend(); }
     // Position de la canne
@@ -179,8 +179,8 @@ export class Peche {
     if (P) { const k = e === 'touche' ? 0 : sm((reste - 0.1) / 2.5), a = this.cote + k * 1.4, l = 0.03 + k * 5, y = Math.max(w.fond + 0.12, w.y - 0.22 - k * 0.7 - (e === 'touche' ? 0.3 : 0)), q = new V(this.but.x + Math.sin(a) * l, y, this.but.z + Math.cos(a) * l), d = new V(-Math.sin(a), 0.12, -Math.cos(a)); P.vif = 0.8; P.bouge(dt, k > 0.02 ? 1.3 : 0.5); P.bouche(q, d); if (k > 0.03 && (this.sillage -= dt) < 0) { this.sillage = 0.16; this.ronds.pose(q.clone().setY(w.y), 0.3 + P.e.l * 0.45, 0.9, 0.55); } }
     if (e === 'attend') {
       if (P && reste <= 0) { this.mordille -= dt; if (!this.goute) { this.goute = true; this.mordille = alea(0.9, 1.7); this.cran = 0.1; } // il goûte
-        if ((this.cran -= dt) < 0 && this.mordille > 0.25) { this.cran = alea(0.32, 0.5); this.plonge = 0.05; this.ronds.pose(this.but, 0.4, 0.9, 0.8); g.sound.goutte(0.7); this.coup = 0.06; }
-        if (this.mordille <= 0) { this.va('touche'); this.ronds.pose(this.but, 0.9, 1.1); this.ronds.pose(this.but, 0.5, 0.8); this.gicle(this.but, 18, 0.6); g.sound.goutte(1.6); g.sound.splash(); if (this.aide < 2 && !this.prises) { this.aide = 2; g.hud.toast('Ça mord : clique !'); } } }
+        if ((this.cran -= dt) < 0 && this.mordille > 0.25) { this.cran = alea(0.32, 0.5); this.plonge = 0.05; this.ronds.pose(this.but, 0.4, 0.9, 0.8); g.sound.goutte(0.7); g.input.vibre(0, 0.35, 90); this.coup = 0.06; }
+        if (this.mordille <= 0) { this.va('touche'); this.ronds.pose(this.but, 0.9, 1.1); this.ronds.pose(this.but, 0.5, 0.8); g.input.vibre(0.5, 0.9, 260); this.gicle(this.but, 18, 0.6); g.sound.goutte(1.6); g.sound.splash(); if (this.aide < 2 && !this.prises) { this.aide = 2; g.hud.toast('Ça mord : clique !'); } } }
     } else { this.plonge = Math.max(this.plonge, 0.2 + Math.sin(this.t * 19) * 0.03); if (Math.random() < dt * 5) this.ronds.pose(this.but, 0.5, 0.8, 0.7); const large = 1.75 + (this.prises < 3 ? 0.7 : 0) + this.pitie * 0.2; if (this.t > large) { this.va('attend'); this.rate = 0; this.goute = false; this.prochain = alea(2.6, 3.6); this.cote = Math.random() * 6.28; g.hud.hint('Raté, mais il va revenir.'); } }
     this.but.y += (w.y - this.plonge * this.bouchon.scale.x - this.but.y) * (1 - Math.exp(-dt * 14));
   }
@@ -200,6 +200,8 @@ export class Peche {
     this.fin.set(x, y, z); const surf = new V(x, w.y, z); P.vif = this.tire ? 1.5 : 0.9; P.bouge(dt, this.tire ? 2.6 : 1.5); const va = new V(Math.cos(ph) * lat, dy, -Math.sin(ph) * lat).addScaledVector(new V(-Math.sin(ph), 0, -Math.cos(ph)), this.tire ? -1.4 : 1.6); P.bouche(this.fin, va); if (y > w.y - 0.45) { if (Math.random() < dt * (this.tire ? 26 : 9)) this.gicle(surf, 5, this.tire ? 1 : 0.55); if (Math.random() < dt * 3.5) this.ronds.pose(surf, this.tire ? 0.9 : 0.6, 1.1, 0.8); }
     // Moulinet : il tourne dans un sens ou dans l'autre
     const tour = ox - this.d; this.canne.tourne(bas && !this.tire ? dt * 13 : 0); if ((this.cran -= Math.abs(tour) * 1.7 + (bas ? dt * 0.8 : 0)) < 0) { this.cran = 0.11; g.sound.cran(this.tire && !bas ? 1.3 : 0.8); } g.sound.tendu(f ? this.T : this.T * 0.4);
+    // Manette : il se sent dans les mains ; pousser le stick gauche à l'opposé le fatigue
+    if (this.tire) g.input.vibre(0.15 + this.T * 0.75, 0.3 + this.T * 0.4, 130); if (f && this.tire && g.input.contre * Math.sign(lat) > 0.35) { this.E = Math.max(0, this.E - dt * 0.12); this.ph -= dt * 0.45; }
   }
   private arrive() { const P = this.poisson!, g = this.g; this.dep.copy(this.fin); this.but.copy(this.fin).setY(0); g.sound.tendu(0); g.sound.splash(); this.gicle(this.fin.clone().setY(0), P.e.force ? 90 : 36, P.e.force ? 1.5 : 1); this.ronds.pose(this.fin.clone().setY(0), 1.4, 1.4); this.tire = false; this.prises++; this.pitie = 0; const dit = `${P.e.un} de ${poids(P.kg)} !`; g.hud.toast(dit); if (P.e.force) { this.poisson = null; this.va('tient'); this.pend(); g.needs.add('plaisir', 12); this.aTerre(P); if (this.aide < 9) { this.aide = 9; setTimeout(() => g.hud.toast('Prends-le dans tes bras et porte-le à la cuisine de l’hôtel.'), 1800); } } else this.va('leve'); }
   private sort() { this.va('montre'); this.avant.copy(this.fin); this.poisson!.vif = 1.3; this.g.needs.add('plaisir', 5); }

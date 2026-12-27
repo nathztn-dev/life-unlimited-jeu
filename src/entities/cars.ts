@@ -67,7 +67,7 @@ export class Car {
     const S = this.s, f = Math.abs(this.v); this.braking = hand || (gas !== 0 && Math.sign(gas) !== Math.sign(this.v) && f > 0.4); this.hitT -= dt;
     // Quelqu'un devant : la voiture freine d'elle-même
     let near = Infinity; const sg = Math.sign(this.v || gas); for (const n of this.g.npcs.list) { if (n.hidden || Math.abs(n.pos.y - this.pos.y) > 1.5) continue; const [a, b] = this.local(n.pos), d = b * sg - this.l / 2; if (Math.abs(a) < this.w / 2 + 0.4 && d > -0.3 && d < near) near = d; } const calm = Math.sqrt(2 * 6.5 * Math.max(0, near - 0.7));
-    let a = 0; if (gas > 0) a = this.v < -0.3 ? 8 : S.pull * (1 - Math.max(0, this.v) / S.top); else if (gas < 0) a = this.v > 0.3 ? -8 : this.v > -4 ? -2.2 : 0;
+    let a = 0; if (gas > 0) a = this.v < -0.3 ? 8 * gas : S.pull * (gas - Math.max(0, this.v) / S.top); else if (gas < 0) a = this.v > 0.3 ? 8 * gas : this.v > 4 * gas ? 2.2 * gas : 0;
     a -= this.v * 0.09 + Math.sign(this.v) * (gas ? 0 : 0.9); const was = this.v; this.v += a * dt; if (!gas && was * this.v < 0) this.v = 0; if (hand) this.v -= Math.sign(this.v) * Math.min(Math.abs(this.v), 6 * dt);
     if (Math.abs(this.v) > calm) { this.v = Math.sign(this.v) * Math.max(calm, Math.abs(this.v) - 11 * dt); this.braking = true; }
     // Direction : moins de braquage à grande vitesse, et une limite d'adhérence
@@ -79,7 +79,7 @@ export class Car {
       // On frotte : la voiture glisse le long de l'obstacle
       let ok = false; for (const [o, q] of [[0.03, 0.012], [0.03, -0.012], [0.07, 0.03], [0.07, -0.03]]) for (const s of [1, -1]) { const X = x + sz * o * s, Z = z - sx * o * s; if (!ok && this.free(X, Z, this.yaw + q)) { this.pos.x = X; this.pos.z = Z; this.yaw += q; ok = true; } }
       if (ok) { this.v *= 1 - Math.min(0.5, dt * 1.6); if (this.hitT <= 0 && f > 2) { this.hitT = 0.35; this.g.sound.brush(1.5); } continue; }
-      if (Math.abs(this.v) > 1.5 && this.hitT <= 0) { this.hitT = 0.6; this.g.sound.thud(4 + Math.abs(this.v) * 2); this.g.cars.jolt = Math.min(0.12, Math.abs(this.v) * 0.012); } this.v = Math.abs(this.v) > 1.5 ? -this.v * 0.14 : 0; break;
+      if (Math.abs(this.v) > 1.5 && this.hitT <= 0) { this.hitT = 0.6; this.g.sound.thud(4 + Math.abs(this.v) * 2); this.g.cars.jolt = Math.min(0.12, Math.abs(this.v) * 0.012); this.g.input.vibre(Math.min(1, Math.abs(this.v) * 0.09), 0.4, 220); } this.v = Math.abs(this.v) > 1.5 ? -this.v * 0.14 : 0; break;
     }
     this.spin += (this.v * dt) / this.r;
   }
@@ -93,6 +93,7 @@ export class Car {
     this.quat.setFromEuler(new THREE.Euler(this.pitch + this.dive, this.yaw, this.roll + this.lean, 'YXZ')); this.root.position.set(this.pos.x, this.y, this.pos.z); this.root.quaternion.copy(this.quat); this.rim.rotation.z = -this.steer * 1.3; for (const w of this.wheels) w.o.rotation.set(this.spin, w.front ? this.steer : 0, 0);
     for (const [i, e] of [1, -1].entries()) this.handle[i].copy(this.at(e * (this.w / 2), this.h * 0.55, this.s.seat[2] * this.s.scale));
   }
+  /** Phares forcés par le conducteur (null = selon l'heure). */ feux: boolean | null = null;
   update(dt: number, mine: boolean, night: boolean) {
     if (!mine) { this.braking = false; if (this.v || this.steer) { this.v = 0; this.dive *= 0.9; } this.steer *= 0.9; } const d = Math.hypot(this.pos.x - this.g.player.pos.x, this.pos.z - this.g.player.pos.z); this.root.visible = d < 130; if (!mine && Math.abs(this.steer) < 1e-3 && Math.abs(this.lean) < 1e-3) this.lean = this.dive = 0; else { this.lean *= mine ? 1 : 0.9; this.ground(dt); this.apply(); this.body.setNextKinematicTranslation(this.root.position); this.body.setNextKinematicRotation(this.quat); }
     for (const m of this.glow) m.visible = mine && night; for (const m of this.stop) { m.visible = mine && (night || this.braking); m.material.opacity = this.braking ? 1 : 0.45; }
@@ -102,7 +103,7 @@ let round: THREE.CanvasTexture | null = null;
 function dot() { if (round) return round; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); return (round = new THREE.CanvasTexture(c)); }
 
 export class Cars implements Pilote {
-  touches: [string, string][] = [['Espace', 'Frein à main'], ['H', 'Klaxon'], ['E', 'Sortir']];
+  touches: [string, string][] = [['Espace', 'Frein à main'], ['H', 'Klaxon'], ['F', 'Phares'], ['E', 'Sortir']];
   list: Car[]; mine: Car | null = null; jolt = 0; private beam = new THREE.SpotLight('#ffeccb', 0, 38, 0.55, 0.7, 1.3); /** Qualité basse : simple tache de lumière sur la route. */ private pool!: THREE.Mesh; private low = false; private rest = 0; private last = 0; private inside = false; private dist = 5; private shout = 0;
   constructor(private g: Game) {
     this.list = SPECS.map((s) => new Car(g, s)); g.view.scene.add(this.beam, this.beam.target);
@@ -110,9 +111,10 @@ export class Cars implements Pilote {
     for (const c of this.list) for (const [i, p] of c.handle.entries()) g.things.add({ id: `voiture-${c.s.id}${i}`, pos: p, reach: 1.9, sight: false, label: () => (g.player.free && !g.player.held ? 'Conduire ' + c.s.label : null), use: () => this.enter(c) });
   }
   enter(c: Car) { this.mine = c; this.g.player.drive(this); this.g.player.camYaw = c.yaw + Math.PI; this.g.player.camPitch = 0.22; this.last = c.yaw; this.rest = 9; this.g.sound.door(false); this.seat(c); this.g.hud.toast('Z pour avancer, S pour freiner ou reculer. Molette : vue du conducteur.'); }
+  /** On veut sortir en roulant : la voiture freine d'abord, puis on descend. */ private sort = false;
   leave(force = false) {
-    const c = this.mine; if (!c) return; if (!force && Math.abs(c.v) > 1.5) { this.g.hud.hint('Arrête-toi d’abord.'); return; }
-    this.mine = null; c.v = 0; this.g.player.alight(this.exit(c)); this.g.player.camYaw = c.yaw + Math.PI; this.g.sound.engine(0, 0); this.g.sound.door(false); this.g.hud.speed(null); this.beam.intensity = 0;
+    const c = this.mine; if (!c) return; if (!force && Math.abs(c.v) > 1.5) { this.sort = true; return; }
+    this.sort = false; this.mine = null; c.v = 0; this.g.player.alight(this.exit(c)); this.g.player.camYaw = c.yaw + Math.PI; this.g.sound.engine(0, 0); this.g.sound.door(false); this.g.hud.speed(null); this.beam.intensity = 0;
   }
   /** Endroit libre à côté de la voiture : portière gauche, puis droite, derrière, devant. */
   private exit(c: Car) {
@@ -144,17 +146,17 @@ export class Cars implements Pilote {
   update(dt: number) {
     const I = this.g.input, c = this.mine, h = this.g.clock.hour, night = h < 7 || h > 18.8;
     if (c) {
-      const on = (...k: string[]) => (I.is(...k) ? 1 : 0), gas = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), turn = on('KeyA', 'ArrowLeft') - on('KeyD', 'ArrowRight'), hand = I.is('Space'); c.drive(dt, gas, turn, hand); if (I.hit('KeyH')) this.horn();
+      const gas = this.sort ? -Math.sign(c.v) : I.gaz, turn = I.volant, hand = I.is('Space'); c.drive(dt, gas, turn, hand); if (this.sort && Math.abs(c.v) < 0.8) { this.leave(); return; } if (I.hit('KeyH')) this.horn(); if (I.hit('KeyF')) { c.feux = !(c.feux ?? night); this.g.sound.click(); }
       const f = Math.abs(c.v); for (const n of this.g.npcs.list) if (!n.hidden && !n.life?.inside && f > 0.8) { const [a, b] = c.local(n.pos), d = b * Math.sign(c.v) - c.l / 2; if (d > -c.l && d < f * 1.5 + 2.2 && Math.abs(a) < c.w / 2 + 0.7) this.push(c, n, a); }
       const top = c.s.top, gear = Math.min(3, Math.floor((f / top) * 4)), in4 = (f / top) * 4 - gear; this.g.sound.engine((0.22 + in4 * 0.55 + gear * 0.06) * c.s.tone, 0.35 + (gas ? 0.65 : 0)); this.g.sound.skid(hand && f > 3 ? 1 : 0); this.g.hud.speed(Math.round(f * 3.6)); this.g.needs.add('plaisir', dt * 0.12 * Math.min(1, f / 5));
     }
-    for (const k of this.list) k.update(dt, k === c, night);
-    if (c) { this.seat(c); this.beam.position.copy(c.at(0, c.h * 0.45, c.l / 2 + 0.1)); this.beam.target.position.copy(c.at(0, -0.6, c.l / 2 + 9)); this.beam.intensity = night ? 60 : 0; this.pool.position.copy(c.at(0, 0.03, c.l / 2 + 0.2)); this.pool.rotation.y = c.yaw; } this.pool.visible = !!c && night && this.low;
+    for (const k of this.list) { if (k !== c) k.feux = null; k.update(dt, k === c, (k === c ? k.feux : null) ?? night); }
+    const phare = !!c && (c.feux ?? night); if (c) { this.seat(c); this.beam.position.copy(c.at(0, c.h * 0.45, c.l / 2 + 0.1)); this.beam.target.position.copy(c.at(0, -0.6, c.l / 2 + 9)); this.beam.intensity = phare ? 60 : 0; this.pool.position.copy(c.at(0, 0.03, c.l / 2 + 0.2)); this.pool.rotation.y = c.yaw; } this.pool.visible = phare && night && this.low;
   }
   setQuality(low: boolean) { this.low = low; this.beam.visible = !low; }
   /** Caméra : derrière la voiture, ou à la place du conducteur quand on zoome au plus près. */
   camera(dt: number, cam: THREE.PerspectiveCamera) {
-    const c = this.mine!, p = this.g.player, I = this.g.input; this.rest = I.mouseX || I.mouseY ? 0 : this.rest + dt; const was = this.inside; this.inside = p.zoom < 0.62; this.jolt *= Math.exp(-dt * 8);
+    const c = this.mine!, p = this.g.player, I = this.g.input; this.rest = I.regarde ? 0 : this.rest + dt; const was = this.inside; this.inside = p.zoom < 0.62; this.jolt *= Math.exp(-dt * 8);
     if (this.inside) {
       p.camYaw += wrap(c.yaw - this.last); if (!was) { p.camYaw = c.yaw + Math.PI; p.camPitch = 0.1; } if (this.rest > 1.5 && Math.abs(c.v) > 2) { const k = 1 - Math.exp(-dt * 2); p.camYaw += wrap(c.yaw + Math.PI - p.camYaw) * k; p.camPitch += (0.08 - p.camPitch) * k; }
       const [x, y, z] = c.s.seat, k = c.s.scale, off = Math.abs(wrap(p.camYaw - c.yaw - Math.PI)); cam.position.copy(c.at(x * k, y * k + 0.69 * p.char.look.height, z * k + 0.13)); cam.rotation.set(-p.camPitch, p.camYaw, 0, 'YXZ'); p.char.opacity(off < 1.1 ? 1 : 0);

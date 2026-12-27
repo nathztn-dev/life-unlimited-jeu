@@ -7,30 +7,33 @@ const el = (cls: string, parent: HTMLElement, tag = 'div') => { const e = docume
 export class Hud {
   root = el('hud', document.body);
   private time = el('time', this.root); private place = el('place', this.root); private needs = el('needs', this.root); private toasts = el('toasts', this.root); private keys = el('keys', this.root); private dot = el('dot', this.root); private fadeEl = el('fade', document.body);
+  /** Manette : boutons à la place des touches, dans les aides et les messages. */ touche: (t: string) => string = (t) => `<kbd>${t}</kbd>`; mots: (t: string) => string = (t) => t; /** Le point vise quelque chose. */ vise = false;
   private bars: HTMLElement[] = []; private bubbles = new Map<object, { e: HTMLElement; t: number; who: { char: { headPos(): THREE.Vector3 }; hidden: boolean } }>(); private lastHint = 0; private keyText = '';
   constructor() { for (const [, label] of NEEDS) { const r = el('need', this.needs); el('lbl', r).textContent = label; this.bars.push(el('fill', el('bar', r))); } }
   private meter = el('speed', this.root);
   /** Compteur de vitesse (null = à pied). */
   speed(v: number | null) { this.dial(v === null ? '' : v + ' km/h'); }
   dial(t: string) { if (this.meter.textContent !== t) this.meter.textContent = t; }
+  private sautT = ''; /** On passe du clavier à la manette, ou l'inverse. */ change() { this.keyText = ''; if (this.saut) this.saut.innerHTML = this.touche('P') + this.sautT; }
   private saut: HTMLButtonElement | null = null; /** Bouton « passer » en bas à droite. */ onPasse: () => void = () => {};
-  passer(t: string | null) { if (!t) { this.saut?.remove(); this.saut = null; return; } if (this.saut) return; this.saut = el('saut', this.root, 'button') as HTMLButtonElement; this.saut.innerHTML = `<kbd>P</kbd>${t}`; this.saut.onclick = () => { this.saut?.blur(); this.onPasse(); }; }
+  get passable() { return !!this.saut; }
+  passer(t: string | null) { if (!t) { this.saut?.remove(); this.saut = null; return; } if (this.saut) return; this.saut = el('saut', this.root, 'button') as HTMLButtonElement; this.sautT = t; this.saut.innerHTML = this.touche('P') + t; this.saut.onclick = () => { this.saut?.blur(); this.onPasse(); }; }
   private purse = el('argent', this.root);
   /** Argent en poche, montré seulement quand il sert. */
   money(t: string, on: boolean) { if (this.purse.textContent !== t) this.purse.textContent = t; this.purse.classList.toggle('on', on); }
   show(v: boolean) { this.root.classList.toggle('on', v); }
-  toast(t: string) { const e = el('toast', this.toasts); e.textContent = t; setTimeout(() => e.classList.add('out'), 3600); setTimeout(() => e.remove(), 4200); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove(); }
+  toast(t: string) { const e = el('toast', this.toasts); e.textContent = this.mots(t); setTimeout(() => e.classList.add('out'), 3600); setTimeout(() => e.remove(), 4200); while (this.toasts.children.length > 3) this.toasts.firstChild!.remove(); }
   hint(t: string) { if (performance.now() - this.lastHint > 6000) { this.lastHint = performance.now(); this.toast(t); } }
   setPlace(t: string) { if (this.place.textContent !== t) { this.place.textContent = t; this.place.classList.remove('pop'); void this.place.offsetWidth; this.place.classList.add('pop'); } }
-  setKeys(k: [string, string][]) { const h = k.map(([a, b]) => `<span><kbd>${a}</kbd>${b}</span>`).join(''); if (h !== this.keyText) { this.keys.innerHTML = this.keyText = h; this.meter.style.setProperty('--touches', Math.max(0, this.keys.offsetHeight - 26) + 'px'); } }
+  setKeys(k: [string, string][]) { const h = k.map(([a, b]) => `<span>${this.touche(a)}${b}</span>`).join(''); if (h !== this.keyText) { this.keys.innerHTML = this.keyText = h; this.meter.style.setProperty('--touches', Math.max(0, this.keys.offsetHeight - 26) + 'px'); } }
   /** Le point au centre : il s'agrandit quand on vise quelque chose d'utilisable. */
-  setAim(on: boolean) { this.dot.classList.toggle('hit', on); }
+  setAim(on: boolean) { this.vise = on; this.dot.classList.toggle('hit', on); }
   bubble(who: { char: { headPos(): THREE.Vector3 }; hidden: boolean; p: { name: string }; mem: { talks: number } }, t: string) {
-    let b = this.bubbles.get(who); if (!b) this.bubbles.set(who, (b = { e: el('bubble', this.root), t: 0, who })); b.t = 2.6 + t.length * 0.055; b.e.innerHTML = ''; const n = el('who', b.e); n.textContent = who.p.name; el('txt', b.e).textContent = t;
+    let b = this.bubbles.get(who); if (!b) this.bubbles.set(who, (b = { e: el('bubble', this.root), t: 0, who })); b.t = 2.6 + t.length * 0.055; b.e.innerHTML = ''; const n = el('who', b.e); n.textContent = who.p.name; el('txt', b.e).textContent = this.mots(t);
   }
   private subs = el('sub', this.root); private subT = 0;
   /** Sous-titre : ce que dit le prof (null = effacer). */
-  sub(who: string | null, text = '') { this.subs.innerHTML = ''; this.subs.classList.toggle('on', !!who); if (!who) return; el('who', this.subs).textContent = who; el('txt', this.subs).textContent = text; this.subT = 5 + text.length * 0.09; }
+  sub(who: string | null, text = '') { this.subs.innerHTML = ''; this.subs.classList.toggle('on', !!who); if (!who) return; el('who', this.subs).textContent = who; el('txt', this.subs).textContent = this.mots(text); this.subT = 5 + text.length * 0.09; }
   fade(v: boolean, text = '') { this.fadeEl.textContent = text; this.fadeEl.classList.toggle('on', v); }
   update(dt: number, clock: Clock, needs: Needs, cam: THREE.Camera, player: THREE.Vector3) {
     const t = `${clock.dayName}  ${clock.label}`; if (this.time.textContent !== t) this.time.textContent = t;

@@ -125,8 +125,10 @@ export class Player {
   update(dt: number) {
     const I = this.g.input, sens = 0.0023 * I.sensitivity;
     if (!this.eye) { this.camYaw -= I.mouseX * sens; this.camPitch = THREE.MathUtils.clamp(this.camPitch + I.mouseY * sens, -1.1, 1.25); this.zoom = THREE.MathUtils.clamp(this.zoom + I.wheel * 0.12, 0.55, 1.9); }
+    // Regarder derrière soi (tenu), et trois distances de caméra : normale, loin, au plus près
+    const dos = I.is('KeyC') && !this.eye; if (dos !== this.dos) { this.dos = dos; this.camYaw += Math.PI; } if (I.hit('KeyV') && !this.eye && !this.g.focus) this.zoom = this.zoom < 0.62 ? 1 : this.zoom < 1.3 ? 1.6 : 0.55;
     if (this.state === 'busy') { this.busyT -= dt; if (this.busyT <= 0) { const d = this.busyDone; this.busyDone = null; this.state = 'free'; d?.(); this.col.setEnabled(true); if (this.state === 'free') this.char.play('idle_breathe_01', 0.25); } }
-    const wantMove = I.is('KeyW', 'ArrowUp', 'KeyS', 'ArrowDown', 'KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight');
+    const wantMove = I.marche.k > 0.5;
     if ((this.state === 'sit' && this.char.playing === 'sit_chair_idle_neutral_01' || this.state === 'lie') && wantMove && !this.g.focus) this.getUp();
     const W = this.state === 'free' ? this.g.ile.eau(this.pos.x, this.pos.z) : null, H = this.char.look.height; // l'eau, s'il y en a ici
     if (this.nage) { if (!W || W.calme - W.fond < 1.1 * H || this.pos.y > W.y + 0.1) this.nage = false; } else if (W && W.y - this.pos.y > 1.22 * H && W.calme - W.fond > 1.16 * H) { this.nage = true; if (this.held) this.drop(); if (this.vel.y < -2.2) this.g.ile.eclabousse(-this.vel.y); }
@@ -141,11 +143,12 @@ export class Player {
   }
 
   /** Direction où rester tourné quand on ne marche pas (pêche). */ cap: number | null = null; /** Champ de vision imposé (degrés). */ focale: number | null = null; /** Décalage de la caméra vers la droite (m). */ cadre: number | null = null;
+  private dos = false; /** Direction de la caméra pour marcher, même en regardant derrière. */ private get cap0() { return this.camYaw + (this.dos ? Math.PI : 0); }
   private rec = 0; private sous = 0;
   /** Nage : on flotte sur les vagues, on avance au crawl, et les bouées marquent la limite. */
   private swim(dt: number, W: { y: number; calme: number; fond: number }) {
-    const I = this.g.input, x = (I.is('KeyD', 'ArrowRight') ? 1 : 0) - (I.is('KeyA', 'ArrowLeft') ? 1 : 0), z = (I.is('KeyS', 'ArrowDown') ? 1 : 0) - (I.is('KeyW', 'ArrowUp') ? 1 : 0), moving = x !== 0 || z !== 0, fast = moving && I.is('ShiftLeft', 'ShiftRight') && this.g.needs.get('energie') >= 8, top = fast ? 2 : 1.25, H = this.char.look.height;
-    const a = this.camYaw + Math.atan2(x, z), acc = 1 - Math.exp(-dt * 2.4); this.vel.x += ((moving ? Math.sin(a) * top : 0) - this.vel.x) * acc; this.vel.z += ((moving ? Math.cos(a) * top : 0) - this.vel.z) * acc; if (moving) this.facing += wrap(a - this.facing) * (1 - Math.exp(-dt * 4));
+    const I = this.g.input, { x, z, k: elan } = I.marche, moving = x !== 0 || z !== 0, fast = moving && I.is('ShiftLeft', 'ShiftRight') && this.g.needs.get('energie') >= 8, top = fast ? 2 : 1.25 * (0.4 + 0.6 * elan), H = this.char.look.height;
+    const a = this.cap0 + Math.atan2(x, z), acc = 1 - Math.exp(-dt * 2.4); this.vel.x += ((moving ? Math.sin(a) * top : 0) - this.vel.x) * acc; this.vel.z += ((moving ? Math.cos(a) * top : 0) - this.vel.z) * acc; if (moving) this.facing += wrap(a - this.facing) * (1 - Math.exp(-dt * 4));
     this.go += (Math.min(1, this.speed / 0.75) * (moving ? 1 : 0.4) - this.go) * (1 - Math.exp(-dt * 2.6));
     // La poussée de l'eau : on remonte à la surface comme un bouchon, après un plongeon aussi
     const but = Math.max(W.y - 1.4 * H, W.fond + 0.03); this.vel.y += ((but - this.pos.y) * 16 - this.vel.y * 5) * dt; this.vel.y = THREE.MathUtils.clamp(this.vel.y, -9, 3); this.ctrl.disableSnapToGround();
@@ -155,13 +158,13 @@ export class Player {
   }
 
   private walk(dt: number, eau = 0) {
-    const I = this.g.input, x = (I.is('KeyD', 'ArrowRight') ? 1 : 0) - (I.is('KeyA', 'ArrowLeft') ? 1 : 0), z = (I.is('KeyS', 'ArrowDown') ? 1 : 0) - (I.is('KeyW', 'ArrowUp') ? 1 : 0);
-    const moving = x !== 0 || z !== 0, tired = this.g.needs.get('energie') < 8, load = this.burden, run = moving && I.is('ShiftLeft', 'ShiftRight') && !tired && load > 0.85, top = (run ? 4.5 : 1.95) * load * (1 - 0.62 * THREE.MathUtils.smoothstep(eau, 0.2, 1.1)); this.go = 0; // on avance moins vite dans l'eau
+    const I = this.g.input, { x, z, k: elan } = I.marche;
+    const moving = x !== 0 || z !== 0, tired = this.g.needs.get('energie') < 8, load = this.burden, run = moving && I.is('ShiftLeft', 'ShiftRight') && !tired && load > 0.85, top = (run ? 4.5 : 1.95 * (0.3 + 0.7 * elan)) * load * (1 - 0.62 * THREE.MathUtils.smoothstep(eau, 0.2, 1.1)); this.go = 0; // on avance moins vite dans l'eau
     if (tired && moving && I.is('ShiftLeft')) this.g.hud.hint('Tu es trop fatigué pour courir.');
-    const a = this.camYaw + Math.atan2(x, z), tx = moving ? Math.sin(a) * top : 0, tz = moving ? Math.cos(a) * top : 0, acc = 1 - Math.exp(-dt * (this.grounded ? (moving ? 9 : 12) : 2));
+    const a = this.cap0 + Math.atan2(x, z), tx = moving ? Math.sin(a) * top : 0, tz = moving ? Math.cos(a) * top : 0, acc = 1 - Math.exp(-dt * (this.grounded ? (moving ? 9 : 12) : 2));
     this.vel.x += (tx - this.vel.x) * acc; this.vel.z += (tz - this.vel.z) * acc;
     if (moving) this.facing += wrap(a - this.facing) * (1 - Math.exp(-dt * 11));
-    else if (this.held || this.cap !== null) this.facing += wrap((this.cap ?? this.camYaw + Math.PI) - this.facing) * (1 - Math.exp(-dt * 6));
+    else if (this.held || this.cap !== null) this.facing += wrap((this.cap ?? this.cap0 + Math.PI) - this.facing) * (1 - Math.exp(-dt * 6));
     if (this.grounded && I.hit('Space')) { this.vel.y = 4.1 * Math.sqrt(load); this.grounded = false; this.air = 0.2; }
     this.vel.y -= 11.5 * dt; if (this.vel.y < -20) this.vel.y = -20;
     const want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }; if (this.vel.y > 0) this.ctrl.disableSnapToGround(); else this.ctrl.enableSnapToGround(0.3);

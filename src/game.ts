@@ -27,6 +27,7 @@ import { Jobs } from './systems/jobs';
 import { Agenda } from './systems/agenda';
 import type { Tenue } from './entities/habits';
 import { Hud } from './ui/hud';
+import { Manette, type Contexte } from './core/manette';
 import { AVATARS, Menu, type Settings } from './ui/menu';
 import { PEOPLE } from './data/people';
 import type { Look } from './entities/character';
@@ -50,13 +51,24 @@ export class Game {
   money = 40; mode: 'title' | 'play' | 'pause' | 'wardrobe' | 'sleep' = 'title'; room: Room | null = null; frame = 0; target: Interactable | null = null;
   private last = 0; private saveT = 0; private foodDay = 1; private fun = 0; private inside = true; private slow = 0; private frames = 0; private yaw = 0; private pendingTheft: Item | null = null;
 
-  constructor(canvas: HTMLCanvasElement) { this.view = new View(canvas); this.input = new Input(canvas); }
+  constructor(canvas: HTMLCanvasElement) { this.view = new View(canvas); this.input = new Input(canvas);
+    const H = this.hud, M = (this.manette = new Manette(this.input, { contexte: () => this.contexte, vise: () => H.vise, menu: () => (this.mode === 'sleep' || this.mode === 'play' ? null : this.menu?.ouvert ?? (this.mode === 'title' ? { racine: document.getElementById('home')!, retour: () => {}, reprendre: () => {} } : null)), perdue: () => { if (this.mode === 'play') { this.pause(); H.toast('La manette est débranchée.'); } }, change: () => { H.change(); this.rappel(); } }));
+    H.touche = (t) => M.touche(t); H.mots = (t) => M.mots(t);
+  }
+  /** Rappel des boutons dans les réglages. */ private rappel() { this.menu?.manette((i) => this.manette.bouton(i, this.manette.marque ?? 'ps')); }
+  manette: Manette;
+  /** Ce que fait le joueur, pour savoir à quoi sert chaque bouton de la manette. */
+  get contexte(): Contexte {
+    if (this.mode !== 'play') return this.mode === 'sleep' ? 'rien' : 'menu'; const p = this.player, P = this.ile.peche; if (this.house.bath.on) return 'douche';
+    if (this.focus) return this.focus !== P || !P ? 'devant' : P.etat === 'montre' ? 'prise' : P.etat === 'attend' || P.etat === 'touche' || P.etat === 'lutte' ? 'ligne' : 'peche';
+    if (p.ride) return p.pilote === this.cars ? 'volant' : this.ile.engins?.sousMarin ? 'sousmarin' : 'jet'; return p.held ? 'porte' : p.state === 'sit' || p.state === 'lie' || this.house.washing || this.hud.passable ? 'assis' : 'pied';
+  }
 
   async start() {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('life-unlimited-reglages') ?? '{}')); } catch { /* réglages par défaut */ }
     let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) { const now: Record<string, string> = { Male_Adult_01: 'Male_Perso', Female_Adult_12: 'Female_Perso' }; this.look = save.look; this.look.avatar = now[this.look.avatar] ?? this.look.avatar; if (!AVATARS.includes(this.look.avatar)) this.look.avatar = AVATARS[0]; }
     this.menu = new Menu({ play: () => this.play(), tidy: () => { this.player.stand(); this.things.tidy(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); location.reload(); }, settings: (s) => this.applySettings(s), look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe(), voyage: () => this.voyage(), argent: () => { this.shops.pay(-500); this.hud.toast('500 € de plus, pour essayer le jeu.'); this.play(); }, owns: (id) => this.shops?.owns(id) ?? true }, this.settings, { ...this.look });
-    this.assets.onProgress = (d, t) => this.menu.progress('La ville se réveille…', d / t);
+    this.rappel(); this.assets.onProgress = (d, t) => this.menu.progress('La ville se réveille…', d / t);
     this.assets.anisotropy = Math.min(8, this.view.gl.capabilities.getMaxAnisotropy());
     const [phys] = await Promise.all([Physics.create(), this.assets.load(PROPS, [...new Set([...AVATARS, ...PEOPLE.map((p) => p.look.avatar)])])]);
     this.physics = phys; const scene = this.view.scene;
@@ -100,7 +112,7 @@ export class Game {
   // ---------- États du jeu ----------
   /** « Mardi, 21:00 » */
   get when() { const m = Math.floor(this.clock.minutes); return `${this.clock.dayName}, ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
-  play() { const first = this.mode === 'title'; this.mode = 'play'; this.menu.show(false); this.hud.show(true); this.sound.start(); this.input.enabled = true; this.input.lock(); this.view.canvas.focus(); if (first && this.player.state === 'lie') this.hud.toast('Bonjour ! Avance pour sortir du lit.'); }
+  play() { const first = this.mode === 'title'; this.mode = 'play'; this.menu.show(false); this.hud.show(true); this.sound.start(); this.input.enabled = true; if (!this.manette.marque) this.input.lock(); else setTimeout(() => { if (this.sound.muet) this.hud.toast('Clique une fois dans la page pour avoir le son.'); }, 1500); this.view.canvas.focus(); if (first && this.player.state === 'lie') this.hud.toast('Bonjour ! Avance pour sortir du lit.'); }
   pause() { this.mode = 'pause'; this.sound.engine(0, 0); this.sound.skid(0); this.sound.embruns(0); this.sound.sousMarin(0); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.surIle(!!this.loin); this.menu.show(true, true, this.when); this.hud.show(false); this.save(); }
   /** at, face, cam : où l'on se tient, où l'on regarde, côté de la caméra (par défaut : ta chambre). */
   openWardrobe(at = this.house.bed.front, face = -Math.PI / 2 - 0.35, cam = -Math.PI / 2 - 0.2) { this.robe(false); this.mode = 'wardrobe'; this.player.stand(); this.input.enabled = false; this.input.unlock(); this.player.orbit = true; this.player.vel.set(0, 0, 0); this.player.warp(at, face); this.player.camYaw = cam; this.player.camPitch = 0.1; this.player.char.play('idle_breathe_01'); this.menu.wardrobe(true, this.look); this.hud.show(false); }
@@ -162,7 +174,7 @@ export class Game {
 
   // ---------- Boucle ----------
   private loop(t: number) {
-    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw);
+    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt);
     if (this.mode === 'title') return; // l'accueil couvre tout : on laisse la carte graphique tranquille
     this.tick(dt); this.view.render(dt); this.input.endFrame();
   }
@@ -231,7 +243,7 @@ export class Game {
   /** Choisit la chose que tu regardes, à portée de main, sans mur entre les deux. */
   findTarget() {
     const p = this.player, cam = this.view.camera, look = p.camDir(), chest = p.pos.clone(); chest.y += p.state === 'lie' ? 0.6 : 1.15; let best: Interactable | null = null, score = Infinity;
-    const found: [number, Interactable][] = []; for (const t of this.things.list) { const d = Math.hypot(t.pos.x - chest.x, t.pos.z - chest.z), dy = Math.abs(t.pos.y - chest.y), reach = t.reach ?? 1.7; if (d > reach || dy > 1.35) continue; if (d > 0.45 && (t.pos.x - chest.x) * look.x + (t.pos.z - chest.z) * look.z < -0.1) continue; /* derrière toi */ const to = t.pos.clone().sub(cam.position), l = to.length(), a = Math.acos(THREE.MathUtils.clamp(to.dot(look) / l, -1, 1)); const size = this.aimSize(t), max = Math.atan2(size, l) + 0.035; if (a > max) continue; const s = a / max + size * 1.5; // à égalité, le plus petit gagne
+    const found: [number, Interactable][] = []; for (const t of this.things.list) { const d = Math.hypot(t.pos.x - chest.x, t.pos.z - chest.z), dy = Math.abs(t.pos.y - chest.y), reach = t.reach ?? 1.7; if (d > reach || dy > 1.35) continue; if (d > 0.45 && (t.pos.x - chest.x) * look.x + (t.pos.z - chest.z) * look.z < -0.1) continue; /* derrière toi */ const to = t.pos.clone().sub(cam.position), l = to.length(), a = Math.acos(THREE.MathUtils.clamp(to.dot(look) / l, -1, 1)); const size = this.aimSize(t) * (this.manette.marque ? 1.4 : 1), max = Math.atan2(size, l) + 0.035; if (a > max) continue; const s = a / max + size * 1.5; // à égalité, le plus petit gagne
       if (s < score && t.label()) found.push([s, t]); }
     found.sort((a, b) => a[0] - b[0]);
     for (const [s, t] of found) { if (t.sight !== false) { const d = t.pos.clone().sub(chest), l = d.length(), r = this.physics.ray(chest, d.normalize(), l, 1); if (r !== null && r < l - 0.38) continue; } best = t; score = s; break; }

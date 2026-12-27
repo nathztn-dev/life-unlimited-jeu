@@ -46,7 +46,7 @@ export class Jet extends Engin {
     const but = moy - 0.27 + 0.12 * plane + this.trim * 0.7, vb = clamp((but - this.cible) / Math.max(dt, 1e-3), -5, 5), was = this.enlair; this.cible = but; this.enlair = this.pos.y > but + 0.1; this.vel.y += (this.enlair ? -8.6 : Math.max(-8.6, (but - this.pos.y) * 70 - (this.vel.y - vb) * 9)) * dt; if (was && !this.enlair && this.vel.y < -1.1) { this.plein = Math.min(1, -this.vel.y / 4); this.g.sound.plouf(this.plein * 0.7); if (mine) this.ile.engins!.secousse = Math.min(0.1, this.plein * 0.09); }
     this.pos.y += this.vel.y * dt;
     // Pousse, frein, dérive
-    const prise = this.enlair ? 0.15 : 1; if (gaz > 0) fwd += (fwd < -0.5 ? 9 : 7.5 * (1 - Math.max(0, fwd) / 26)) * dt * prise; else if (gaz < 0) fwd += (fwd > 0.4 ? -8 : fwd > -3 ? -2.4 : 0) * dt * prise; fwd -= (fwd * (gaz ? 0.05 : 0.42) + Math.sign(fwd) * (gaz ? 0 : Math.min(0.25, f))) * dt * prise; lat *= Math.exp(-dt * (this.enlair ? 0.1 : 2.1));
+    const prise = this.enlair ? 0.15 : 1; if (gaz > 0) fwd += (fwd < -0.5 ? 9 * gaz : 7.5 * (gaz - Math.max(0, fwd) / 26)) * dt * prise; else if (gaz < 0) fwd += (fwd > 0.4 ? 8 * gaz : fwd > 3 * gaz ? 2.4 * gaz : 0) * dt * prise; fwd -= (fwd * (gaz ? 0.05 : 0.42) + Math.sign(fwd) * (gaz ? 0 : Math.min(0.25, f))) * dt * prise; lat *= Math.exp(-dt * (this.enlair ? 0.1 : 2.1));
     // Quelqu'un dans l'eau devant : il ralentit tout seul
     let near = Infinity; const sg = Math.sign(fwd || gaz || 1); if (mine) for (const n of this.ile.gens.list) { if (n.hidden) continue; const [a, b] = this.local(n.pos), d = b * sg - 1.7; if (Math.abs(a) < 1.35 && d > -0.6 && d < near) near = d; } const calme = Math.sqrt(2 * 8 * Math.max(0, near - 1.2)); if (Math.abs(fwd) > calme) fwd = Math.sign(fwd) * Math.max(calme, Math.abs(fwd) - 14 * dt);
     this.steer += (turn - this.steer) * ease(dt, turn ? 5 : 7); const tour = this.steer * (0.12 + 1.15 * Math.min(1, f / 4.5)) * (1 - 0.35 * Math.min(1, f / 18)) * (gaz > 0 || f < 3 ? 1 : 0.7) * (fwd < -0.4 ? -1 : 1) * (this.enlair ? 0.35 : 1), yaw = this.yaw + tour * dt;
@@ -143,15 +143,17 @@ export class Engins implements Pilote {
   }
   private get dispo() { const p = this.g.player; return this.ile.on && p.free && !p.held; }
   /** Position de l'engin conduit, dans le repère de l'île. */ get ici() { const m = this.mien; return m ? new V(m.ix, m.pos.y, m.iz) : null; }
+  get sousMarin() { return !!this.mien && this.mien === this.sub; }
   get touches(): [string, string][] { return this.mien === this.sub ? [['Z Q S D', 'Piloter'], ['Espace', 'Monter'], ['Maj', 'Descendre'], ['F', 'Phares'], ['Molette', this.dedans ? 'Vue extérieure' : 'Vue cabine'], ...(this.sub.surface ? [['E', 'Sortir'] as [string, string]] : [])] : [['Z Q S D', 'Piloter'], ['Molette', 'Zoom'], ['E', 'Descendre']]; }
   enter(m: Jet | SousMarin) {
     const p = this.g.player; this.mien = m; p.drive(this); p.camYaw = m.yaw + PI; p.camPitch = m === this.sub ? 0.06 : 0.2; this.last = m.yaw; this.reste = 9; this.g.sound.door(false); this.dedans = false; if (m === this.sub) { this.vue = p.zoom; p.zoom = 0.55; p.char.pedals = false; this.sub.phares = this.nuit; this.g.hud.toast('Maj pour descendre, Espace pour remonter. Regarde partout avec la souris.'); } else { p.char.pedals = false; p.char.selle = true; this.g.hud.toast('Z pour accélérer, Q et D pour tourner. Prends les vagues de face pour sauter !'); }
     p.exitTo(new V(ILE.x + this.ponton.x, this.ponton.y + 0.05, ILE.z + this.ponton.e + 2)); this.assis();
   }
   private get nuit() { const h = this.g.clock.hour; return h < 6.8 || h > 19; }
+  /** On veut descendre en pleine vitesse : il ralentit d'abord. */ private sort = false;
   leave(force = false) {
-    const m = this.mien, p = this.g.player; if (!m) return; if (m === this.sub && !this.sub.surface && !force) { this.g.hud.hint('Remonte à la surface pour sortir (Espace).'); return; } if (!force && Math.abs(m.v) > 4) { this.g.hud.hint('Ralentis avant de descendre.'); return; }
-    this.mien = null; p.char.selle = false; this.g.sound.engine(0, 0); this.g.sound.sousMarin(0); this.g.sound.embruns(0); this.g.hud.dial(''); if (m === this.sub) p.zoom = Math.max(0.8, this.vue); const { x, y, e } = this.ponton, q = new V(ILE.x + x, y + 0.05, ILE.z + e + 2), lx = m.ix - x, lz = m.iz - e;
+    const m = this.mien, p = this.g.player; if (!m) return; if (m === this.sub && !this.sub.surface && !force) { this.g.hud.hint('Remonte à la surface pour sortir (Espace).'); return; } if (!force && m !== this.sub && Math.abs(m.v) > 4) { this.sort = true; return; }
+    this.sort = false; this.mien = null; p.char.selle = false; this.g.sound.engine(0, 0); this.g.sound.sousMarin(0); this.g.sound.embruns(0); this.g.hud.dial(''); if (m === this.sub) p.zoom = Math.max(0.8, this.vue); const { x, y, e } = this.ponton, q = new V(ILE.x + x, y + 0.05, ILE.z + e + 2), lx = m.ix - x, lz = m.iz - e;
     // Au ponton : on remonte dessus ; sinon on se retrouve dans l'eau, ou debout si on a pied
     if (lx > -5 && lx < 6 && lz > -9 && lz < 9) { q.set(ILE.x + clamp(m.ix, x - 2.4, x + 2.4), y + 0.05, ILE.z + clamp(m.iz, e + 0.4, e + 3.5)); if (lz < 0) q.set(ILE.x + x + 0.6, y + 0.05, m.pos.z); p.alight(q); } else { const c = m === this.sub ? 2 : 1.05, a = m.at(c, 0, -0.2), f = sol(a.x - ILE.x, a.z - ILE.z), w = mer(a.x - ILE.x, a.z - ILE.z, this.ile.sea.t); a.y = Math.max(f + 0.04, w - 1.45); p.alight(a, true); this.g.sound.splash(); }
     p.camYaw = m.yaw + PI; m.vel.multiplyScalar(0.3);
@@ -163,7 +165,7 @@ export class Engins implements Pilote {
     if (m instanceof Jet) { p.pos.copy(m.at(0, 0.21, -0.36)); const a = m.braquage * 0.5, c = Math.cos(a), s = Math.sin(a); R.l = m.at(0.352 * c, 1.068 + s * 0.05, 0.262 - 0.35 * s); R.r = m.at(-0.352 * c, 1.068 - s * 0.05, 0.262 + 0.35 * s); } else { p.pos.copy(m.at(0, -0.4 - 0.47, -0.17)); R.r = m.at(-0.363 + this.sub.manette.rotation.z * -0.1, -0.15, 0.05 + this.sub.manette.rotation.x * 0.1); R.l = m.at(0.363, -0.15, 0.05 + this.sub.levier.rotation.x * 0.1); }
   }
   update(dt: number) {
-    if (!this.sub) return; const g = this.g, I = g.input, on = (...k: string[]) => (I.is(...k) ? 1 : 0), gaz = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown'), turn = on('KeyA', 'ArrowLeft') - on('KeyD', 'ArrowRight'), cam = g.view.camera, basse = g.view.quality === 'basse';
+    if (!this.sub) return; if (this.sort && this.mien && Math.abs(this.mien.v) < 3.5) this.leave(); const g = this.g, I = g.input, on = (...k: string[]) => (I.is(...k) ? 1 : 0), gaz = this.sort && this.mien ? -Math.sign(this.mien.v) : I.gaz, turn = I.volant, cam = g.view.camera, basse = g.view.quality === 'basse';
     for (const j of this.jets) { const mine = j === this.mien, d = j.pos.distanceTo(cam.position); j.root.visible = d < 420; if (!mine && d > 160) continue; const { f, plane } = j.update(dt, mine ? gaz : 0, mine ? turn : 0, mine); if (mine) this.jet(dt, j, f, plane, gaz); }
     const s = this.sub, moi = s === this.mien; if (moi || s.pos.distanceTo(cam.position) < 200) s.update(dt, moi ? gaz : 0, moi ? turn : 0, moi ? on('Space') - on('ShiftLeft', 'ShiftRight') : 0, moi); s.spot.visible = true; if (moi) this.plongee(dt, s, gaz); if (!moi && s.phares) s.phares = false;
     (this.ile.sea.u.uCoques.value as THREE.Vector4[]).forEach((c, i) => { const j = this.jets[i], bas = j.pos.y < j.eau - 0.19 && Math.abs(j.v) < 6; c.set(bas ? j.pos.x : 0, bas ? j.pos.z : 9999, Math.sin(j.yaw), Math.cos(j.yaw)); }); (this.ile.sea.u.uBulle.value as THREE.Vector4).set(s.pos.x, s.pos.y, s.pos.z, SousMarin.R - 0.005); if (!(this.mien instanceof Jet)) this.sillage.pose(0, 0, 0, 0, dt); if (this.mien) { this.assis(); g.needs.add('plaisir', dt * 0.35); }
@@ -186,7 +188,7 @@ export class Engins implements Pilote {
   }
   /** Dans la bulle on voit tout autour ; molette pour sortir la caméra. Sur le jet-ski, caméra derrière. */
   camera(dt: number, cam: THREE.PerspectiveCamera) {
-    const m = this.mien!, p = this.g.player, I = this.g.input, sub = m === this.sub, v = Math.abs(m.v); this.reste = I.mouseX || I.mouseY ? 0 : this.reste + dt; const was = this.dedans; this.dedans = p.zoom < 0.62; this.secousse *= Math.exp(-dt * 8); p.camYaw += this.dedans || sub ? wrap(m.yaw - this.last) : 0; this.last = m.yaw; const C = p.char, moi = wrap(p.camYaw - m.yaw - PI);
+    const m = this.mien!, p = this.g.player, I = this.g.input, sub = m === this.sub, v = Math.abs(m.v); this.reste = I.regarde ? 0 : this.reste + dt; const was = this.dedans; this.dedans = p.zoom < 0.62; this.secousse *= Math.exp(-dt * 8); p.camYaw += this.dedans || sub ? wrap(m.yaw - this.last) : 0; this.last = m.yaw; const C = p.char, moi = wrap(p.camYaw - m.yaw - PI);
     if (this.dedans) {
       if (!sub && this.reste > 1.5 && v > 2) { const k = ease(dt, 2); p.camYaw -= moi * k; p.camPitch += (0.12 - p.camPitch) * k; } cam.position.copy(sub ? m.at(0, 0.3 * C.look.height - 0.02, 0.02) : m.at(0, 0.8 + 0.68 * C.look.height, -0.06)); const pen = Math.abs(moi) < 1.2 ? 1 : 0.5; cam.rotation.set(-p.camPitch, p.camYaw, (sub ? -0.6 : -0.45) * pen * new THREE.Euler().setFromQuaternion(m.quat, 'YXZ').z * -Math.cos(moi), 'YXZ'); cam.position.y -= this.secousse; C.opacity(Math.abs(moi) < 1.05 ? 1 : 0);
     } else {

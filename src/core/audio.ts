@@ -9,6 +9,7 @@ export class Sound {
   private birdT = 2; private cricketT = 1; private songT = 0; private songI = 0;
   volume = 0.7;
 
+  /** Le navigateur attend un clic ou une touche avant de laisser sortir le son. */ get muet() { return this.ctx?.state === 'suspended'; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     try { this.ctx = new AudioContext(); } catch { return; }

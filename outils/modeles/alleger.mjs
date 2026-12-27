@@ -1,0 +1,21 @@
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';import {dedup,prune,flatten,join,weld,simplify,textureCompress,meshopt,metalRough,resample,normals} from '@gltf-transform/functions';import {MeshoptEncoder,MeshoptDecoder,MeshoptSimplifier} from 'meshoptimizer';import sharp from 'sharp';import fs from 'fs';
+await MeshoptEncoder.ready;await MeshoptDecoder.ready;await MeshoptSimplifier.ready;
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});
+// nom, source, hauteur voulue (m, axe y) ou longueur, taille texture, simplification, options
+const L=[['palmier_coco','26e787f2',{h:8.2,tex:1024,cut:1}],['palmier_penche','0501d2de',{h:8.15,tex:1024,mask:.35,cut:1}],['palmier_haut','24bc514a',{h:11,tex:1024,cut:1}],['palmier_courbe','08ccca74',{h:7.4,tex:1024,mask:.4,simp:.55,cut:1}],
+['bananier','85695b82',{h:2.9,tex:1024,cut:1}],['monstera','2fa12ba0',{h:1.05,tex:1024,cut:1}],['arbuste_ile','e5afe9e2',{h:1.7,tex:1024,cut:1}],
+['transat_toile','306bd1c6',{h:1.02,tex:512}],['parasol','1014ad7c',{h:2.45,tex:512}],['cabane_sauveteur','2f147eeb',{h:4.6,tex:1024}],['barque','9922d567',{l:3.6,tex:1024}],['planche_surf','91185ba3',{h:2.1,tex:512}],['ballon_plage','c915a99e',{h:.36,tex:256}]];
+fs.mkdirSync(process.argv[2],{recursive:true});
+for(const [n,src,o] of L){if(process.argv[3]&&n!=process.argv[3])continue;const d=await io.read('glb/'+src+'.glb');const r=d.getRoot();
+ for(const m of r.listMaterials()){const x=m.getExtension('KHR_materials_pbrSpecularGlossiness');if(x)console.log(n,'specgloss');if(o.mask&&m.getAlphaMode()=='BLEND'){m.setAlphaMode('MASK').setAlphaCutoff(o.mask)}if(o.cut&&m.getAlphaMode()=='MASK')m.setDoubleSided(true)}
+ for(const a of r.listAnimations())a.dispose();
+
+ for(const nd of r.listNodes()){const sk=nd.getSkin();if(!sk||!nd.getMesh())continue;const J=sk.listJoints(),ib=sk.getInverseBindMatrices(),mul=(a,b)=>{const o=new Array(16).fill(0);for(let c=0;c<4;c++)for(let q=0;q<4;q++)for(let k=0;k<4;k++)o[c*4+q]+=a[k*4+q]*b[c*4+k];return o};const M=J.map((j,i)=>mul(j.getWorldMatrix(),ib.getElement(i,[])));
+  for(const p of nd.getMesh().listPrimitives()){const P=p.getAttribute('POSITION').clone(),N=p.getAttribute('NORMAL').clone(),jo=p.getAttribute('JOINTS_0'),we=p.getAttribute('WEIGHTS_0');for(let i=0;i<P.getCount();i++){const v=P.getElement(i,[]),n=N.getElement(i,[]),j=jo.getElement(i,[]),w=we.getElement(i,[]),o=[0,0,0],u=[0,0,0];let sw=0;for(let k=0;k<4;k++){if(!w[k])continue;sw+=w[k];const m=M[j[k]];for(let q=0;q<3;q++){o[q]+=w[k]*(m[q]*v[0]+m[4+q]*v[1]+m[8+q]*v[2]+m[12+q]);u[q]+=w[k]*(m[q]*n[0]+m[4+q]*n[1]+m[8+q]*n[2])}}const l=Math.hypot(...u)||1;P.setElement(i,o.map(x=>x/(sw||1)));N.setElement(i,u.map(x=>x/l))}p.setAttribute('POSITION',P).setAttribute('NORMAL',N).setAttribute('JOINTS_0',null).setAttribute('WEIGHTS_0',null).setAttribute('TANGENT',null)}
+  const mesh=nd.getMesh();nd.setSkin(null).setMesh(null);const s0=r.getDefaultScene()??r.listScenes()[0];for(const c of s0.listChildren())s0.removeChild(c);s0.addChild(d.createNode('fige').setMesh(mesh));sk.dispose()}
+ const T=[dedup(),metalRough(),flatten(),join(),weld()];if(o.simp)T.push(simplify({simplifier:MeshoptSimplifier,ratio:o.simp,error:.004}));await d.transform(...T);
+ // boîte englobante réelle, puis remise à l'échelle et posé au sol
+ const {getBounds}=await import('@gltf-transform/core').then(async m=>({getBounds:m.getBounds??(await import('@gltf-transform/functions')).getBounds}));const s=r.getDefaultScene()??r.listScenes()[0];const b=getBounds(s),z=b.max.map((v,i)=>v-b.min[i]);const k=o.l?o.l/Math.max(...z):o.h/z[1];
+ const root=d.createNode('racine');for(const c of s.listChildren()){s.removeChild(c);root.addChild(c)}root.setScale([k,k,k]).setTranslation([-(b.min[0]+b.max[0])/2*k,-b.min[1]*k,-(b.min[2]+b.max[2])/2*k]);s.addChild(root);await d.transform(flatten());
+ await d.transform(prune(),textureCompress({encoder:sharp,targetFormat:'webp',resize:[o.tex,o.tex],quality:82}),meshopt({encoder:MeshoptEncoder,level:'medium'}));
+ const f=`${process.argv[2]}/${n}.glb`;await io.write(f,d);console.log(n,(fs.statSync(f).size/1024|0)+'K',z.map(v=>(v*k).toFixed(2)).join('x'),r.listMaterials().map(m=>m.getName()+':'+m.getAlphaMode()).join(' '))}

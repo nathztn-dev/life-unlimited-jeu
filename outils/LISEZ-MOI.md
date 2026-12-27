@@ -1,0 +1,31 @@
+# Outils de développement
+
+Ils ne font pas partie du jeu.
+
+## Essayer le jeu sans écran
+
+Il faut Playwright et Chromium (déjà là dans une session cloud ; `export NODE_PATH=$(npm root -g)`).
+
+1. `npx vite --port 8233 --strictPort` (en arrière-plan)
+2. `node outils/navigateur.cjs` (en arrière-plan, garde le navigateur ouvert)
+3. `node outils/essai.cjs neuf outils/exemples/plage.cjs` : recharge une partie neuve (environ 20 s), puis lance le script. `suite` à la place de `neuf` : continue dans la partie ouverte.
+4. `python3 outils/planche.py planche 3 n1 n2 n3` : réunit les images de `outils/sortie/`.
+
+Un script exporte `async (p, shot) => { … }` : `p` est la page, `shot('nom')` enregistre une image. Dans la page : `jeu` (le jeu), `pas(n, dt)` (avance de n images), `vue(x, y, z, tx, ty, tz)` (caméra sur l'île). `ile.page.js` ajoute `D()` (aller sur l'île à 11 h), `gens(role, n)` et `pres(vacancier, …)`.
+
+Pour tester le site construit : servir `docs/` et donner son adresse en 3e argument de `essai.cjs`.
+
+À savoir :
+- La qualité haute en 1280 × 720 sature la mémoire et bloque le navigateur : la tester en 640 × 360. Après un blocage, relancer `navigateur.cjs`.
+- La première image après un saut de caméra peut montrer une bande sombre. Elle n'apparaît ni à l'arrivée ni en marchant.
+- Ne pas modifier `src/` pendant un essai : la page se recharge.
+
+## Préparer des modèles gratuits
+
+Dans `outils/modeles/` (`npm install` la première fois) :
+1. `python3 chercher.py 'airplane|suitcase'` : cherche dans Objaverse (modèles Sketchfab CC BY et CC0), résultat dans `obj.json` avec auteur et lien pour `CREDITS.md`.
+2. `mkdir glb`, puis `python3 telecharger.py 26e787f2` : 8 premiers caractères de l'identifiant.
+3. `node voir.cjs sortie.jpg /chemin/complet/modele.glb` : aperçu.
+4. `node alleger.mjs ../../public/models/ile [nom]` : taille réelle, textures réduites, squelette figé. Ajouter le modèle dans la liste `L`.
+
+`lister_hf.py` : textures Poly Haven (CC0) sur Hugging Face. `images_plantes.cjs` puis `images_plantes.py` : images des plantes vues de loin.

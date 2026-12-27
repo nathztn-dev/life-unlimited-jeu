@@ -20,7 +20,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
 
 ## À faire
 
-**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 : pas encore validé.
+**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 : l'île est en ligne, la suite est prête à lancer.
 
 1. **La ville**
    - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
@@ -31,9 +31,9 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
    - reste : les retours de test (durée des cours, paies et prix à ajuster).
 3. **Les vacances** (plan validé, dans cet ordre)
    - fait : l'île (plage, mer, ponton, paillote, poste de secours, 20 vacanciers), la nage, sauvegarde sur place, bouton d'essai +500 € ;
-   - reste : l'hôtel (une chambre où dormir, piscine où l'on nage, restaurant en décor seulement), à poser dans `CLAIRIERE` ; puis l'aéroport avec un guide qui accompagne et apprend les vraies étapes (enregistrement, sécurité, embarquement) ; puis l'avion (se lever, aller aux toilettes, bouton en bas à droite pour passer le vol) ;
-   - séjour de durée libre, retour quand on veut ; prix du voyage : 3 ou 4 jours de travail. Le voyage par le menu Échap est provisoire ;
-   - plus tard : douane, jet-ski, sous-marin, animations au restaurant.
+   - reste : l'hôtel, l'aéroport avec guide et douane, l'avion, le retour et le billet. Tout est décrit dans **`PROMPT-NUIT.md`**, à lancer seulement après un « vas-y » ;
+   - retours sur l'île, à l'oral : nombre d'arbres jugé bon ; fluidité et nage pas encore commentées ;
+   - plus tard : jet-ski, sous-marin, animations au restaurant.
 
 À caser quand on en reparlera : refaire les personnages.
 
@@ -69,11 +69,14 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - Sur une nouvelle idée : discuter d'abord, coder après « vas-y ».
 - Ne dire qu'une chose marche que si elle a été vérifiée.
 - Pas de pull request : pousser directement sur `main` est autorisé.
+- Branche de travail : `ville`.
+- Les petites corrections (peignoir, jupe, main dans la robe, oreilles) sont laissées de côté : priorité à finir le jeu.
 
 ## Commandes et mise en ligne
 
 - `npm install`, puis `npm run dev` : jeu en local.
 - `npx tsc --noEmit` : vérification du code. Pas de tests automatiques dans le dépôt.
+- `outils/` : essais sans écran et préparation des modèles gratuits (voir `outils/LISEZ-MOI.md`).
 - `npm run build` : écrit le site dans `docs/`, à commiter. GitHub Pages sert `main` / `docs`.
 - Adresse : https://nathztn-dev.github.io/life-unlimited-jeu/ (recharger avec Cmd + Maj + R).
 - Version à changer dans `src/ui/menu.ts`, `package.json`, `package-lock.json` et `LISEZ-MOI.md`.

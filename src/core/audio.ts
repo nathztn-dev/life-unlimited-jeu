@@ -22,6 +22,8 @@ export class Sound {
     [this.shower] = this.loop('highpass', 1800, 0); [this.water] = this.loop('bandpass', 650, 0); [this.houle] = this.loop('lowpass', 420, 0); [this.ecume] = this.loop('highpass', 1500, 0);
   }
   setVolume(v: number) { this.volume = v; if (this.ctx) this.master.gain.value = v; }
+  /** Baisse tout le reste pendant un moment tendre (k = 1). */
+  calme(k: number) { if (this.ctx) this.master.gain.setTargetAtTime(this.volume * (1 - 0.55 * k), this.ctx.currentTime, 0.5); }
   private loop(type: BiquadFilterType, freq: number, gain: number): [GainNode, BiquadFilterNode] {
     const c = this.ctx!, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noise; s.loop = true; f.type = type; f.frequency.value = freq; g.gain.value = gain;

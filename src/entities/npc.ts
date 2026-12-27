@@ -42,19 +42,26 @@ export class Npc {
   /** Hauteur des pieds. */ private get y() { return this.pos.y; } private set y(v: number) { this.pos.y = v; }
   aim = new THREE.Vector3(); partner: Npc | null = null;
   /** Ce que tu lui as demandé : te suivre, attendre, t'emmener quelque part. */
-  order: { t: 'suit' | 'attend' | 'mene'; fin: number; fil: THREE.Vector3[] } | null = null;
-  commande(t: 'suit' | 'attend' | 'mene', x = 0, z = 0) {
+  /** Scène en cours (câlin) : quelqu'un d'autre le déplace, à cette vitesse. */ scene: number | null = null;
+  order: { t: 'suit' | 'attend' | 'mene' | 'main'; fin: number; fil: THREE.Vector3[] } | null = null;
+  commande(t: 'suit' | 'attend' | 'mene' | 'main', x = 0, z = 0) {
     if (this.life?.inside) { this.life.stop(); this.life.inside = false; } this.leaveSeat(); this.cue = this.gest = null; this.rail = this.desk = null; this.path = []; this.act = 'stand'; this.pause = 0; this.anger = 0; this.show();
     if (this.order?.t !== t && this.act === 'stand') this.snapSol();
     const fil = t === 'mene' ? this.paths.route(this.pos, new THREE.Vector3(x, 0, z)).map((v) => v.clone()) : [];
     this.order = { t, fin: this.g.clock.minutes + (t === 'attend' ? 150 : 360), fil };
   }
+  /** Main dans la main : à côté de toi (vrai) ou derrière. */ cote = false; private vue = 0;
   libere() { if (!this.order) return; this.order = null; this.place = ''; this.act = 'stand'; this.pause = 1; }
   private snapSol() { const y = this.g.physics.groundY(this.pos.x, this.pos.z, this.y + 1.2); if (y !== null) this.y = y; }
   /** Avance selon la demande en cours. Renvoie sa vitesse. */
   private obeis(dt: number, d: number): number {
     const O = this.order!, g = this.g, p = g.player; if (g.clock.minutes > O.fin || g.loin || this.mem.relation < -25) { this.say(this.g.parole.dit(this, 'tchao')); this.libere(); return 0; }
     if (O.t === 'attend') return 0;
+    if (O.t === 'main') { // à ta droite, main dans la main ; derrière toi si ça ne passe pas
+      if (p.ride || d > 7 || Math.abs(p.pos.y - this.pos.y) > 1.2) { O.t = 'suit'; O.fil = []; return 0; }
+      const s = Math.sin(p.facing), c = Math.cos(p.facing), mur = g.physics.ray(p.pos.clone().setY(p.pos.y + 1), new THREE.Vector3(-c, 0, s), 0.8), cote = mur === null; this.cote = cote; const dx = p.pos.x + (cote ? -c * 0.52 : -s * 0.8) - this.pos.x, dz = p.pos.z + (cote ? s * 0.52 : -c * 0.8) - this.pos.z, l = Math.hypot(dx, dz), pas = Math.min(l, Math.min(l * 9, 5) * dt), v = pas / Math.max(dt, 0.001);
+      if (l > 0.02) { this.pos.x += (dx / l) * pas; this.pos.z += (dz / l) * pas; } this.facing += wrap((l > 0.7 ? Math.atan2(dx, dz) : p.facing) - this.facing) * (1 - Math.exp(-dt * 9)); this.vue += (v - this.vue) * (1 - Math.exp(-dt * 10)); return this.vue > 0.2 ? this.vue : 0;
+    }
     if (O.t === 'suit') {
       // Il marche dans tes pas : un point tous les 60 cm, pour passer les portes et les escaliers comme toi.
       const fin = O.fil[O.fil.length - 1] ?? this.pos; if (fin.distanceTo(p.pos) > 0.6) O.fil.push(p.pos.clone()); if (O.fil.length > 200) O.fil.shift();
@@ -118,7 +125,9 @@ export class Npc {
   }
 
   feel(n: number) { this.mem.relation = THREE.MathUtils.clamp(this.mem.relation + n, -100, 100); }
-  say(t: string) { if (this.life?.inside && !this.g.homes.of(this.p.home).inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
+  /** L'air qu'il a : selon ce qu'il pense de toi et ce qui se passe. */
+  private mine(d: number) { if (this.scene !== null) return; const r = this.mem.relation, C = this.g.couple, V = this.char.visage; V.yeux = 0; V.humeur = C.peine(this.p.id) ? 'triste' : this.anger > 0 || (d < 6 && (r < -25 || this.mem.stole.length)) ? 'fache' : C.est(this.p.id) && d < 9 ? 'sourire' : d < 4 && r > 20 ? 'sourire' : d < 4 && r >= -5 && this.greet > 0 ? 'doux' : this.act === 'chat' ? 'doux' : 'neutre'; }
+  say(t: string) { this.char.visage.parle = 0.4 + t.length * 0.05; if (this.life?.inside && !this.g.homes.of(this.p.home).inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
 
   /** Phrases qui restent à dire, et temps avant la suivante. */ private file: string[] = []; private fileT = 0; /** Parle en ce moment à un ami. */ parle = 0;
   get enCours() { return this.file.length > 0; }
@@ -153,11 +162,11 @@ export class Npc {
   update(dt: number) {
     if (this.life?.inside && !this.order) { this.life.update(dt); return; }
     if (this.leaving > 0 && (this.leaving -= dt) <= 0) { const d = this.home.front; if (d.open && this.pos.distanceTo(this.home.gate.c) > 1.2) d.toggle(); }
-    if (!this.order) { const s = this.slot(); if (s !== this.place && (this.pause <= 0 || (this.act !== 'walk' && this.greet <= 0 && this.anger <= 0))) { this.pause = 0; this.go(s); } }
+    if (!this.order && this.scene === null) { const s = this.slot(); if (s !== this.place && (this.pause <= 0 || (this.act !== 'walk' && this.greet <= 0 && this.anger <= 0))) { this.pause = 0; this.go(s); } }
     if (this.hidden) return;
     const pl = this.g.player.pos, d = Math.hypot(pl.x - this.pos.x, pl.z - this.pos.z) + (Math.abs(pl.y - this.pos.y) > 1.6 ? 6 : 0); this.anger = Math.max(0, this.anger - dt); this.gestT -= dt; this.greet -= dt; this.parle -= dt; this.enchaine(dt, d);
-    let v = 0; if (this.pause > 0) this.pause -= dt;
-    if (this.sideT > 0) { // un pas de côté rapide, sauf contre un mur
+    let v = 0; if (this.pause > 0) this.pause -= dt; this.mine(d);
+    if (this.scene !== null) v = this.scene; else if (this.sideT > 0) { // un pas de côté rapide, sauf contre un mur
       this.sideT -= dt; const wall = this.g.physics.ray(this.pos.clone().setY(this.y + 0.7), this.side, 0.5); if (wall === null) { v = 2.4; this.pos.addScaledVector(this.side, v * dt); this.facing += wrap(Math.atan2(this.side.x, this.side.z) - this.facing) * (1 - Math.exp(-dt * 9)); } if (this.sideT <= 0 && this.act === 'chat') this.go(this.place);
     } else if (this.order) v = this.pause > 0 ? 0 : this.obeis(dt, d);
     else if (this.act === 'walk' && this.pause <= 0) {
@@ -182,12 +191,12 @@ export class Npc {
     // Hauteur du sol
     if (this.act !== 'sit') { const gy = this.g.physics.groundY(this.pos.x, this.pos.z, this.y + 1.2); if (gy !== null) this.y += (gy - this.y) * (1 - Math.exp(-dt * 12)); }
     // Se tourne vers toi quand il te parle
-    const facingYou = this.act !== 'sit' && this.act !== 'walk' && !this.cue && (this.greet > 0 || this.anger > 0) || (this.act === 'walk' && this.pause > 0 && this.greet > 0); if (facingYou) this.facing += wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing) * (1 - Math.exp(-dt * 5)); else if ((this.act === 'chat' || (this.act === 'work' && !this.cue)) && this.wantFace !== null) this.facing += wrap(this.wantFace - this.facing) * (1 - Math.exp(-dt * 4));
+    const facingYou = this.scene === null && this.order?.t !== 'main' && (this.act !== 'sit' && this.act !== 'walk' && !this.cue && (this.greet > 0 || this.anger > 0) || (this.act === 'walk' && this.pause > 0 && this.greet > 0)); if (facingYou) this.facing += wrap(Math.atan2(pl.x - this.pos.x, pl.z - this.pos.z) - this.facing) * (1 - Math.exp(-dt * 5)); else if ((this.act === 'chat' || (this.act === 'work' && !this.cue)) && this.wantFace !== null) this.facing += wrap(this.wantFace - this.facing) * (1 - Math.exp(-dt * 4));
     const C = this.char, friends = this.act === 'chat' ? this.g.npcs.list.filter((n) => n !== this && n.act === 'chat' && n.pos.distanceTo(this.pos) < 2.5) : [];
     C.lookAt = d < (this.greet > 0 ? 8 : 3.4) ? this.g.player.char.headPos() : friends.length ? friends[Math.floor(this.g.clock.minutes / 7) % friends.length].char.headPos() : null;
     if (this.act !== 'sit') {
       if (this.anger > 0) C.play('gestic_talk_angry_02', 0.3); else if (this.gestT > 0) C.play('gestic_talk_neutral_01', 0.3);
-      else if (v > 0.1) { C.play('walk_neutral_01', 0.25); C.speed(v / C.natural / C.look.height); }
+      else if (v > 0.1) { C.play(v > 2.6 ? 'run_neutral_01' : 'walk_neutral_01', 0.25); C.speed(v / C.natural / C.look.height); }
       else if (this.act === 'chat' && friends.length) { const loin = d > 14, turn = loin ? Math.floor(this.g.clock.minutes / 9) % (friends.length + 1) : -1, me = this.parle > 0 ? -1 : [this, ...friends].map((n) => n.p.id).sort().indexOf(this.p.id); C.play(turn === me ? (this.p.id.length % 2 ? 'gestic_talk_relaxed_01' : 'gestic_talk_neutral_02') : 'idle_breathe_01', 0.5); }
       else if (this.gest) C.play(this.gest, 0.4);
       else C.play(this.place === 'jardin' || this.place === 'balade' ? (Math.floor(this.yaw0) % 2 ? 'cell_phone_textmessage' : 'idle_breathe_01') : 'idle_breathe_01', 0.4);

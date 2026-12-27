@@ -4,6 +4,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { Assets } from '../core/assets';
 import { coupe, habit, peau, piece, visibles, type Tenue } from './habits';
 import { chair, doux } from './chair';
+import { Visage } from './visage';
+import { TETE } from './sculpte';
 
 export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; /** Pantalon coupé en short (vacanciers). */ court?: boolean; robe?: string | null; /** Vêtements choisis (personnages principaux) ; rien = tenue d'origine. */ tenue?: Tenue | null };
 /** Personnages faits d'après les planches de référence : leur texture contient un masque des vêtements (haut = 1, bas = 0,5). */
@@ -88,15 +90,17 @@ export class Character {
 
   private build() {
     const keep = this.current; if (this.worn.length) this.strip(); this.body.clear(); this.actions.clear(); this.mats = []; this.bones = {}; this.current = ''; this.fixes.clear(); this.lift = 0; this.gown = null; this.wearKey = '';
-    this.lids = []; const src = this.assets.avatars.get(this.look.avatar)!, model = cloneSkinned(src); this.g = this.look.avatar.startsWith('Male') ? 'm' : 'f';
+    const src = this.assets.avatars.get(this.look.avatar)!, model = cloneSkinned(src); this.g = this.look.avatar.startsWith('Male') ? 'm' : 'f';
     this.body.add(model);
     model.traverse((o) => {
       if ((o as THREE.Bone).isBone || o.name === 'Bip01') this.bones[o.name] = o as THREE.Bone;
       const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return;
-      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (m.morphTargetInfluences?.length) this.lids.push(m.morphTargetInfluences);
+      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; 
       const mat = (m.material as THREE.MeshStandardMaterial).clone(); m.material = mat; this.mats.push(mat);
-      if (OWN.test(this.look.avatar)) { if (mat.name === 'body') this.dress(m, mat); else if (mat.name === 'robe') { this.gown = m; mat.roughness = 0.95; m.visible = false; } else if (/cheveux|meches/.test(mat.name)) { mat.onBeforeCompile = cheveux(this.g); const k = 'cheveux-' + this.g; mat.customProgramCacheKey = () => k; if (mat.transparent || this.g === 'm') m.castShadow = false; if (!mat.transparent && this.g === 'm') mat.side = THREE.FrontSide; } else { mat.onBeforeCompile = chair; mat.customProgramCacheKey = () => 'chair'; } } else if (/head/i.test(mat.name)) mat.roughness = 0.55; else if (/body/i.test(mat.name)) this.dress(m, mat);
+      if (OWN.test(this.look.avatar)) { if (mat.name === 'body') this.dress(m, mat); else if (mat.name === 'robe') { this.gown = m; mat.roughness = 0.95; m.visible = false; } else if (/cheveux|meches/.test(mat.name)) { mat.onBeforeCompile = cheveux(this.g); const k = 'cheveux-' + this.g; mat.customProgramCacheKey = () => k; if (mat.transparent || this.g === 'm') m.castShadow = false; if (!mat.transparent && this.g === 'm') mat.side = THREE.FrontSide; } else { mat.onBeforeCompile = chair; mat.customProgramCacheKey = () => 'chair'; if (this.g === 'f') mat.roughness = 1.25; } } else if (/head/i.test(mat.name)) mat.roughness = 0.55; else if (/body/i.test(mat.name)) this.dress(m, mat);
     });
+    if (OWN.test(this.look.avatar)) this.bones['Bip01_Head'].scale.setScalar(TETE[this.g as 'm' | 'f']);
+    this.visage.relie(model, OWN.test(this.look.avatar), this.g === 'm');
     this.mixer = new THREE.AnimationMixer(model); this.mixer.addEventListener('finished', () => { const f = this.onFinish; this.onFinish = null; f?.(); });
     this.calibrate(model); this.play(keep || 'idle_breathe_01', 0);
   }
@@ -210,18 +214,22 @@ export class Character {
   }
   speed(s: number) { const a = this.actions.get(this.current); if (a) a.timeScale = s; }
 
-  /** Clignement des yeux : seulement pour les personnages qui ont des paupières mobiles. */
-  private lids: number[][] = []; private blinkT = 2;
-  private blink(dt: number) { this.blinkT -= dt; if (this.blinkT < -0.2) this.blinkT = 2 + Math.random() * 4; const k = this.blinkT < 0 ? Math.sin(Math.min(1, -this.blinkT / 0.2) * Math.PI) : 0; for (const l of this.lids) l[0] = k; }
+  /** Expressions, clignement des yeux, bouche. */ readonly visage = new Visage();
+  /** Tête inclinée (radians) : vers sa droite, vers le bas, tournée vers sa gauche. */ tete = { roule: 0, baisse: 0, tourne: 0 }; private incl = [0, 0, 0];
+  private incline(dt: number) {
+    const T = this.tete, I = this.incl, k = 1 - Math.exp(-dt * 4); [T.roule, T.baisse, T.tourne].forEach((v, i) => (I[i] += (v - I[i]) * k)); if (Math.abs(I[0]) + Math.abs(I[1]) + Math.abs(I[2]) < 0.005) return;
+    const wq = this.body.getWorldQuaternion(new THREE.Quaternion()), q = (x: number, y: number, z: number, a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z).applyQuaternion(wq), a);
+    for (const [b, f] of [['Bip01_Neck', 0.45], ['Bip01_Head', 0.55]] as const) this.spin(this.bones[b], q(0, 1, 0, I[2] * f).multiply(q(1, 0, 0, I[1] * f)).multiply(q(0, 0, 1, I[0] * f)));
+  }
 
   update(dt: number) {
-    if (this.lids.length) this.blink(dt);
+    this.visage.update(dt);
     // L'animation ne réécrit un os que s'il a bougé : on retire d'abord nos corrections de l'image d'avant, sinon elles s'additionnent (pieds dans le sol).
     const b = this.bones['Bip01']; for (const [o, q] of this.fixes) o.quaternion.copy(q); this.fixes.clear(); b.position.y -= this.lift;
     this.mixer.update(dt);
     this.lift = this.offset + (this.uWear.value ? this.heel : 0); b.position.y += this.lift;
     this.root.updateMatrixWorld(true);
-    if (this.nage && this.nage.k > 0.01) this.brasse(this.nage); this.gaze(dt); if (this.pedals) this.stretch(); if (this.selle) this.cheval();
+    if (this.nage && this.nage.k > 0.01) this.brasse(this.nage); this.gaze(dt); this.incline(dt); if (this.pedals) this.stretch(); if (this.selle) this.cheval();
     // Assise, la joueuse a les mains trop basses pour ses cuisses : on les pose dessus.
     this.lapW += ((this.look?.avatar === 'Female_Perso' && this.current === 'sit_chair_idle_neutral_01' ? 1 : 0) - this.lapW) * (1 - Math.exp(-dt * 6));
     if (this.lapW > 0.01) for (const s of ['r', 'l'] as const) if (this.reachW[s] < 0.5) { const S = s === 'r' ? 'R' : 'L'; this.ik(S, this.joint(`Bip01_${S}_Hand`).add(new THREE.Vector3(s === 'r' ? -0.012 : 0.012, s === 'r' ? 0.035 : 0.07, 0.12).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()))), this.lapW); }

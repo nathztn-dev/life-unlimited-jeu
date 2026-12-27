@@ -55,7 +55,7 @@ export class Chat {
   private ligne(qui: string, t: string, moi = false) { const l = document.createElement('p'); if (moi) l.className = 'moi'; const b = document.createElement('b'); b.textContent = qui + ' '; l.append(b, t); this.fil.append(l); while (this.fil.children.length > 6) this.fil.firstChild!.remove(); return l; }
 
   envoie(texte: string) {
-    const n = this.ouvert; if (!n) return; this.ligne('Toi', texte, true);
+    const n = this.ouvert; if (!n) return; this.ligne('Toi', texte, true); this.g.player.char.visage.parle = 0.4 + texte.length * 0.05;
     this.libre = false; const L = this.reponse(n, texte), tour = ++this.tour;
     if (!this.libre || !this.ia.active) { this.repond(n, texte, L); }
     else {

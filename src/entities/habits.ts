@@ -19,8 +19,8 @@ export type Habit = {
   plage?: boolean;
   /** Fichiers d'une autre pièce à réutiliser (modèle 3D et masque du corps). */
   modele?: string;
-  /** Deux-pièces assemblé : la brassière de sport et une culotte taillée dans un une-pièce, d'une seule couleur. */
-  compose?: string;
+  /** Pièce qui apporte sa propre peau : même brillance que le corps autour. */
+  chair?: number;
   /** Deux-pièces : bande de hauteur (mètres) laissée libre au milieu. */
   ventre?: [number, number];
   /** Peau, pas un vêtement : ni vendu, ni proposé dans l'armoire. */
@@ -46,10 +46,10 @@ export const HABITS: Habit[] = [
   { id: 'f_maillot_rouge', nom: 'Une-pièce rouge', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62 }, { id: 'f_maillot_anneau', nom: 'Une-pièce rouge à anneau', slot: 'haut', prix: 45, entier: true, bain: true, plage: true, rugosite: 0.62 },
   { id: 'f_maillot_noir', nom: 'Une-pièce noir', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62 }, { id: 'f_maillot_rayures', nom: 'Une-pièce à rayures', slot: 'haut', prix: 42, entier: true, bain: true, plage: true, rugosite: 0.62 },
   { id: 'f_maillot_leopard', nom: 'Une-pièce léopard', slot: 'haut', prix: 45, entier: true, bain: true, plage: true, rugosite: 0.62 }, 
-  { id: 'f_deux_marine', nom: 'Deux-pièces marine', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.7, compose: '#1d2750' },
+  { id: 'f_deux_marine', nom: 'Deux-pièces marine', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.85, chair: 0.557 },   // vraies hanches en 3D, d'après la planche
   { id: 'f_deux_noir', nom: 'Deux-pièces sport noir', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_noir', ventre: [1.015, 1.15] }, { id: 'f_deux_rouge', nom: 'Deux-pièces sport rouge', slot: 'haut', prix: 39, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_rouge', ventre: [1.015, 1.15] },
   { id: 'f_deux_rayures', nom: 'Deux-pièces sport à rayures', slot: 'haut', prix: 42, entier: true, bain: true, plage: true, rugosite: 0.62, modele: 'f_maillot_rayures', ventre: [1.015, 1.15] },
-  { id: 'f_pieds', nom: 'Pieds nus', slot: 'pieds', prix: 0, peau: true, leve: -0.017, rugosite: 0.68 },
+  { id: 'f_pieds', nom: 'Pieds nus', slot: 'pieds', prix: 0, peau: true, leve: -0.017, rugosite: 0.68, chair: 0.557 },
   { id: 'f_jean', nom: 'Jean droit', slot: 'bas', prix: 49, ourlet: 0.105 }, { id: 'f_jogging', nom: 'Jogging noir', slot: 'bas', prix: 39, ourlet: 0.125 }, { id: 'f_jupe', nom: 'Mini-jupe noire', slot: 'bas', prix: 29 },
   { id: 'f_sandales', nom: 'Sandales', slot: 'pieds', prix: 35, leve: -0.012, rugosite: 0.6 }, { id: 'f_talons', nom: 'Talons', slot: 'pieds', prix: 59, leve: 0.029, rugosite: 0.65 }, { id: 'f_baskets', nom: 'Baskets noires', slot: 'pieds', prix: 75, rugosite: 0.75 },
 ];
@@ -71,21 +71,19 @@ export function valide(avatar: string, t?: Tenue | null): Tenue | null {
 }
 
 export type Part = { id: string; nom: string; geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial; names: string[]; inverses: THREE.Matrix4[]; y0: number; y1: number };
-export type Piece = { parts: Part[]; corps: HTMLImageElement; culotte?: { teinte: string; /** Une pièce dont on connaît la hauteur en mètres. */ repere: Part } };
+export type Piece = { parts: Part[]; corps: HTMLImageElement };
 const cache = new Map<string, Promise<Piece>>(), peaux = new Map<string, Promise<THREE.Texture>>();
 const image = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Image introuvable : ' + src)); i.src = src; });
 
 export function piece(assets: Assets, id: string) {
   let p = cache.get(id);
-  const teinte = habit(id)?.compose;
-  if (!p && teinte) { p = assemble(assets, id, teinte); cache.set(id, p); p.catch(() => cache.delete(id)); }
   if (!p) {
     const src = habit(id)?.modele ?? id;
     p = Promise.all([assets.glb(`models/habits/${src}.glb`), image(`models/habits/${src}_corps.webp`)]).then(([g, corps]) => {
       const parts: Part[] = [];
       g.traverse((o) => {
         const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; const mat = m.material as THREE.MeshStandardMaterial; if (mat.name === 'logo') { if (!MARQUES) return; mat.polygonOffset = true; mat.polygonOffsetFactor = mat.polygonOffsetUnits = -2; mat.transparent = true; mat.alphaTest = 0.02; mat.depthWrite = false; }
-        mat.roughness = mat.name === 'peau' || habit(id)?.peau ? 0.68 : habit(id)?.rugosite ?? 0.92; if (mat.name !== 'logo') mat.side = THREE.DoubleSide; if (mat.map) mat.map.anisotropy = assets.anisotropy; if (mat.normalMap) mat.normalMap.anisotropy = assets.anisotropy; m.geometry.computeBoundingBox();
+        mat.roughness = mat.name === 'peau' || habit(id)?.peau ? habit(id)?.chair ?? 0.68 : habit(id)?.rugosite ?? 0.92; if (mat.name !== 'logo') mat.side = THREE.DoubleSide; if (mat.map) mat.map.anisotropy = assets.anisotropy; if (mat.normalMap) mat.normalMap.anisotropy = assets.anisotropy; m.geometry.computeBoundingBox();
         parts.push({ id, nom: mat.name, geo: m.geometry, mat, names: m.skeleton.bones.map((b) => b.name), inverses: m.skeleton.boneInverses, y0: m.userData.y0 ?? 0, y1: m.userData.y1 ?? 1 });
       });
       return { parts, corps };
@@ -93,12 +91,6 @@ export function piece(assets: Assets, id: string) {
     cache.set(id, p); p.catch(() => cache.delete(id));
   }
   return p;
-}
-/** La brassière passée dans la couleur voulue. La culotte, elle, est dessinée sur le corps (voir character.ts) : rien ne dépasse, et elle suit les jambes. */
-async function assemble(assets: Assets, id: string, teinte: string): Promise<Piece> {
-  const [haut, repere] = await Promise.all([piece(assets, 'f_brassiere'), piece(assets, 'f_maillot_noir')]);
-  const parts = haut.parts.filter((q) => q.nom !== 'logo').map((q) => { const mat = q.mat.clone(); mat.map = null; mat.color.set(teinte); mat.roughness = habit(id)!.rugosite!; return { ...q, id, nom: 'maillot', mat }; });
-  return { parts, corps: haut.corps, culotte: { teinte, repere: repere.parts[0] } };
 }
 /** Peau à la place de l'ancienne tenue (encolures, dos, bretelles). */
 export function peau(sexe: string) {
@@ -110,7 +102,7 @@ export function peau(sexe: string) {
 /** Trame du tissu vue de près : relief (rouge, vert) et teinte (bleu) d'un petit carreau répété. Pas = largeur d'un fil en mètres. */
 type Trame = 'jersey' | 'molleton' | 'toile' | 'denim';
 const TRAMES: Record<Trame, { pas: number; relief: number; teinte: number }> = { jersey: { pas: 0.0016, relief: 0.09, teinte: 0.03 }, molleton: { pas: 0.0022, relief: 0.34, teinte: 0.14 }, toile: { pas: 0.0013, relief: 0.26, teinte: 0.07 }, denim: { pas: 0.0016, relief: 0.42, teinte: 0.3 } };
-const trameDe = (id: string): Trame | null => (/tee/.test(id) ? 'jersey' : /sweat|hoodie|jogging/.test(id) ? 'molleton' : /jean/.test(id) ? 'denim' : /chemise|bain|short|jupe|robe|brassiere|maillot/.test(id) ? 'toile' : null);
+const trameDe = (id: string): Trame | null => (/tee/.test(id) ? 'jersey' : /sweat|hoodie|jogging/.test(id) ? 'molleton' : /jean/.test(id) ? 'denim' : /chemise|bain|short|jupe|robe|brassiere|maillot|deux_marine/.test(id) ? 'toile' : null);
 const trames = new Map<Trame, THREE.Texture>();
 const N_FILS = 16;
 function trame(t: Trame) {

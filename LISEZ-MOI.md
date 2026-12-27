@@ -94,7 +94,7 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 ## Nouveau dans la V1.12
 
-- Parler par écrit : approche-toi d'un habitant, appuie sur Entrée, écris ce que tu veux. Il répond (questions, chemin, compliments, insultes…). Échap ferme. Clavier seulement.
+- Parler par écrit : approche-toi d'un habitant, appuie sur Entrée, écris ce que tu veux. Une IA lui fait comprendre presque tout ce que tu écris ; si elle est en panne ou si le quota gratuit du jour est vide, il reprend ses phrases habituelles. N'écris pas de vraies infos personnelles : le texte passe par internet (Cloudflare). Échap ferme. Clavier seulement.
 - Un temps différent chaque jour : température, soleil, nuages, pluie, orage. L'île est plus chaude.
 - Un bulletin chaque vendredi à 16 h : boîte aux lettres, ou Agenda du téléphone.
 - 23 leçons en plus (40 en tout) et une nouvelle matière : la physique-chimie, le mercredi à 14 h.

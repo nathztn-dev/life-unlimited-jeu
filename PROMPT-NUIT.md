@@ -28,7 +28,7 @@
 
 **Ce qui reste**
 - Les retours de test.
-- Ensuite : jet-ski, sous-marin, animations du restaurant.
+- Jet-ski, sous-marin et restaurant : faits depuis (1.10.0, avec la pêche et la manette), voir `CLAUDE.md`.
 
 ---
 

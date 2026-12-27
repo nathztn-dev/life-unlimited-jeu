@@ -1,4 +1,4 @@
-# Life Unlimited (V1.9)
+# Life Unlimited (V1.10)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -26,7 +26,26 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | F | manger, dormir, ouvrir l'agenda, lire une étiquette |
 | Échap | pause et réglages |
 
-**En voiture** : clic sur la portière pour monter. Z avancer, S freiner ou reculer, Q et D tourner, Espace frein à main, H klaxon, E sortir, molette au plus près pour la vue du conducteur.
+**En voiture** : clic sur la portière pour monter. Z avancer, S freiner ou reculer, Q et D tourner, Espace frein à main, H klaxon, F phares, E sortir (la voiture freine toute seule), molette au plus près pour la vue du conducteur.
+
+**À la manette (PS5 ou Xbox)** : branche-la et appuie sur un bouton, les aides à l'écran changent toutes seules. Mêmes touches que GTA 6 quand l'action y existe.
+
+| PS5 | Xbox | Action |
+|---|---|---|
+| Stick gauche / droit | pareil | bouger / regarder |
+| L3 | LS | courir ; klaxon en voiture |
+| R3 | RS | regarder derrière |
+| ✕ | A | sauter ; frein à main ; remonter en sous-marin |
+| △ | Y | interagir, monter, sortir |
+| □ | X | manger, dormir, ouvrir l'agenda |
+| ◯ | B | retour ; phares en voiture |
+| R2 / L2 | RT / LT | accélérer / freiner ; R2 lance l'objet tenu |
+| L1 | LB | tourner l'objet tenu |
+| R1 | RB | plonger en sous-marin |
+| Croix bas + □ | croix bas + X | changer de vue |
+| Options | Menu | pause |
+
+**À la pêche** : prends une canne sur le ponton de l'île. Garde le clic (ou R2) appuyé puis relâche pour lancer, ferre quand ça mord, puis garde le clic (ou tourne le stick droit) pour ramener. Quand un gros tire, relâche, sinon la ligne casse. Apporte ta prise à la cuisine du restaurant : elle est grillée et servie gratuitement.
 
 **À l'école** : assieds-toi à une table au début du cours. Regarde ton agenda pour les horaires. Après la leçon, le contrôle est sur ta table : vise la réponse et clique. Rater un cours donne une mauvaise note, rien de plus.
 
@@ -38,6 +57,15 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Livreur : charge les colis à l'arrière de la fourgonnette, trouve le numéro, sonne, donne le colis.
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
+
+## Nouveau dans la V1.10
+
+- Manette PS5 et Xbox, avec les touches de GTA 6, les vibrations et les bons boutons dessinés à l'écran.
+- Deux jet-skis et un sous-marin, à conduire soi-même depuis le ponton de l'île. Sous l'eau : un récif, des poissons et une vue tout autour.
+- Le restaurant de l'hôtel : lis la carte, coche tes plats, puis pique avec la fourchette et porte à ta bouche.
+- La pêche au ponton, du petit poisson facile au gros qui peut casser la ligne, et la cuisine ouverte qui grille ta prise.
+- Phares à allumer soi-même en voiture.
+- Le bateau de l'aéroport de l'île est de nouveau visible.
 
 ## Nouveau dans la V1.9
 
@@ -112,6 +140,8 @@ La partie est sauvegardée dans ton navigateur.
 - `src/world/island.ts` : l'île ; `src/world/hotel.ts` : l'hôtel
 - `src/world/aeroport.ts` et `src/world/escale.ts` : l'aéroport de la ville et celui de l'île ; `src/world/avion.ts` : l'avion
 - `src/systems/voyage.ts` : les étapes du voyage ; `src/systems/vol.ts` : le vol
+- `src/entities/engins.ts` : le jet-ski et le sous-marin ; `src/systems/peche.ts` : la pêche ; `src/systems/repas.ts` et `src/world/cuisine.ts` : le restaurant et sa cuisine
+- `src/core/manette.ts` : les touches de la manette
 - `src/data/people.ts` : les habitants et leurs répliques
 - `src/data/lessons.ts` : les cours et l'emploi du temps
 - `src/data/articles.ts` : les prix

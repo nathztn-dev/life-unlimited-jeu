@@ -17,6 +17,10 @@ Voyage complet, en morceaux d'environ une minute : `aeroport.cjs`, `avion.cjs`, 
 
 Jet-ski et sous-marin : `jetski.cjs`, `sousmarin.cjs`, `engins-ville.cjs` (sauvegarde au large, menu en conduisant, voitures). `engins.page.js` ajoute `ENG(0)` ou `ENG('sub')` (monter dessus), `tient(touches, secondes)`, `place(engin, x, y, z, cap)`, `img()` (image du joueur) et `oeil(…)` (caméra libre sous l'eau).
 
+Restaurant : `repas.cjs` et `repas.page.js`. Pêche et cuisine : `peche.cjs` et `peche.page.js` (`quai(dx, dz, cap)`, `lancer`, `tenir`, `lacher`, `attends`).
+
+Manette : `manette.cjs` (ville) et `manette_ile.cjs` (pêche, menus). `manette.page.js` ajoute une manette simulée : `btn(i, v)`, `tape(i)`, `sticks(gx, gz, dx, dy)`, `tourner(n, tours/s)`, `aide()` (aides affichées) et `pm(n)`, à utiliser à la place de `pas(n)`.
+
 Deux essais en même temps : `GARDER=1`, l'un sur `http://localhost:8233/`, l'autre sur `http://127.0.0.1:8233/`.
 
 Pour tester le site construit : servir `docs/` et donner son adresse en 3e argument de `essai.cjs`.

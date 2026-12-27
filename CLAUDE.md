@@ -12,7 +12,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.7.1 | Short de bain pour le personnage 1 (torse et pieds nus), chez Fil & Coton et dans l’armoire | remplacée par la 1.7.2, commit aaf2351 |
 | 1.7.2 | Personnage 1 refait, rendu de la peau, des cheveux et des tissus, clignement des yeux, vêtements repris, 2 shorts de bain et 5 une-pièce, mains posées en position assise | remplacée par la 1.8.0, commit 487cea2 |
 | 1.8.0 | Bloc 3, première partie : l'île (plage, mer où l'on nage, vacanciers), aller et retour par le menu Échap, bouton d'essai +500 € | remplacée par la 1.9.0, commit 3eda2f3 |
-| 1.9.0 | Bloc 3, suite : hôtel, aéroport de la ville, vol de 12 minutes, aéroport de l'île, retour, billet à 290 € | **en ligne** (`main`) depuis le 27 décembre 2026 |
+| 1.9.0 | Bloc 3, suite : hôtel, aéroport de la ville, vol de 12 minutes, aéroport de l'île, retour, billet à 290 € | **en ligne** (`main`) depuis le 27 décembre 2026, commit 4bd901d |
+| 1.10.0 | Jet-skis et sous-marin à conduire, restaurant de l'hôtel (carte, fourchette), pêche au ponton et cuisine ouverte, manette PS5 et Xbox, phares en voiture, bateau navette de nouveau visible | sur `ville`, pas encore en ligne |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -21,7 +22,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
 
 ## À faire
 
-**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 en ligne (1.9.0) ; jet-ski, sous-marin et repas animés en cours.
+**Grand chantier**, par blocs. Blocs 1 et 2 codés, en ligne, retours de test attendus. Bloc 3 en ligne (1.9.0) ; la suite (1.10.0) est codée sur `ville`, mise en ligne à décider.
 
 1. **La ville**
    - fait : carte, maisons, immeubles, place ; intérieurs de l'école, des 3 commerces et du restaurant ; 3 voitures (conduite réaliste et simple, pas de dégâts visibles, les habitants s'écartent) ; douche manuelle ;
@@ -35,7 +36,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
    - fait aussi (1.9.0, en ligne) : hôtel, aéroport avec guide, avion, arrivée et bagages, retour quand on veut, billet. Détail et limites dans **`PROMPT-NUIT.md`** ;
    - reste : les retours de test ;
    - retours sur l'île, à l'oral : nombre d'arbres jugé bon ; fluidité et nage pas encore commentées ;
-   - plus tard : jet-ski, sous-marin, animations au restaurant.
+   - fait aussi (1.10.0, sur `ville`) : jet-ski, sous-marin, restaurant, pêche, cuisine, manette.
 
 À caser quand on en reparlera : refaire les personnages.
 
@@ -51,6 +52,10 @@ Testé sur la 1.8.0 (navigateur sans écran) : aller et retour par le menu, sauv
 
 Testé sur la 1.9.0 (navigateur sans écran), à pied et en visant vraiment : aéroport de la ville, montée à bord, ceinture, toilettes, repas commencé, un vol entier (11 min 44), vol passé, arrivée sur l'île, valise attrapée, bateau, retour complet jusqu'au jardin ; sauvegarde et reprise en vol et aux bagages ; ancienne partie de la 1.8.0 ; nuit et qualité « Basse » ; hôtel (dormir, armoire, salle d'eau, piscine, tous les sièges). Le début de l'aéroport (navette, billet, enregistrement) a été testé à part.
 
+Testé sur la 1.10.0 (navigateur sans écran) : jet-ski et sous-marin ; un repas entier ; pêche (petit et gros poisson, ligne cassée, seau, sauvegarde), poisson grillé et mangé. Manette simulée (PS5, et aides à l'écran pour Xbox) : accueil, menus, marche, course, saut, objets, meubles, voiture, jet-ski, sous-marin, pêche, repas, douche, armoire, agenda, cours et copie, boulangerie, caisse, débranchement. La ville n'est pas plus lourde que la 1.9.0 ; la plage, le récif et le restaurant demandent moins que la ville.
+
+Pas vérifié sur la 1.10.0 : une vraie manette (ordre des boutons, vibrations) ; tournée de livraison et avion à la manette ; pêche de nuit ; reprise d'une partie avec un plat en cuisine ; quitter la table puis revenir.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -64,6 +69,8 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - La plage n'est pas en ville : on y va en avion depuis l'aéroport. Une petite île suffit, avec peu d'arbres : elle doit rester légère pour l'ordinateur.
 - 2 ou 3 voitures suffisent.
 - Style de la ville : petite ville française.
+- Manette : mêmes touches que GTA, surtout GTA 6. Là où GTA n'a pas l'action (porter, lancer, sous-marin), choix faits par nous.
+- Pêche : prise mangée gratuitement au restaurant ; un gros poisson peut casser la ligne, sans faire perdre patience.
 - Tenues de bain sobres, uniquement à la plage, jamais sous la douche.
 - Les autres habitants s'enferment pour se doucher : on entend l'eau, on ne voit pas d'ombre.
 
@@ -90,7 +97,10 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - `src/world/relief.ts` : forme de l'île (`rivage`, `sol`, `vague`, `LIMITE` de baignade). L'île est dans la même scène, à x = 3000, créée au premier voyage ; la ville est cachée pendant le séjour.
 - `src/world/island.ts` : l'île (décor, transats, bouées, `eau()` pour savoir où l'on nage, `CLAIRIERE` gardée libre pour l'hôtel). `src/world/flora.ts` : plantes, vrais modèles de près et images de loin (`NB` : nombre par espèce, `loin` : distance). `src/render/sea.ts` : la mer.
 - `src/entities/vacancier.ts` : les vacanciers (`GENS`, rôles, horaires, répliques).
-- `src/world/hotel.ts` : l'hôtel du Lagon (chambre, piscine, restaurant en décor).
+- `src/world/hotel.ts` : l'hôtel du Lagon (chambre, piscine, restaurant). `src/systems/repas.ts` : carte, service, fourchette ; `src/world/assiette.ts` : les plats ; `src/world/cuisine.ts` : la cuisine ouverte et son chef.
+- `src/entities/engins.ts` : jet-skis et sous-marin (`ile.engins`). `src/systems/peche.ts` : la pêche (`ile.peche`, `ESPECES`, `etat`) ; `src/entities/canne.ts`, `src/render/fil.ts`.
+- `src/core/manette.ts` : manette. `TOUCHES` : boutons selon le `contexte` (getter dans `src/game.ts`), traduits en touches du clavier ; `touche()` et `mots()` : aides et messages à l'écran. Tout nouvel ordre au clavier doit y avoir son bouton. `src/core/input.ts` : `marche`, `gaz`, `volant` (progressifs), `vibre()`.
+- Sur l'île, ajouter tout nouvel objet à `ile.gensParent`, sinon il est caché avec la ville.
 - `src/systems/voyage.ts` : le voyage (`g.vol`) : étapes (`ETAPES`), guide, agents, valise, textes de Salomé, `data` sauvegardée (`cote` : aéroport de la ville ou de l'île). `src/systems/vol.ts` : le vol (`pose(t)` : trajectoire, `EVENTS` : annonces, `saute()` : passer).
 - `src/world/aeroport.ts` (ville) et `src/world/escale.ts` (île) : même interface, `src/world/aerogare.ts`. `avion.ts` : la cabine. `bagages.ts` : valise, tapis, bateau. `paysage.ts`, `atoll.ts`, `altitude.ts` : ce qu'on voit autour et du ciel. Tout est créé au premier voyage.
 - `src/entities/voyageur.ts` : guide, agents et passagers. Lumières de nuit : matières `inside` obligatoires pour être éclairées par les lampes d'intérieur.

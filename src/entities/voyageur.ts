@@ -51,9 +51,9 @@ export class Personne {
 export class Guide extends Personne {
   private file: string[] = []; private t = 0; private fini: (() => void) | null = null; /** En train de parler. */ get parlote() { return this.t > 0 || this.file.length > 0; } private attend = false; muet = false;
   constructor(g: Game, parent: THREE.Object3D) { super(g, 0, 'Salomé', ['Female_Adult_09', '#12405a', '#1b2830', 1.15], parent, ['Prends ton temps, l’avion ne partira pas sans toi.', 'Regarde autour de toi si tu veux, je t’attends.', 'Tu peux me suivre, je marche devant.'], true); this.vite = 1.75; this.loin = 60; }
-  /** Dit plusieurs phrases à la suite, en sous-titre. */
+  /** Dit plusieurs phrases à la suite, en sous-titre. « § » au début : c'est le commandant, dans le haut-parleur. */
   dit(L: string[], fini: (() => void) | null = null) { this.file = [...L]; this.fini = fini; this.t = 0; this.suivante(); }
-  private suivante() { const s = this.file.shift(); if (!s) { const f = this.fini; this.fini = null; f?.(); return; } this.gest = 2.6; this.greet = 5; this.t = 1.6 + s.length * 0.052; this.g.hud.sub('Salomé', s); this.g.sound.voice(215, Math.min(10, Math.ceil(s.length / 7))); }
+  private suivante() { const s = this.file.shift(); if (!s) { const f = this.fini; this.fini = null; f?.(); return; } this.t = 1.6 + s.length * 0.052; if (s.startsWith('§')) { this.g.hud.sub('Commandant', s.slice(1)); this.g.sound.voice(112, Math.min(12, Math.ceil(s.length / 7))); return; } this.gest = 2.6; this.greet = 5; this.g.hud.sub('Salomé', s); this.g.sound.voice(215, Math.min(10, Math.ceil(s.length / 7))); }
   coupe() { this.file = []; this.t = 0; this.fini = null; }
   /** Marche jusqu'au bout du trajet en t'attendant, puis fait la suite. */
   mene(L: THREE.Vector3[], fini: () => void) { this.va(L, fini); }

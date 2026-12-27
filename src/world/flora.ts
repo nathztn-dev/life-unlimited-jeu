@@ -10,21 +10,22 @@ export const ESPECES = [
   { nom: 'bananier', w: 2.9, loin: 19, tronc: 0.09 }, { nom: 'monstera', w: 2.127, loin: 16, tronc: 0 }, { nom: 'arbuste_ile', w: 1.7, loin: 14, tronc: 0 },
 ];
 const NB = [12, 8, 12, 10, 12, 20, 20]; // au plus, tout près
+/** Modèles et vent partagés entre l'île et l'aéroport de l'île : rien n'est chargé deux fois. */ let MODELES: Promise<THREE.Group[]> | null = null; const VENT = { value: 0 };
 type Piece = { mesh: THREE.InstancedMesh; m: THREE.Matrix4 };
 
 export class Flore {
-  private pieces: Piece[][] = []; private base: THREE.Vector2[] = []; private far!: THREE.InstancedMesh; private cases!: THREE.InstancedBufferAttribute; private wind = { value: 0 }; private frustum = new THREE.Frustum(); private M = ESPECES.map(() => [] as THREE.Matrix4[]);
+  private pieces: Piece[][] = []; private base: THREE.Vector2[] = []; private far!: THREE.InstancedMesh; private cases!: THREE.InstancedBufferAttribute; private wind = VENT; private frustum = new THREE.Frustum(); private M = ESPECES.map(() => [] as THREE.Matrix4[]);
   private ready: THREE.Matrix4[] = []; quality = 1;
   constructor(private parent: THREE.Object3D, private assets: Assets, public list: Plante[], private origin: THREE.Vector3) {}
 
   async load() {
-    const got = await Promise.all(ESPECES.map((e) => this.assets.glb(`models/ile/${e.nom}.glb`)));
+    const got = await (MODELES ??= Promise.all(ESPECES.map((e) => this.assets.glb(`models/ile/${e.nom}.glb`))).catch((x) => { MODELES = null; throw x; }));
     got.forEach((src, k) => {
       src.updateMatrixWorld(true); const v = new THREE.Vector3(), c = new THREE.Vector2(); let n = 0; const P: Piece[] = [];
       src.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (v.y < 0.22) { c.x += v.x; c.y += v.z; n++; } } });
       if (n) c.divideScalar(n); this.base.push(c); // pied du tronc : c'est lui qui est planté, pas le milieu du feuillage
       src.traverse((o) => {
-        const m = o as THREE.Mesh; if (!m.isMesh) return; const mat = m.material as THREE.MeshStandardMaterial; mat.roughness = Math.max(0.62, mat.roughness); mat.metalness = 0; mat.metalnessMap = null; if (mat.map) mat.map.anisotropy = 4; if (mat.alphaTest > 0) { mat.alphaTest = 0.38; mat.color.multiplyScalar(1.25); } if (k >= 4) mat.side = THREE.DoubleSide; this.sway(mat, k < 4 ? 0.05 : 0.035);
+        const m = o as THREE.Mesh; if (!m.isMesh) return; const mat = m.material as THREE.MeshStandardMaterial; mat.roughness = Math.max(0.62, mat.roughness); mat.metalness = 0; mat.metalnessMap = null; if (mat.map) mat.map.anisotropy = 4; if (!mat.userData.flore) { mat.userData.flore = true; if (mat.alphaTest > 0) { mat.alphaTest = 0.38; mat.color.multiplyScalar(1.25); } if (k >= 4) mat.side = THREE.DoubleSide; this.sway(mat, k < 4 ? 0.05 : 0.035); }
         const im = new THREE.InstancedMesh(m.geometry, mat, NB[k]); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; im.count = 0; this.parent.add(im); P.push({ mesh: im, m: new THREE.Matrix4().makeTranslation(-c.x, 0, -c.y).multiply(m.matrixWorld) });
       }); this.pieces.push(P);
     });

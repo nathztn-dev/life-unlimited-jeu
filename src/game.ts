@@ -200,7 +200,7 @@ export class Game {
     if (I.hit('KeyF')) { if (p.state === 'lie') this.sleep(); else this.useHeld(); }
     if (I.hitRaw('Escape') && this.mode === 'play') this.pause();
     const k: [string, string][] = []; const h = p.held;
-    if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') k.push(['E', 'Se lever']); else if (p.ride) k.push(['Espace', 'Frein à main'], ['H', 'Klaxon'], ['E', 'Sortir']);
+    if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') { if (!p.retenu) k.push(['E', 'Se lever']); } else if (p.ride) k.push(['Espace', 'Frein à main'], ['H', 'Klaxon'], ['E', 'Sortir']);
     else if (this.house.washing) k.push(['E', 'Sortir de la douche']);
     else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.id === 'classeur') k.push(['F', 'Ouvrir l’agenda']); if (h.id.startsWith('colis-')) k.push(['F', 'Lire l’étiquette']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
   }

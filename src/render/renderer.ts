@@ -27,12 +27,12 @@ export class View {
 
   setQuality(q: Quality) {
     this.quality = q;
-    this.composer?.dispose();
+    this.composer?.dispose(); this.ao = null;
     this.composer = new EffectComposer(this.gl, { frameBufferType: THREE.HalfFloatType, multisampling: q === 'haute' ? 4 : 0 });
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     if (q !== 'basse') {
       const ao = new N8AOPostPass(this.scene, this.camera, innerWidth, innerHeight);
-      Object.assign(ao.configuration, { aoRadius: 1.1, distanceFalloff: 0.7, intensity: 3.6, halfRes: q === 'moyenne', gammaCorrection: false });
+      this.ao = ao.configuration as never; Object.assign(ao.configuration, { aoRadius: 1.1, distanceFalloff: 0.7, intensity: 3.6, halfRes: q === 'moyenne', gammaCorrection: false });
       ao.setQualityMode(q === 'haute' ? 'Medium' : 'Low');
       this.composer.addPass(ao as never);
     }
@@ -51,5 +51,8 @@ export class View {
     this.composer?.setSize(w, h);
   }
 
+  private ao: { aoRadius: number; intensity: number } | null = null;
+  /** Le nez contre les parois (siège d'avion) : ombres de contact plus fines, sinon elles bavent. */
+  serre(v: boolean) { if (this.ao) { this.ao.aoRadius = v ? 0.16 : 1.1; this.ao.intensity = v ? 2 : 3.6; } }
   render(dt: number) { this.gl.info.reset(); this.composer.render(dt); }
 }

@@ -53,7 +53,10 @@ export class Player {
   }
   /** Animation pendant laquelle on attend (douche, dents...). */
   timed(anim: string, secs: number, done: () => void) { this.drop(); this.state = 'busy'; this.busyT = secs; this.busyDone = done; this.vel.set(0, 0, 0); this.char.play(anim, 0.3); }
+  /** Garde la caméra dans un endroit étroit (cabine de l'avion). */ borne: ((c: THREE.Vector3) => void) | null = null;
+  /** Ce qui empêche de se lever (ceinture attachée), ou null. */ retenu: string | null = null;
   getUp() {
+    if (this.retenu && this.state === 'sit') { this.g.hud.hint(this.retenu); return; }
     if (this.state === 'sit') {
       const seat = this.pos.clone(), f = new THREE.Vector3(Math.sin(this.facing), 0, Math.cos(this.facing)); this.state = 'busy'; this.busyT = 1.5;
       this.char.play('sit_stand_up_chair_01', 0.15, { once: true, speed: 1.6 });
@@ -218,7 +221,7 @@ export class Player {
     const at = (a: number) => P.sweep(start, dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), a), want, 0.12, mask, skip), mid = at(0), free = Math.min(mid, at(0.16) * 1.12, at(-0.16) * 1.12);
     if (jump) this.camDist = mid; else if (free < this.camDist - 0.02) { this.wait = 0.35; this.camDist += (free - this.camDist) * (1 - Math.exp(-dt * 11)); } else if ((this.wait -= dt) < 0) this.camDist += (free - this.camDist) * (1 - Math.exp(-dt * 2.6));
     cam.position.copy(start).addScaledVector(dir, Math.min(this.camDist, mid + 0.1)); cam.position.y += 0.36 * (1 - THREE.MathUtils.smoothstep(this.camDist, 0.45, 1.15)) * (lie ? 0 : 1); /* dos au mur : on regarde par-dessus la tête */ this.shake *= Math.exp(-dt * 9); cam.position.y -= this.shake;
-    const bas = this.g.loin ? this.g.loin.plancher(cam.position.x, cam.position.z) : GROUND + 0.12; if (cam.position.y < bas && !inside) cam.position.y = bas;
+    const bas = this.g.loin ? this.g.loin.plancher(cam.position.x, cam.position.z) : GROUND + 0.12; if (cam.position.y < bas && !inside) cam.position.y = bas; this.borne?.(cam.position);
     cam.rotation.set(-this.camPitch, this.camYaw, 0, 'YXZ');
     const fov = this.running ? 67 : 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
     this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near ? 0 : 1);

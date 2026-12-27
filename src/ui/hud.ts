@@ -13,6 +13,8 @@ export class Hud {
   /** Compteur de vitesse (null = à pied). */
   speed(v: number | null) { this.dial(v === null ? '' : v + ' km/h'); }
   dial(t: string) { if (this.meter.textContent !== t) this.meter.textContent = t; }
+  private saut: HTMLButtonElement | null = null; /** Bouton « passer » en bas à droite. */ onPasse: () => void = () => {};
+  passer(t: string | null) { if (!t) { this.saut?.remove(); this.saut = null; return; } if (this.saut) return; this.saut = el('saut', this.root, 'button') as HTMLButtonElement; this.saut.innerHTML = `<kbd>P</kbd>${t}`; this.saut.onclick = () => { this.saut?.blur(); this.onPasse(); }; }
   private purse = el('argent', this.root);
   /** Argent en poche, montré seulement quand il sert. */
   money(t: string, on: boolean) { if (this.purse.textContent !== t) this.purse.textContent = t; this.purse.classList.toggle('on', on); }

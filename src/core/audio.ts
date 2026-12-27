@@ -56,6 +56,12 @@ export class Sound {
     if (!this.motor) { if (!load) return; const f = c.createBiquadFilter(), g = c.createGain(); f.type = 'lowpass'; g.gain.value = 0; f.connect(g).connect(this.master); const o = (['sawtooth', 'square', 'triangle'] as OscillatorType[]).map((k, i) => { const n = c.createOscillator(), v = c.createGain(); n.type = k; v.gain.value = [0.5, 0.18, 0.7][i]; n.connect(v).connect(f); n.start(); return n; }); this.motor = { o, f, g }; }
     const m = this.motor, hz = 34 + rev * 92; m.o.forEach((n, i) => n.frequency.setTargetAtTime(hz * [1, 2.01, 0.5][i], t, 0.06)); m.f.frequency.setTargetAtTime(170 + rev * 620 + load * 180, t, 0.08); m.g.gain.setTargetAtTime(load ? 0.05 + load * 0.055 : 0, t, 0.09);
   }
+  private jet?: { souffle: GainNode; grave: GainNode; f: BiquadFilterNode; o: OscillatorNode; g: GainNode };
+  /** Bruit de l'avion entendu de la cabine : gaz = moteurs (0 à 1), air = vitesse (0 à 1). */
+  avion(gaz: number, air: number) {
+    if (!this.ctx) return; const c = this.ctx, t = c.currentTime; if (!this.jet) { if (!gaz) return; const [souffle, f] = this.loop('bandpass', 700, 0), [grave] = this.loop('lowpass', 150, 0), o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; g.gain.value = 0; o.connect(g).connect(this.master); o.start(); this.jet = { souffle, grave, f, o, g }; }
+    const j = this.jet; j.souffle.gain.setTargetAtTime(gaz * 0.045 + air * 0.05, t, 0.5); j.f.frequency.setTargetAtTime(420 + gaz * 500 + air * 260, t, 0.6); j.grave.gain.setTargetAtTime(gaz * 0.3, t, 0.5); j.o.frequency.setTargetAtTime(260 + gaz * 620, t, 0.8); j.g.gain.setTargetAtTime(gaz * 0.007, t, 0.6);
+  }
   skid(v: number) { if (!this.ctx) return; if (!this.tyres) { if (!v) return; [this.tyres] = this.loop('bandpass', 1500, 0); } this.tyres.gain.setTargetAtTime(v * 0.1, this.ctx.currentTime, 0.07); }
   horn(k = 1) { for (const f of [392, 494]) { this.tone(f * k, 0.5, 0.1, 'sawtooth'); this.tone(f * k * 2, 0.45, 0.02, 'square'); } }
   beep() { this.tone(1760, 0.07, 0.05, 'square', 1760); }

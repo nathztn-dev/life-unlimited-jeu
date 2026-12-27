@@ -16,6 +16,7 @@ kbd { display: inline-block; min-width: 1.7em; padding: 0.1em 0.45em; margin-rig
 .speed { position: absolute; right: 28px; bottom: 58px; font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .keys { position: absolute; right: 28px; bottom: 26px; display: flex; gap: 18px; font-size: 14px; } .keys kbd { text-shadow: none; }
 .dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); box-shadow: 0 0 2px rgba(0, 0, 0, 0.7); transition: transform 0.1s, background 0.1s; } .dot.hit { transform: scale(2); background: #fff; }
+.saut { position: absolute; right: 28px; bottom: 62px; padding: 9px 15px 9px 11px; background: var(--glass); pointer-events: auto; font-size: 15px; } .saut:hover { background: rgba(48, 58, 62, 0.9); } .saut kbd { text-shadow: none; }
 .toasts { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; }
 .toast { padding: 9px 16px; border-radius: 7px; background: var(--glass); animation: pop 0.25s; transition: opacity 0.5s; text-shadow: none; } .toast.out { opacity: 0; }
 .bubble { position: absolute; left: 0; top: 0; max-width: 270px; padding: 8px 13px 10px; border-radius: 10px; background: #f6f3ea; color: #1d2224; text-shadow: none; line-height: 1.35; transform-origin: 50% 100%; } .bubble .who { font-size: 13px; font-weight: 700; color: #8a5a12; }

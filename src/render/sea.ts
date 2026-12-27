@@ -3,8 +3,10 @@ import * as THREE from 'three';
 import type { Sky } from './sky';
 import { retard, rivage, sol, VAGUE_GLSL, ZONE } from '../world/relief';
 
-/** Petite image répétable : relief fin de l'eau (rouge, vert), écume en réseau (bleu), grain (alpha). */
-function motifs() {
+let MOTIFS: THREE.DataTexture | null = null;
+/** Petite image répétable : relief fin de l'eau (rouge, vert), écume en réseau (bleu), grain (alpha). Fabriquée une seule fois. */
+export const motifs = () => (MOTIFS ??= dessine());
+function dessine() {
   const N = 256, d = new Uint8Array(N * N * 4), h = new Float32Array(N * N), waves: [number, number, number, number][] = []; let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
   for (let i = 0; i < 46; i++) { const a = rnd() * Math.PI * 2, f = 2 + Math.floor(rnd() ** 1.6 * 24); waves.push([Math.round(Math.cos(a) * f), Math.round(Math.sin(a) * f), rnd() * 6.28, 1 / (2 + f)]); }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = 0; for (const [a, b, p, k] of waves) v += Math.sin(((a * x + b * y) / N) * Math.PI * 2 + p) * k; h[y * N + x] = v; }

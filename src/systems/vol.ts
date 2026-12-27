@@ -180,7 +180,7 @@ const EVENTS: [number, (v: Vol) => void][] = [
   [154, (v) => { v.ceintures(false); v.dit(['Le signal des ceintures est éteint : tu peux te détacher, te lever et te promener. Les toilettes sont tout au fond, à gauche.', 'Quand tu restes assis, garde quand même ta ceinture : l’air peut secouer sans prévenir.']); }],
   [190, (v) => v.service()],
   [250, (v) => v.dit(['§Nous sommes à 10 000 mètres d’altitude, à 850 kilomètres à l’heure. Dehors, il fait moins 50 degrés.'])],
-  [300, (v) => v.dit([v.jour ? 'Un avion vole parce que l’air passe plus vite sur le dessus de l’aile : ça le tire vers le haut.' : 'On baisse les lumières pour ceux qui veulent dormir. Tu peux fermer les yeux, je te préviens à l’arrivée.'])],
+  [300, (v) => v.dit([v.jour ? 'Tu sais pourquoi ça vole ? L’aile pousse l’air vers le bas, et l’air pousse l’aile vers le haut.' : 'On baisse les lumières pour ceux qui veulent dormir. Tu peux fermer les yeux, je te préviens à l’arrivée.'])],
   [350, (v) => { v.ceintures(true); v.dit(['§Petites turbulences devant nous. Merci de regagner vos places et d’attacher vos ceintures.', 'Pas de panique : c’est de l’air qui bouge, comme une voiture sur des pavés. L’avion est fait pour.']); }],
   [392, (v) => { v.ceintures(false); v.dit(['Et voilà, c’est fini.']); }],
   [450, (v) => v.dit(['Si tu veux aller aux toilettes, c’est le bon moment : on commence bientôt à descendre.'])],

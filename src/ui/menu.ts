@@ -3,7 +3,7 @@ import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
 import { enfile, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
 import { Home } from './home';
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number };
 export const AVATARS = ['Male_Perso', 'Female_Perso', 'Male_Adult_17', 'Male_Adult_10', 'Male_Adult_16', 'Male_Adult_04', 'Female_Adult_01', 'Female_Adult_17', 'Female_Adult_05'];
 const COLORS = ['#22262b', '#e8e6e0', '#7b8490', '#a3262e', '#c8662b', '#d9b13b', '#3f6b45', '#2b6f86', '#27407a', '#6b4a7f', '#c98ba0', '#7a5a3e'];

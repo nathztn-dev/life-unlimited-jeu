@@ -134,7 +134,7 @@ export class Game {
   /** Raccourci du menu pause, pour les essais : l'île tout de suite, ou la maison. */
   async voyage() {
     const dehors = !!this.loin; this.play(); if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
-    await this.passe(dehors ? 'Retour à la maison…' : 'En route pour l’île…', async () => { if (!dehors) await this.ile.prepare(); if (this.vol.on) this.vol.ferme(); if (dehors && this.ile.on) this.vol.data.billet = false; this.chez(dehors ? 'ville' : 'ile'); }, dehors ? '' : 'Bienvenue sur l’île ! L’eau est juste devant toi.');
+    await this.passe(dehors ? 'Retour à la maison…' : 'En route pour l’île…', async () => { if (!dehors) await this.ile.prepare(); if (dehors && (this.ile.on || this.vol.data.cote === 'ile')) this.vol.data.billet = false; if (this.vol.on) this.vol.ferme(); this.chez(dehors ? 'ville' : 'ile'); }, dehors ? '' : 'Bienvenue sur l’île ! L’eau est juste devant toi.');
   }
 
   knock(homeId: string) { this.sound.knock(); setTimeout(() => this.homes.of(homeId).knock(), 1100); }

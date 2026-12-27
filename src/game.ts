@@ -21,6 +21,9 @@ import { Npcs } from './entities/npc';
 import { Cars } from './entities/cars';
 import { Needs } from './systems/needs';
 import { School } from './systems/school';
+import { Meteo, NOMS } from './systems/meteo';
+import { Chat } from './systems/chat';
+import { Pluie } from './render/pluie';
 import { Shops } from './systems/shops';
 import { Resto } from './systems/resto';
 import { Jobs } from './systems/jobs';
@@ -50,6 +53,7 @@ function placeName(x: number, z: number) {
 export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
+  readonly chat: Chat = new Chat(this); meteo = new Meteo(); private pluie!: Pluie; private eclair = 8; /** Pluie qui tombe en ce moment, de 0 à 1. */ mouille = 0;
   school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
   /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; parole = new Parole(this); finesses = new Finesses(); private tri!: Tri;
   /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
@@ -82,7 +86,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
+    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -96,7 +100,7 @@ export class Game {
     { const sauf = new Set<THREE.Object3D>([...this.ile.groupes, ...this.vol.groupes]); await this.finesses.ajoute(scene.children.filter((c) => !sauf.has(c))); } this.trafic.init(); this.police.init(); this.tri = new Tri(scene, this.assets, () => [...this.ile.groupes, ...this.vol.groupes, ...this.carte.objets, ...this.tel.objets]); for (const c of scene.children) { let n = 0; c.traverse(() => n++); if (n > 60 && c !== this.player.char.root) paresseux(c); } for (const h of this.homes.list) paresseux(h.deco); paresseux(this.house.deco); this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
     this.menu.ready(!!save, this.view.gpuName, this.when); this.last = performance.now(); this.view.gl.setAnimationLoop((t) => this.loop(t));
     addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); if (this.mode === 'play') this.pause(); } });
-    this.input.onLockLost = () => { if (this.mode === 'carte') this.fermeCarte(); else if (this.mode === 'play') this.pause(); };
+    this.input.onLockLost = () => { if (this.chat.ouvert) this.chat.ferme(); else if (this.mode === 'carte') this.fermeCarte(); else if (this.mode === 'play') this.pause(); };
   }
   /** Rend un objet saisissable. */
   prise(i: Item) { this.things.add({ id: 'objet-' + i.id, pos: i.aim, reach: 1.75, label: () => (i.eaten || i.held || !this.player.free || this.player.held || this.shops.counting(i) || this.jobs?.locked(i) ? null : 'Prendre ' + i.kind.label), use: () => this.player.take(i) }); }
@@ -208,7 +212,7 @@ export class Game {
     if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
     if (this.tri && !this.loin) { this.tri.update(dt, this.view.camera, !this.room); this.finesses.update(this.view.camera.position); }
     const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
-    this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.loin) this.loin.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
+    this.temps(dt, inside); this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.loin) this.loin.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
     if (this.house.music.on && inside) this.needs.add('plaisir', dt * 0.1); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon') || p.seatId === 'ordi')) this.needs.add('plaisir', dt * 0.7); if (p.state === 'sit') this.needs.add('energie', dt * 0.06);
     const md = p.pos.distanceTo(this.house.music.pos); this.sound.update(dt, this.clock.hour, inside, this.house.music.on ? Math.max(0, 1 - md / 11) : 0, this.sky.cloud);
     this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
@@ -216,9 +220,17 @@ export class Game {
     if (this.frame % 30 === 0) this.checkReturn();
   }
 
+  private temps(dt: number, inside: boolean) {
+    const d = this.clock.day, h = this.clock.hour, ile = !!this.loin, M = this.meteo, avion = this.loin === this.vol; this.mouille = avion ? 0 : M.pluie(d, h, ile); this.sky.temps = avion ? null : M.ciel(d, h, ile);
+    this.hud.temps = avion ? '' : `${M.degres(d, h, ile)} °C  ·  ${NOMS[M.maintenant(d, h, ile)]}`; this.pluie.update(dt, this.view.camera.position, inside || this.ile.engins?.sousMarin ? 0 : this.mouille); this.sound.pluie(this.mouille * (inside ? 0.3 : 1));
+    if (this.mouille > 0.5 && M.jour(d, ile).temps === 'orage' && (this.eclair -= dt) < 0) { this.eclair = 9 + Math.random() * 18; this.sound.tonnerre(inside ? 0.35 : 0.9); }
+  }
+
   private controls() {
     const I = this.input, p = this.player; if (this.house.bath.on) { this.target = null; this.press = null; this.house.bath.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
     this.hud.root.classList.toggle('calme', !!this.focus); if (this.focus) { this.target = null; this.press = null; this.focus.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
+    if (this.chat.ouvert) { this.target = null; this.press = null; this.chat.controls(); return; }
+    if (I.hit('Enter') || I.hit('NumpadEnter')) { const n = this.chat.proche; if (n && !this.tel.ouvert && !p.ride) { this.chat.ouvre(n); return; } }
     if (I.hit('KeyM') && !this.tel.vise) { this.tel.ferme(); this.ouvreCarte(); return; }
     if (this.tel.ouvert) { this.target = null; this.press = null; this.hud.setAim(false); this.hud.setKeys([]); this.tel.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; } if (I.hit('KeyT')) { this.tel.ouvre(); return; }
     this.target = p.ride ? null : this.findTarget();
@@ -242,7 +254,7 @@ export class Game {
     const k: [string, string][] = []; const h = p.held;
     if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') { if (!p.retenu) k.push(['E', 'Se lever']); } else if (p.ride) k.push(...(p.pilote?.touches ?? []));
     else if (this.house.washing) k.push(['E', 'Sortir de la douche']);
-    else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.id === 'classeur') k.push(['F', 'Ouvrir l’agenda']); if (h.id.startsWith('colis-')) k.push(['F', 'Lire l’étiquette']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } this.hud.setKeys(k);
+    else if (h) { k.push(['Clic', 'Poser'], ['Clic droit', 'Lancer'], ['R', 'Tourner']); if (h.vente?.sac?.length) k.push(['F', 'Sortir un article']); if (h.id === 'classeur') k.push(['F', 'Ouvrir l’agenda']); if (h.id.startsWith('colis-')) k.push(['F', 'Lire l’étiquette']); if (h.kind.food) k.push(['F', h.kind.drink ? 'Boire' : 'Manger']); if (h.kind.play) k.push(['F', 'Jouer']); } const voisin = this.chat.proche; if (voisin && !p.ride) k.push(['Entrée', `Écrire à ${voisin.mem.talks ? voisin.p.name : 'cette personne'}`]); this.hud.setKeys(k);
   }
 
   /** Pêche gardée tant que l'île n'est pas chargée. */ private ancienne: SaveData['peche'];
@@ -274,11 +286,11 @@ export class Game {
   // ---------- Sauvegarde ----------
   save() {
     if (this.noSave || this.mode === 'title') return; const p = this.player, out = this.ile.on ? this.ile.repli(p.safePos) : p.safePos;
-    Save.write({ v: 3, ile: this.ile.on || undefined, voyage: this.vol.data, peche: this.ile.peche ? { seau: this.ile.peche.data, plats: this.ile.hotel.cuisine?.data ?? [] } : this.ancienne, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, telephone: this.tel.data, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
+    Save.write({ v: 3, ile: this.ile.on || undefined, voyage: this.vol.data, peche: this.ile.peche ? { seau: this.ile.peche.data, plats: this.ile.hotel.cuisine?.data ?? [] } : this.ancienne, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, telephone: this.tel.data, meteo: this.meteo.data.graine, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
   }
   private load(s: SaveData) {
     const at = s.pos && roomAt(s.pos[0], s.pos[2], s.pos[1]); if (s.old && !(at && at.name !== '' && !GUEST_ROOMS.includes(at))) s.pos = null;
-    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; if (s.ecole) Object.assign(this.school.data, s.ecole); if (s.metiers) Object.assign(this.jobs.data, s.metiers); this.tel.load(s.telephone); Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
+    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; if (s.ecole) Object.assign(this.school.data, s.ecole); if (s.metiers) Object.assign(this.jobs.data, s.metiers); this.tel.load(s.telephone); if (s.meteo) this.meteo.data.graine = s.meteo; Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
     for (const l of this.light.lamps) if (l.id in s.lamps) l.on = s.lamps[l.id]; this.house.tv.on = !!s.lamps.tv; for (const d of this.things.doors) if (d.id in s.doors && !s.old) d.set(s.doors[d.id]);
     this.shops.load(s.magasin); for (const i of this.things.items) { const k = s.items[i.id]; if (!k || (s.old && (i.kind.owner || this.homes.inside(new THREE.Vector3(...(k.p as [number, number, number])))))) continue; if (i.fixed) i.free(); i.place(new THREE.Vector3(...(k.p as [number, number, number])), new THREE.Quaternion(...(k.q as [number, number, number, number]))); if (k.eaten) { i.broken = !!k.broken; if (i.broken) i.kind.onBreak?.(); i.consume(); } } for (const n of this.npcs.list) if (s.people[n.p.id]) n.mem = s.people[n.p.id];
     this.cars.load(s.cars); this.homes.welcome(); this.ancienne = s.peche; if (s.peche && this.ile.peche) { this.ile.peche.load(s.peche.seau); this.ile.hotel.cuisine?.load(s.peche.plats); }

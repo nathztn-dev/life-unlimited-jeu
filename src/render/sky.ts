@@ -9,7 +9,7 @@ export class Sky {
   sunDir = new THREE.Vector3();
   /** 0 = nuit, 1 = plein jour */
   day = 1;
-  cloud = 0.35;
+  cloud = 0.35; /** Couverture imposée par la météo (null = ciel libre). */ temps: number | null = null;
   private mesh: THREE.Mesh;
   private u = {
     sunDir: { value: new THREE.Vector3(0, 1, 0) }, time: { value: 0 }, cloud: { value: 0.35 },
@@ -86,10 +86,12 @@ export class Sky {
     const e = this.sunDir.y;
     this.day = smooth(e, -0.12, 0.22);
     const golden = smooth(e, -0.12, 0.04) * (1 - smooth(e, 0.08, 0.42));
-    this.cloud = 0.38 + Math.sin(minutes / 340) * 0.2 + Math.sin(minutes / 97) * 0.08;
+    this.cloud = this.temps ?? 0.38 + Math.sin(minutes / 340) * 0.2 + Math.sin(minutes / 97) * 0.08;
+    const gris = smooth(this.cloud, 0.55, 0.9);
     const u = this.u;
     u.zenith.value.setRGB(0.0035, 0.006, 0.016).lerp(new THREE.Color(0.085, 0.24, 0.66), this.day).lerp(new THREE.Color(0.13, 0.2, 0.42), golden * 0.6);
     u.horizon.value.setRGB(0.012, 0.017, 0.032).lerp(new THREE.Color(0.56, 0.72, 0.92), this.day).lerp(new THREE.Color(1.0, 0.5, 0.26), golden * 0.62);
+    u.zenith.value.lerp(new THREE.Color(0.2, 0.23, 0.28).multiplyScalar(0.06 + this.day * 0.94), gris * 0.85); u.horizon.value.lerp(new THREE.Color(0.42, 0.45, 0.5).multiplyScalar(0.05 + this.day * 0.95), gris * 0.85);
     u.sunCol.value.set('#fff3df').lerp(new THREE.Color(1.0, 0.45, 0.16), golden).multiplyScalar(smooth(e, -0.1, 0.05));
     u.night.value = 1 - smooth(e, -0.16, 0.02); u.sunDir.value.copy(this.sunDir); u.time.value += dt; u.cloud.value = this.cloud;
     (this.scene.fog as THREE.FogExp2).color.copy(u.horizon.value).multiplyScalar(0.92);
@@ -98,7 +100,7 @@ export class Sky {
     const moon = e < -0.02, L = this.sunDir.clone();
     if (moon) L.set(-0.45, 0.8, 0.5).normalize();
     this.sun.color.set(moon ? '#8fa9e0' : '#fff1dc').lerp(new THREE.Color('#ff9a4d'), moon ? 0 : golden * 0.8);
-    this.sun.intensity = moon ? 0.16 * smooth(-e, 0.02, 0.2) : 6.4 * smooth(e, -0.02, 0.22) * lerp(1, 0.72, smooth(this.cloud, 0.4, 0.66));
+    this.sun.intensity = moon ? 0.16 * smooth(-e, 0.02, 0.2) : 6.4 * smooth(e, -0.02, 0.22) * lerp(1, 0.72, smooth(this.cloud, 0.4, 0.66)) * lerp(1, 0.42, gris);
     if (L.y < 0.06) L.y = 0.06;
     // On cale l'ombre sur une grille pour éviter qu'elle scintille quand on marche.
     const step = 1.5;

@@ -127,6 +127,10 @@ export class Sound {
     if (v > 0 && (this.mouetteT -= dt) < 0) { this.mouetteT = 9 + Math.random() * 16; const f = 1150 + Math.random() * 350, n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) this.tone(f * (1 - i * 0.03), 0.26, 0.012, 'sawtooth', f * 0.72, i * 0.34); }
   }
 
+  private averse: GainNode | null = null;
+  /** Bruit de la pluie, étouffé à l'intérieur. */
+  pluie(v: number) { if (!this.ctx) return; if (!this.averse) { if (!v) return; [this.averse] = this.loop('highpass', 1400, 0); } this.averse.gain.setTargetAtTime(v * 0.09, this.ctx.currentTime, 0.6); }
+  tonnerre(v: number) { this.burst(90, 0.5, 2.6, 0.7 * v, 'lowpass'); this.burst(220, 0.7, 1.1, 0.35 * v, 'lowpass', 0.25); }
   /** Ambiance : vent, oiseaux le jour, grillons la nuit, étouffés à l'intérieur. music = volume du poste (0 à 1). */
   update(dt: number, hour: number, inside: boolean, music: number, cloud: number) {
     if (!this.ctx) return;

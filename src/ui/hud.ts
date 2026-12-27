@@ -8,6 +8,7 @@ export class Hud {
   root = el('hud', document.body);
   private time = el('time', this.root); private place = el('place', this.root); private needs = el('needs', this.root); private toasts = el('toasts', this.root); private keys = el('keys', this.root); private dot = el('dot', this.root); private fadeEl = el('fade', document.body);
   /** Manette : boutons à la place des touches, dans les aides et les messages. */ touche: (t: string) => string = (t) => `<kbd>${t}</kbd>`; mots: (t: string) => string = (t) => t; /** Le point vise quelque chose. */ vise = false;
+  /** Température et ciel, à côté de l'heure. */ temps = '';
   private bars: HTMLElement[] = []; private bubbles = new Map<object, { e: HTMLElement; t: number; who: { char: { headPos(): THREE.Vector3 }; hidden: boolean } }>(); private lastHint = 0; private keyText = '';
   constructor() { for (const [, label] of NEEDS) { const r = el('need', this.needs); el('lbl', r).textContent = label; this.bars.push(el('fill', el('bar', r))); } }
   private meter = el('speed', this.root);
@@ -46,7 +47,7 @@ export class Hud {
   }
   fade(v: boolean, text = '') { this.fadeEl.textContent = text; this.fadeEl.classList.toggle('on', v); }
   update(dt: number, clock: Clock, needs: Needs, cam: THREE.Camera, player: THREE.Vector3) {
-    const t = `${clock.dayName}  ${clock.label}`; if (this.time.textContent !== t) this.time.textContent = t;
+    const t = `${clock.dayName}  ${clock.label}${this.temps ? '  ·  ' + this.temps : ''}`; if (this.time.textContent !== t) this.time.textContent = t;
     if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub(null); this.repere(cam, player);
     NEEDS.forEach(([n], i) => { const v = Math.round(needs.get(n)); if (this.bars[i].dataset.v !== String(v)) { this.bars[i].dataset.v = String(v); this.bars[i].style.width = v + '%'; this.bars[i].classList.toggle('low', v < 22); } });
     for (const [k, b] of this.bubbles) { b.t -= dt; const h = b.who.char.headPos(), d = h.distanceTo(player); if (b.t < 0 || b.who.hidden) { b.e.remove(); this.bubbles.delete(k); continue; } h.y += 0.36; const s = h.project(cam), vis = s.z < 1 && d < 16; b.e.style.opacity = vis ? String(Math.min(1, b.t * 3)) : '0'; b.e.style.transform = `translate(${((s.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-s.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${THREE.MathUtils.clamp(1.15 - d * 0.035, 0.65, 1).toFixed(2)})`; }

@@ -90,7 +90,7 @@ export class Street {
     for (const x of [6.2, 8.25]) { b.box(br, x, GROUND + 0.55, 19, 0.36, 1.1, 0.36, { solid: true }); b.box(stone, x, GROUND + 1.13, 19, 0.46, 0.07, 0.46); }
     // Boîte aux lettres
     b.box(A.plain('#2f4a3c', 0.4, 0.5), 8.25, GROUND + 0.8, 19.22, 0.26, 0.34, 0.1);
-    t.add({ id: 'courrier', pos: new THREE.Vector3(8.25, 0.65, 19.25), label: () => 'Regarder le courrier', use: () => this.g.hud.toast(['Une pub pour des pizzas.', 'Rien aujourd’hui.', 'Une carte postale : « Profite bien de ta nouvelle maison ! »'][this.g.clock.day % 3]) });
+    t.add({ id: 'courrier', pos: new THREE.Vector3(8.25, 0.65, 19.25), label: () => 'Regarder le courrier', use: () => (this.g.school.bulletin && !this.g.school.bulletin.lu && this.g.school.lisBulletin()) || this.g.hud.toast(['Une pub pour des pizzas.', 'Rien aujourd’hui.', 'Une carte postale : « Profite bien de ta nouvelle maison ! »'][this.g.clock.day % 3]) });
     // Mobilier de jardin
     for (const [id, only, l, m] of [['jardin-table', /set_01_table/, 'la table de jardin', 9], ['jardin-chaise1', /chair_01/, 'la chaise de jardin', 4], ['jardin-chaise2', /chair_02/, 'la chaise de jardin', 4]] as const) t.furniture(id, 'outdoor_table_chair_set_01', l, m, 6.2, GROUND + 0.025, -5.1, 0.3, { inside: false, only });
     t.prop('exterior_aircon_unit', 13.45, 1.0, 0.6, Math.PI / 2, { inside: false, scale: 0.6, only: /^(?!.*rusted)/ });

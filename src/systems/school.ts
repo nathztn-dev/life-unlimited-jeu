@@ -7,6 +7,8 @@ import type { Game } from '../game';
 import type { Board } from '../world/board';
 import { HAND, layout, PEN, Surface, wrapText, write } from '../ui/surface';
 
+/** Bulletin de la semaine, envoyé le vendredi. */
+export type Bulletin = { semaine: number; jour: number; lignes: { m: Matiere; moy: number; notes: number; abs: number; mot: string }[]; moyenne: number; mot: string; lu: boolean };
 export type Note = { l: string; m: Matiere; /** Sur 20. */ n: number; jour: number; r: string; abs?: boolean };
 type Cours = { cle: string; debut: number; matiere: Matiere; salle: 'ecole' | 'sciences'; lecon: Lecon };
 type Copie = { choix: string[][]; juste: number[]; rep: (number | null)[]; note: number | null };
@@ -15,7 +17,7 @@ const mix = <T,>(a: T[]) => { const b = [...a]; for (let i = b.length - 1; i > 0
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export class School {
-  data: { notes: Note[]; suite: Partial<Record<Matiere, number>>; inscrit: boolean; fait: string } = { notes: [], suite: {}, inscrit: false, fait: '' };
+  data: { notes: Note[]; suite: Partial<Record<Matiere, number>>; inscrit: boolean; fait: string; bulletins?: Bulletin[] } = { notes: [], suite: {}, inscrit: false, fait: '' };
   phase: 'libre' | 'cours' | 'copie' | 'rendu' = 'libre'; cours: Cours | null = null;
   private step = -1; private t = 0; private told = false; private wait = 0; private asked = 0; private answer: string[] = []; private tickN = 0; private shown = ''; private late = false; private bonus = 0;
   private paper: Surface | null = null; private pen: THREE.Group | null = null; private copie: Copie | null = null; private cur = { x: 0, y: 0 }; private blend = 0; private left = 600; private warned = false; private seat = { p: new THREE.Vector3(), f: 0 }; private fov = 40; private stroll = 0; private last = -1; private slowed = false;
@@ -37,6 +39,25 @@ export class School {
   get next() { const d = this.g.clock.day, h = this.g.clock.hour; for (let k = 0; k < 7; k++) for (const [j, t, m] of HORAIRES) if (j === (d - 1 + k) % 7 && (k || h < t + 0.7) && this.data.fait !== d + k + '-' + t) return { jour: k, nom: JOURS[j], heure: heure(t), matiere: MATIERES[m].nom, salle: MATIERES[m].salle }; return null; }
   get moyenne() { const n = this.data.notes; return n.length ? Math.round((n.reduce((a, k) => a + k.n, 0) / n.length) * 10) / 10 : null; }
 
+  get bulletin() { return this.data.bulletins?.at(-1) ?? null; }
+  /** Le vendredi à partir de 16 h (ou après), le bulletin de la semaine arrive. */
+  private envoie() {
+    const C = this.g.clock, semaine = Math.floor((C.day - 1) / 7), due = this.jour > 4 || (this.jour === 4 && C.hour >= 16) ? semaine : semaine - 1; if (due < 0 || (this.data.bulletins?.at(-1)?.semaine ?? -1) >= due || this.phase !== 'libre') return;
+    const N = this.data.notes.filter((n) => Math.floor((n.jour - 1) / 7) === due); if (!N.length) return;
+    const moy = (L: Note[]) => Math.round((L.reduce((a, k) => a + k.n, 0) / L.length) * 10) / 10;
+    const juge = (x: number) => (x >= 16 ? 'Excellent trimestre en vue.' : x >= 14 ? 'Très bon travail, continue.' : x >= 12 ? 'Bon ensemble, encore un effort.' : x >= 10 ? 'Juste la moyenne : peut mieux faire.' : x >= 7 ? 'Résultats fragiles, il faut travailler.' : 'Semaine très insuffisante.');
+    const lignes = (Object.keys(MATIERES) as Matiere[]).map((m) => ({ m, L: N.filter((n) => n.m === m) })).filter((k) => k.L.length).map(({ m, L }) => ({ m, moy: moy(L), notes: L.length, abs: L.filter((n) => n.abs).length, mot: L.every((n) => n.abs) ? 'Absent{e} à tous les cours.' : juge(moy(L)) }));
+    const moyenne = moy(N), abs = N.filter((n) => n.abs).length;
+    (this.data.bulletins ??= []).push({ semaine: due, jour: C.day, lignes, moyenne, mot: juge(moyenne) + (abs ? ` ${abs} absence${abs > 1 ? 's' : ''} non justifiée${abs > 1 ? 's' : ''}.` : ''), lu: false }); if (this.data.bulletins.length > 12) this.data.bulletins.shift();
+    this.g.tel.recoit('École des Tilleuls', 'Ton bulletin de la semaine est arrivé. Il est dans ta boîte aux lettres, et dans l’Agenda du téléphone.', 'maison'); this.g.save();
+  }
+  /** Ouvre le dernier bulletin à l'écran. */
+  lisBulletin() {
+    const b = this.bulletin, G = this.g; if (!b || G.focus) return false; b.lu = true; const f = !G.look.avatar.startsWith('Female') ? '' : 'e', nb = (x: number) => String(x).replace('.', ',');
+    const d = document.createElement('div'); d.className = 'bulletin'; d.innerHTML = `<div><h3>Bulletin · semaine ${b.semaine + 1}</h3><table><tr><th>Matière</th><th>Moyenne</th><th>Appréciation</th></tr>${b.lignes.map((l) => `<tr><td><i style="background:${MATIERES[l.m].couleur}"></i>${MATIERES[l.m].nom}</td><td><b>${nb(l.moy)}</b>/20</td><td>${l.mot.replace('{e}', f)}</td></tr>`).join('')}</table><p>Moyenne de la semaine : <b>${nb(b.moyenne)}/20</b></p><p>Moyenne générale : <b>${nb(this.moyenne ?? b.moyenne)}/20</b></p><p class="avis">${b.mot}</p><small>E ou clic pour fermer</small></div>`; G.hud.root.append(d);
+    let t = performance.now(); G.focus = { controls: () => { const I = G.input; G.hud.setAim(false); G.hud.setKeys([['E', 'Fermer le bulletin']]); if (performance.now() - t > 400 && (I.hit('KeyE') || I.hit('Mouse0'))) { d.remove(); G.focus = null; G.save(); } } }; G.sound.pick(); return true;
+  }
+
   private get places() { return this.g.town.places; }
   private board(c: Cours): Board { return this.places.boards[c.salle]; }
   private prof(c: Cours) { return this.g.npcs.get(MATIERES[c.matiere].prof)!; }
@@ -49,7 +70,7 @@ export class School {
 
   /** Appelé à chaque image. */
   update(dt: number) {
-    const G = this.g, day = G.clock.day, h = G.clock.hour, now = G.clock.minutes; if (this.last < 0) this.last = now;
+    const G = this.g, day = G.clock.day, h = G.clock.hour, now = G.clock.minutes; if (this.last < 0) this.last = now; this.envoie();
     // Cours manqués depuis la dernière fois (même en dormant)
     if (now - this.last > 0) { for (let d = Math.floor(this.last / 1440); d <= Math.floor(now / 1440); d++) for (const [j, t, m] of HORAIRES) { const end = d * 1440 + (t + DUREE) * 60; if (j === d % 7 && end > this.last && end <= now && this.phase === 'libre') this.missed(this.make(d + 1, t, m)); } this.last = now; }
     const c = this.phase === 'libre' ? this.at(day, h) : this.cours; if (c?.cle !== this.cours?.cle) { this.release(); this.cours = c; this.step = -1; this.t = 2; this.asked = 0; this.told = false; this.wait = 0; if (c) { this.board(c).reset(); } }
@@ -81,7 +102,7 @@ export class School {
   private lesson(c: Cours, n: Npc, dt: number) {
     const b = this.board(c), E = c.lecon.etapes, live = this.phase === 'cours', near = live || this.inRoom(c);
     this.teach(c, n, dt); this.t -= dt; if (this.t > 0 || (b.busy && this.asked !== 1)) return;
-    if (live && this.step === 8 && this.asked === 0) { // question à la classe
+    if (live && this.step === Math.min(8, E.length - 2) && this.asked === 0) { // question à la classe
       const [q, ok, ...ko] = c.lecon.oral; this.answer = mix([ok, ...ko]); this.asked = 1; b.ask(q, this.answer); this.speak(n, 'Une question pour vous. ' + q.replace(/[{}]/g, '')); this.t = 28; this.g.hud.toast('Vise ta réponse au tableau et clique.'); return;
     }
     if (this.asked === 1) { this.solve(c, null); return; }

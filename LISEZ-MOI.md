@@ -26,6 +26,7 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 | F | manger, dormir, ouvrir l'agenda, lire une étiquette |
 | M | grande carte : clique sur un endroit pour lancer le GPS |
 | T | téléphone |
+| Entrée | écrire à l’habitant à côté de toi |
 | Échap | pause et réglages |
 
 **En voiture** : clic sur la portière pour monter. Z avancer, S freiner ou reculer, Q et D tourner, Espace frein à main, H klaxon, F phares, E sortir (la voiture freine toute seule), molette au plus près pour la vue du conducteur.
@@ -65,6 +66,13 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Livreur : charge les colis à l'arrière de la fourgonnette, trouve le numéro, sonne, donne le colis.
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
+
+## Nouveau dans la V1.12
+
+- Parler par écrit : approche-toi d'un habitant, appuie sur Entrée, écris ce que tu veux. Il répond (questions, chemin, compliments, insultes…). Échap ferme. Clavier seulement.
+- Un temps différent chaque jour : température, soleil, nuages, pluie, orage. L'île est plus chaude.
+- Un bulletin chaque vendredi à 16 h : boîte aux lettres, ou Agenda du téléphone.
+- 23 leçons en plus (40 en tout) et une nouvelle matière : la physique-chimie, le mercredi à 14 h.
 
 ## Nouveau dans la V1.11
 

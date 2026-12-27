@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import type { Npc } from '../entities/npc';
 import { eur } from '../data/articles';
-import { heure, HORAIRES, MATIERES } from '../data/lessons';
+import { heure, HORAIRES, MATIERES, JOURS } from '../data/lessons';
+import { NOMS } from './meteo';
 import { type P2, surRue } from '../data/routes';
 import { METIERS } from './jobs';
 
@@ -163,13 +164,17 @@ export class Telephone {
   note(txt: string, e: number) { this.data.ops.push({ t: this.g.clock.minutes, txt, e }); if (this.data.ops.length > 40) this.data.ops.shift(); }
   private meteo(): Ligne[] {
     const g = this.g, m0 = g.clock.minutes, ile = !!g.loin, dessin = (h: number, c: number) => (h < 6.4 || h > 20.4 ? '<path d="M15 3.500a8.500 8.500 0 1 0 6 13A7 7 0 0 1 15 3.500z" fill="#cfd8ea"/>' : c > 0.5 ? '<path d="M8 19a4.500 4.500 0 0 1-.3-9 5.500 5.500 0 0 1 10.600 1.500A3.800 3.800 0 0 1 17.500 19z" fill="#dfe6ec"/>' : `<circle cx="${c > 0.34 ? 15 : 12}" cy="${c > 0.34 ? 8.500 : 12}" r="${c > 0.34 ? 4.500 : 6}" fill="#ffc94d"/>${c > 0.34 ? '<path d="M7.500 20a4 4 0 0 1-.2-8 5 5 0 0 1 9.600 1.300A3.400 3.400 0 0 1 16.200 20z" fill="#dfe6ec"/>' : ''}`);
-    const L = Array.from({ length: 7 }, (_, i) => { const m = i ? (Math.floor(m0 / 180) + i) * 180 : m0, h = (m / 60) % 24, c = 0.38 + Math.sin(m / 340) * 0.2 + Math.sin(m / 97) * 0.08, t = Math.round((ile ? 26 : 16) + (ile ? 4 : 6.5) * Math.sin(((h - 9) / 24) * Math.PI * 2) - c * 3); return { h, c, t, i }; }), mot = L[0].c > 0.5 ? 'Nuageux' : L[0].c > 0.34 ? 'Belles éclaircies' : 'Ciel dégagé';
-    return [{ h: `<svg viewBox="0 0 24 24">${dessin(L[0].h, L[0].c)}</svg><b>${L[0].t}°</b><small>${mot}</small>`, cls: 'temps' }, ...L.slice(1).map((k) => ({ h: `<span>${heure(Math.round(k.h) % 24)}</span><svg viewBox="0 0 24 24">${dessin(k.h, k.c)}</svg><em>${k.t}°</em>`, cls: 'li prev' }))];
+    const d0 = g.clock.day, M = g.meteo, ciel: Record<string, number> = { soleil: 0.1, nuages: 0.42, couvert: 0.7, pluie: 0.8, orage: 0.9 }, goutte = '<path d="M8 20l-1.500 3M13 20l-1.500 3M18 20l-1.500 3" stroke="#6fb4ff" stroke-width="1.600"/>';
+    const img = (h: number, t: string) => dessin(h, ciel[t]) + (t === 'pluie' || t === 'orage' ? goutte : '');
+    const h0 = g.clock.hour, t0 = M.maintenant(d0, h0, ile);
+    const heures = Array.from({ length: 4 }, (_, i) => { const m = (Math.floor(m0 / 180) + i + 1) * 180, d = Math.floor(m / 1440) + 1, h = (m / 60) % 24; return { h: `<span>${heure(Math.round(h) % 24)}</span><svg viewBox="0 0 24 24">${img(h, M.maintenant(d, h, ile))}</svg><em>${M.degres(d, h, ile)}°</em>`, cls: 'li prev' }; });
+    const jours = Array.from({ length: 5 }, (_, i) => { const d = d0 + i + 1, j = M.jour(d, ile); return { h: `<span>${JOURS[(d - 1) % 7]}</span><svg viewBox="0 0 24 24">${img(12, j.temps)}</svg><em>${j.tmin}° / ${j.tmax}°</em>`, cls: 'li prev' }; });
+    return [{ h: `<svg viewBox="0 0 24 24">${img(h0, t0)}</svg><b>${M.degres(d0, h0, ile)}°</b><small>${NOMS[t0]} · ${M.jour(d0, ile).tmin}° à ${M.jour(d0, ile).tmax}°</small>`, cls: 'temps' }, ...heures, { h: 'Les prochains jours', cls: 'inter' }, ...jours];
   }
   private agenda(): Ligne[] {
     const g = this.g, d = g.clock.day, j = (d - 1) % 7, L: Ligne[] = [{ h: 'Aujourd’hui', cls: 'inter' }], C = HORAIRES.filter((k) => k[0] === j); for (const [, t, m] of C) L.push({ h: `<i class="trait" style="background:${MATIERES[m].couleur}"></i><span><b>${MATIERES[m].nom}</b><small>${heure(t)}${g.clock.hour > t + 1.4 ? ', passé' : ''}</small></span>`, fait: () => this.gps('ecole') }); if (!C.length) L.push({ h: 'Pas de cours.', cls: 'vide' });
     L.push({ h: 'Travail', cls: 'inter' }); for (const [m, k] of Object.entries(METIERS)) L.push({ h: `<i class="trait" style="background:#c98a2e"></i><span><b>${k.nom}</b><small>${k.lieu}${g.jobs.fait(m as keyof typeof METIERS) ? ', déjà fait aujourd’hui' : ''}</small></span>`, fait: () => this.gps({ boulanger: 'boulangerie', caisse: 'superette', livreur: 'consigne' }[m as 'livreur']) });
-    const n = g.school.moyenne; if (n !== null) L.push({ h: `Moyenne : ${String(n).replace('.', ',')} sur 20`, cls: 'vide' }); return L;
+    const n = g.school.moyenne; if (n !== null) L.push({ h: 'École', cls: 'inter' }, { h: `Moyenne générale : ${String(n).replace('.', ',')} sur 20`, cls: 'vide' }); if (g.school.bulletin) L.push({ h: `Mon bulletin${g.school.bulletin.lu ? '' : ' (nouveau)'}`, cls: 'bouton', fait: () => { this.ferme(); g.school.lisBulletin(); } }); return L;
   }
   load(d?: Partial<Telephone['data']>) { if (d) Object.assign(this.data, d); }
   static oublie() { try { localStorage.removeItem(PHOTOS); } catch { /* rien */ } }

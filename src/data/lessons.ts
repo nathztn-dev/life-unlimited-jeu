@@ -1,9 +1,11 @@
+import { PLUS } from './lessons2';
 // Les cours de seconde : ce que dit le prof, ce qu'il écrit au tableau, sa question à la classe et le contrôle.
 // Pour ajouter un cours : copie un bloc. Dans le contrôle, la bonne réponse est toujours la première (le jeu mélange).
-export type Matiere = 'maths' | 'francais' | 'histoire' | 'svt' | 'ses' | 'anglais';
+export type Matiere = 'maths' | 'francais' | 'histoire' | 'svt' | 'ses' | 'anglais' | 'pc';
 export const MATIERES: Record<Matiere, { nom: string; prof: string; salle: 'ecole' | 'sciences'; couleur: string }> = {
   maths: { nom: 'Maths', prof: 'paul', salle: 'ecole', couleur: '#2f5d8a' }, francais: { nom: 'Français', prof: 'helene', salle: 'ecole', couleur: '#8a3f6b' }, histoire: { nom: 'Histoire', prof: 'marc', salle: 'ecole', couleur: '#8a5a2b' },
   svt: { nom: 'SVT', prof: 'ines', salle: 'sciences', couleur: '#3f7a4d' }, ses: { nom: 'SES', prof: 'marc', salle: 'ecole', couleur: '#a3432e' }, anglais: { nom: 'Anglais', prof: 'helene', salle: 'ecole', couleur: '#4a5aa0' },
+  pc: { nom: 'Physique-chimie', prof: 'ines', salle: 'sciences', couleur: '#2f7f86' },
 };
 /** dit : phrase du prof. ecrit : lignes du tableau séparées par | (# titre, * en jaune, {AB} vecteur, x_B indice). dessin : schéma (voir systems/board.ts). */
 export type Etape = [dit: string, ecrit?: string, dessin?: string];
@@ -376,10 +378,11 @@ export const LECONS: Lecon[] = [
       ['Le past simple de « buy » est…', 'bought', 'buyed', 'brought', 'boughten'], ['« Je viens de finir. »', 'I have just finished.', 'I just finish.', 'I am finishing.', 'I had finish.'], ['Quel mot demande le past simple ?', 'yesterday', 'never', 'already', 'since'], ['Le present perfect se forme avec…', 'have + participe passé', 'did + verbe', 'be + -ing', 'will + verbe'], ['« J’ai perdu mes clés » (je les cherche encore) :', 'I have lost my keys.', 'I losed my keys.', 'I lose my keys.', 'I was lost my keys.'],
     ] },
 ];
+LECONS.push(...PLUS);
 
 /** Emploi du temps : jour (0 = lundi), heure de début, matière. */
 export const HORAIRES: [jour: number, debut: number, matiere: Matiere][] = [
-  [0, 8.5, 'maths'], [0, 10.25, 'histoire'], [0, 14, 'francais'], [1, 8.5, 'francais'], [1, 10.25, 'svt'], [1, 14, 'maths'], [2, 8.5, 'histoire'], [2, 10.25, 'anglais'],
+  [0, 8.5, 'maths'], [0, 10.25, 'histoire'], [0, 14, 'francais'], [1, 8.5, 'francais'], [1, 10.25, 'svt'], [1, 14, 'maths'], [2, 8.5, 'histoire'], [2, 10.25, 'anglais'], [2, 14, 'pc'],
   [3, 8.5, 'maths'], [3, 10.25, 'svt'], [3, 14, 'ses'], [4, 8.5, 'francais'], [4, 10.25, 'histoire'], [4, 14, 'anglais'],
 ];
 /** Durée réservée à un cours et son contrôle, en heures de jeu. */

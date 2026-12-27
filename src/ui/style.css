@@ -72,3 +72,18 @@ nav button { position: relative; padding: 5px 0; border-radius: 3px; background:
 @media (max-width: 720px) { .help { grid-template-columns: 1fr; } .help .large div { columns: 1; } .set { grid-template-columns: 1fr; gap: 10px; } }
 @media (max-height: 760px) { .set { margin: 20px 0 24px; gap: 13px 32px; } .help { padding-top: 18px; } .gpu { margin-top: 16px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .trait { clip-path: none; } }
+
+.bulletin { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(8,10,14,.55); z-index: 6; }
+.bulletin > div { background: #fdfcf7; color: #1d2430; border-radius: 10px; padding: 22px 28px; width: min(560px, 92vw); max-height: 86vh; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.bulletin h3 { margin: 0 0 12px; font-size: 20px; }
+.bulletin table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bulletin th, .bulletin td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #dcd8cc; }
+.bulletin td i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
+.bulletin p { margin: 10px 0 0; } .bulletin .avis { font-style: italic; color: #a3432e; } .bulletin small { display: block; margin-top: 12px; color: #777; }
+
+.chat { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(480px, 46vw); pointer-events: auto; z-index: 5; display: flex; flex-direction: column; gap: 6px; }
+.chat .fil p { margin: 3px 0; padding: 5px 10px; border-radius: 8px; background: rgba(14,18,22,.72); color: #fff; font-size: 14px; width: fit-content; max-width: 100%; }
+.chat .fil p.moi { margin-left: auto; background: rgba(46,92,150,.82); }
+.chat .fil b { color: #ffd25e; font-weight: 600; }
+.chat input { padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.35); background: rgba(10,12,15,.85); color: #fff; font: inherit; font-size: 16px; outline: none; }
+.chat small { color: #e8e8e8; font-size: 11px; text-align: center; text-shadow: 0 1px 3px #000; }

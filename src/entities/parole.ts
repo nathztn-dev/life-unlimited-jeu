@@ -23,6 +23,7 @@ export class Parole {
     const boulot = !!n.p.work && (n.act === 'work' || n.place.startsWith('poste')), dedans = !!n.life?.inside, held = g.player.held, cree = (L: string[]) => this.une(n, L), out: string[] = [];
     // D'abord ce qui saute aux yeux
     const S: Cat[] = []; if (g.needs.get('hygiene') < 22) S.push('sale'); if (g.needs.get('energie') < 16) S.push('creve'); if (g.needs.get('faim') < 14) S.push('affame'); if (this.maillot && !dedans) S.push('plage'); if (now - this.pris < 2880 && this.neuf(n, 'police' + Math.round(this.pris))) S.unshift('attrape'); if (now - this.retour < 2880 && this.neuf(n, 'ile' + Math.round(this.retour))) S.unshift('vacances');
+    const T = g.meteo.degres(g.clock.day, h); if (!dedans && !g.loin) { if (g.mouille > 0.4 && chance(0.7)) S.push('pluie'); else if (T >= 28 && chance(0.35)) S.push('chaud'); else if (T <= 9 && chance(0.35)) S.push('froid2'); }
     const N = g.school.data.notes.at(-1); if (N && !N.abs && g.clock.day - N.jour < 3 && (N.n >= 15 || N.n < 8) && chance(0.6) && this.neuf(n, 'note' + N.jour + N.l)) S.push(N.n >= 15 ? 'bonneNote' : 'mauvaiseNote');
     if (S.length && chance(0.75)) out.push(D(S[0])); else if (held && !boulot && !held.vente && chance(0.45)) out.push(D('tient', held.kind.label));
     if (!out.length) {

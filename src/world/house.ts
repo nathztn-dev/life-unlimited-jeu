@@ -507,11 +507,15 @@ export class House {
   /** Une télé chez les voisins affiche le même programme. */
   otherTv = false;
   tub = { tap: null as unknown as { on: boolean }, water: null as unknown as THREE.Mesh, level: 0, drain: false, c: new THREE.Vector3() };
-  update(dt: number) {
+  /** Rideaux qui coulissent (à la maison, chez les voisins et à l'hôtel). */
+  rideaux(dt: number) {
     for (const c of this.curtains) if (c.k !== c.to) { // rideaux qui coulissent
       c.k += Math.sign(c.to - c.k) * Math.min(Math.abs(c.to - c.k), dt * 1.4); const e = c.k * c.k * (3 - 2 * c.k);
       for (const s of c.sides) { const u = s.from + (s.to - s.from) * e; s.m.scale.x = 1 + (s.wide - 1) * e; if (s.axis === 'x') s.m.position.x = s.pos.x = u; else s.m.position.z = s.pos.z = u; }
     }
+  }
+  update(dt: number) {
+    this.rideaux(dt);
     // Baignoire : elle se remplit, se vide, et les objets légers flottent
     const T = this.tub; if (T.tap.on && !T.drain) T.level = Math.min(0.32, T.level + dt * 0.018); if (T.drain) { T.level = Math.max(0, T.level - dt * 0.05); if (T.level === 0) T.drain = false; }
     T.water.visible = T.level > 0.005; T.water.position.y = 0.145 + T.level;

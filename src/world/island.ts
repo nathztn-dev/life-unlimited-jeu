@@ -9,6 +9,7 @@ import { Flore, type Plante } from './flora';
 import { Sea } from '../render/sea';
 import { auSud, bruit, ILE, LIMITE, retard, rivage, sol, vague, ZONE } from './relief';
 import { Vacanciers, type Coin } from '../entities/vacancier';
+import { Hotel, JARDIN, PARASOLS, PISCINE, TERRASSE, TRANSATS } from './hotel';
 
 const sm = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
 /** Terrain plat gardé libre derrière la plage (l'hôtel). [x0, z0, x1, z1] */
@@ -21,24 +22,25 @@ export class Island {
   /** Le joueur est sur l'île. */
   on = false; private made: Promise<void> | null = null; group = new THREE.Group(); private monde = new THREE.Group(); sea!: Sea; private flore!: Flore; gens!: Vacanciers;
   private bouees!: THREE.InstancedMesh; private bouPos: [number, number, number, number][] = []; private uT = { value: 0 }; private hidden: THREE.Object3D[] = []; private trempe = 0; private remous = 0; private torches: THREE.Mesh[] = []; private ponZ = 0; private stepT = 0;
-  coins: Coin[] = [];
-  constructor(private g: Game) { this.group.position.set(ILE.x, 0, ILE.z); this.group.visible = this.monde.visible = false; g.view.scene.add(this.group, this.monde); }
+  coins: Coin[] = []; hotel: Hotel;
+  constructor(private g: Game) { this.hotel = new Hotel(g, this); this.group.position.set(ILE.x, 0, ILE.z); this.group.visible = this.monde.visible = false; g.view.scene.add(this.group, this.monde); }
   get ready() { return !!this.sea; }
   get gensParent() { return this.monde; }
+  get temps() { return this.uT.value; }
 
   // ---------- Coordonnées ----------
   /** Point de la plage sud : x, distance au bord de l'eau → monde. */
   private plage(x: number, d: number) { const z = auSud(x, d); return new THREE.Vector3(ILE.x + x, sol(x, z), ILE.z + z); }
   get arrivee() { const p = this.plage(3, 23); p.y += 0.05; return p; }
   /** L'eau à cet endroit : surface (avec les vagues), niveau calme, fond. null = hors de l'île. */
-  eau(x: number, z: number) { if (!this.on) return null; const lx = x - ILE.x, lz = z - ILE.z, d = rivage(lx, lz); if (d > 4) return null; const fond = sol(lx, lz, d); return { y: vague(lx, lz, this.sea.t, d, fond, retard(lx, lz)), calme: 0, fond, d }; }
+  eau(x: number, z: number) { if (!this.on) return null; const lx = x - ILE.x, lz = z - ILE.z, bassin = this.hotel.eau(lx, lz); if (bassin) return bassin; const d = rivage(lx, lz); if (d > 4) return null; const fond = sol(lx, lz, d); return { y: vague(lx, lz, this.sea.t, d, fond, retard(lx, lz)), calme: 0, fond, d }; }
   /** Hauteur minimale de la caméra : ni dans le sable, ni sous l'eau. */
-  plancher(x: number, z: number) { const w = this.eau(x, z); return Math.max(sol(x - ILE.x, z - ILE.z) + 0.2, w ? w.y + 0.18 : -99); }
-  surface(p: THREE.Vector3): 'wood' | 'sable' | 'grass' { const x = p.x - ILE.x, z = p.z - ILE.z; if (p.y > sol(x, z) + 0.12) return 'wood'; return this.herbe(x, z, rivage(x, z)) > 0.5 ? 'grass' : 'sable'; }
+  plancher(x: number, z: number) { const w = this.eau(x, z); return Math.max(sol(x - ILE.x, z - ILE.z) + 0.2, w ? w.y + 0.18 : -99, this.hotel.sur(x - ILE.x, z - ILE.z) ? TERRASSE + 0.18 : -99); }
+  surface(p: THREE.Vector3): 'wood' | 'sable' | 'grass' | 'tile' { const x = p.x - ILE.x, z = p.z - ILE.z; if (this.hotel.sur(x, z)) return x > -20.8 && x < -7.1 && z < -6.2 ? 'wood' : 'tile'; if (p.y > sol(x, z) + 0.12) return 'wood'; return this.herbe(x, z, rivage(x, z)) > 0.5 ? 'grass' : 'sable'; }
   /** Ligne des bouées : on ne nage pas plus loin. Renvoie de combien on dépasse. */
   dehors(x: number, z: number) { return -LIMITE - rivage(x - ILE.x, z - ILE.z); }
   lieu(p: THREE.Vector3) {
-    const x = p.x - ILE.x, z = p.z - ILE.z, d = rivage(x, z); if (Math.abs(x - PONTON.x) < 3 && z > this.ponZ - 1 && p.y > 0.4) return 'Le ponton'; if (d < -1) return 'La mer'; if (d < 26) return 'La plage'; return z < -14 ? 'La jungle' : 'La palmeraie';
+    const x = p.x - ILE.x, z = p.z - ILE.z, d = rivage(x, z); if (Math.abs(x - PONTON.x) < 3 && z > this.ponZ - 1 && p.y > 0.4) return 'Le ponton'; if (d < -1) return 'La mer'; const h = this.hotel.lieu(x, z); if (h) return h; if (d < 26) return 'La plage'; return z < -14 ? 'La jungle' : 'La palmeraie';
   }
 
   // ---------- Aller et venir ----------
@@ -53,7 +55,7 @@ export class Island {
   // ---------- Construction ----------
   private async build() {
     const g = this.g, P = g.physics, was = P.o; this.sea = undefined!; P.o = { x: ILE.x, z: ILE.z, r: 0, y: 0 }; const b = new Builder(this.monde, g.assets, P); let sea: Sea;
-    try { sea = new Sea(this.group, g.sky); this.terrain(sea); this.ponton(b); this.paillote(b); this.rochers(); b.flush(); } finally { P.o = was; }
+    try { sea = new Sea(this.group, g.sky); this.terrain(sea); this.ponton(b); this.paillote(b); this.rochers(); b.flush(); this.hotel.build(this.monde, this.chaume, sea.noise, this.uT); } finally { P.o = was; }
     const plantes = this.plantes(); this.flore = new Flore(this.group, g.assets, plantes, this.group.position); 
     const [transat, parasol, cabane, barque, surf, ballon] = await Promise.all([...['transat_toile', 'parasol', 'cabane_sauveteur', 'barque', 'planche_surf', 'ballon_plage'].map((n) => g.assets.glb(`models/ile/${n}.glb`)), this.flore.load()]) as THREE.Group[];
     this.mobilier(transat, parasol); this.decor(cabane, barque, surf, ballon); this.balises(); this.lampes();
@@ -64,7 +66,7 @@ export class Island {
   private terrain(sea: Sea) {
     const { x0, x1, z0, z1, pas } = ZONE, nx = Math.round((x1 - x0) / pas), nz = Math.round((z1 - z0) / pas), n = (nx + 1) * (nz + 1), pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), w = new Float32Array(n * 2), D = new Float32Array(n), I: number[] = [];
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const k = j * (nx + 1) + i, x = x0 + i * pas, z = z0 + j * pas, d = (D[k] = rivage(x, z)); pos[k * 3] = x; pos[k * 3 + 1] = sol(x, z, d); pos[k * 3 + 2] = z; uv[k * 2] = x / 2.6; uv[k * 2 + 1] = -z / 2.6; w[k * 2] = this.herbe(x, z, d); w[k * 2 + 1] = d; }
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i; if (Math.max(D[k], D[k + 1], D[k + nx + 1], D[k + nx + 2]) < -LIMITE - 14) continue; const a = k, b = k + 1, c = k + nx + 2, d = k + nx + 1; (i + j) % 2 ? I.push(a, d, c, a, c, b) : I.push(a, d, b, b, d, c); }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = j * (nx + 1) + i, X = x0 + i * pas, Z = z0 + j * pas; if (X + pas > PISCINE.x0 - 0.3 && X < PISCINE.x1 + 0.3 && Z + pas > PISCINE.z0 - 0.3 && Z < PISCINE.z1 + 0.3) continue; /* le bassin de l'hôtel */ if (Math.max(D[k], D[k + 1], D[k + nx + 1], D[k + nx + 2]) < -LIMITE - 14) continue; const a = k, b = k + 1, c = k + nx + 2, d = k + nx + 1; (i + j) % 2 ? I.push(a, d, c, a, c, b) : I.push(a, d, b, b, d, c); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aSol', new THREE.BufferAttribute(w, 2)); geo.setIndex(I); geo.computeVertexNormals();
     const A = this.g.assets, sable = A.mat('dense_sand', { size: 1 }), T = (f: string) => A.mat(f, { size: 1 }).map!, mat = new THREE.MeshStandardMaterial({ map: sable.map, normalMap: sable.normalMap, roughness: 1, normalScale: new THREE.Vector2(0.95, 0.95) });
     mat.onBeforeCompile = (s) => {
@@ -96,6 +98,7 @@ export class Island {
     for (let i = 0; i < 900 && L.length < 26; i++) { const x = -60 + R() * 120, d = 23 + R() ** 1.5 * 14, z = auSud(x, d); if (rivage(x, z) < 16 || Math.abs(x + 14) < 6.5 || !this.libre(x, z, 1.5) || near(x, z, 5.5, true)) continue; put([0, 2, 3, 0, 2, 1][Math.floor(R() * 6)], x, z, 0.8 + R() * 0.35); }
     for (let i = 0; i < 1500 && L.length < 62; i++) { const x = -68 + R() * 136, z = -52 + R() * 50, d = rivage(x, z); if (d < 7 || !this.libre(x, z, 3) || near(x, z, 5, true)) continue; put([2, 0, 3, 2, 4, 2][Math.floor(R() * 6)], x, z, 0.85 + R() * 0.4); }
     for (let i = 0; i < 2500 && L.length < 130; i++) { const x = -68 + R() * 136, z = -52 + R() * 90, d = rivage(x, z); if (d < (z > 0 ? 27 : 8) || (Math.abs(x + 14) < 6 && d < 36) || !this.libre(x, z, 0.4) || near(x, z, 2, false)) continue; const j = z < -12; const k = R() < 0.2 ? 4 : R() < 0.5 ? 5 : 6; put(k, x, z, k === 4 ? 0.8 + R() * 0.5 : j ? 1.1 + R() * 1.1 : 0.75 + R() * 0.6); }
+    for (const [k, x, z, s] of JARDIN) put(k, x, z, s);
     const T = [0.2, 0.2, 0.18, 0.2, 0.09]; for (const p of L) if (T[p.k]) this.g.physics.world.createCollider(RAPIER.ColliderDesc.cylinder(1.6, T[p.k] * p.s).setTranslation(ILE.x + p.x, p.y + 1.6, ILE.z + p.z).setCollisionGroups(groups(G.STATIC, 0xffff)));
     return L;
   }
@@ -148,8 +151,9 @@ export class Island {
   /** Transats, parasols de paille, parasols de toile et serviettes. */
   private mobilier(transat: THREE.Group, parasol: THREE.Group) {
     const g = this.g, A = g.assets, R = hasard(2025), P = g.physics, V = THREE.Vector3, Y = new V(0, 1, 0), chairs: THREE.Matrix4[] = [], straw: THREE.Vector3[] = [], toile: [THREE.Vector3, number][] = [];
-    const chaise = (x: number, z: number, face: number) => { const p = new V(x, sol(x, z) - 0.02, z); chairs.push(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(Y, face), new V(1, 1, 1))); const w = p.clone().add(this.group.position), i = chairs.length; this.coins.push({ type: 'transat', id: 'transat-' + i, p: w.clone().add(new V(Math.sin(face) * 0.24, 0.42, Math.cos(face) * 0.24)), face, pris: false }); P.staticBox(w.x, w.y + 0.2, w.z, 0.62, 0.4, 0.95, face); };
+    const chaise = (x: number, z: number, face: number, y = sol(x, z) - 0.02) => { const p = new V(x, y, z); chairs.push(new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromAxisAngle(Y, face), new V(1, 1, 1))); const w = p.clone().add(this.group.position), i = chairs.length; this.coins.push({ type: 'transat', id: 'transat-' + i, p: w.clone().add(new V(Math.sin(face) * 0.24, 0.42, Math.cos(face) * 0.24)), face, pris: false }); P.staticBox(w.x, w.y + 0.2, w.z, 0.62, 0.4, 0.95, face); };
     for (const [d, dec] of [[12.5, 0], [18.5, 3.4]]) for (let x = -20.8 + dec; x < 25; x += 6.8) { if (Math.abs(x - 3) < 2.6) continue; const px = x + (R() - 0.5) * 0.9, z = auSud(px, d + (R() - 0.5) * 1.2); straw.push(new V(px, sol(px, z), z)); for (const s of [-1, 1]) if (R() < 0.93) chaise(px + s * 0.95, z + 0.25 + R() * 0.25, (R() - 0.5) * 0.3 - s * 0.06); }
+    for (const [x, z] of PARASOLS) straw.push(new V(x, TERRASSE, z)); this.auBassin = this.coins.length; for (const [x, z, f] of TRANSATS) chaise(x, z, f, TERRASSE);
     const im = (geo: THREE.BufferGeometry, mat: THREE.Material, M: THREE.Matrix4[]) => { const m = new THREE.InstancedMesh(geo, mat, M.length); M.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); this.group.add(m); return m; };
     transat.updateMatrixWorld(true); transat.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { const i = im(m.geometry, m.material as THREE.Material, chairs.map((c) => c.clone().multiply(m.matrixWorld))); chairs.forEach((_, k) => i.setColorAt(k, new THREE.Color(['#ffffff', '#fff1dc', '#f2fbff'][k % 3]))); } });
     const cone = this.paille(1.55, 0.85, 16), mats = straw.map((p) => new THREE.Matrix4().compose(p.clone().setY(p.y + 1.98), new THREE.Quaternion().setFromAxisAngle(Y, R() * 6), new V(1, 1, 1))); im(cone, this.chaume, mats);
@@ -176,7 +180,7 @@ export class Island {
     mats(cabane, (m) => { m.side = THREE.DoubleSide; }); mats(barque, (m) => { m.color.setRGB(4.6, 3.7, 2.8); m.aoMap = null; }); pose(cabane, 37, 14, 0, -0.12); pose(barque, -38, 4.5, 2.3, -0.12); const a = pose(surf, -9.6, 27.5, 0.3, -0.18), c = surf.clone(true); this.group.add(a, c); a.rotation.z = 0.07; a.rotation.x = -0.1; pose(c, -8.8, 27.7, 0.1, -0.2); c.rotation.z = -0.09; c.rotation.x = -0.08; c.traverse((m) => { const k = m as THREE.Mesh; if (k.isMesh) { k.material = (k.material as THREE.MeshStandardMaterial).clone(); (k.material as THREE.MeshStandardMaterial).color.set('#7fc4d8'); } });
     this.sauveteur = this.plage(37, 14); { const c = this.sauveteur, a = Math.atan2(1.4, 1.65) / 2; g.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.52, 0.03, 1.09).setTranslation(c.x, c.y + 0.68, c.z + 2.32).setRotation({ x: Math.sin(a), y: 0, z: 0, w: Math.cos(a) }).setCollisionGroups(groups(G.STATIC, 0xffff))); } /* rampe invisible sur l'escalier */ const p = this.plage(20, 5), was = g.physics.o; ballon.traverse((m) => { if ((m as THREE.Mesh).isMesh) m.castShadow = m.receiveShadow = true; }); g.physics.o = { x: 0, z: 0, r: 0, y: 0 }; const i = g.things.item('ballon-plage', '', { label: 'le ballon', mass: 0.25, round: true }, p.x, p.y + 0.02, p.z, 0, { obj: ballon }); g.physics.o = was; g.prise(i); i.rest(); this.ballon = i;
   }
-  sauveteur = new THREE.Vector3(); private ballon: Item | null = null;
+  /** Premier transat de la piscine dans « coins ». */ auBassin = 0; sauveteur = new THREE.Vector3(); private ballon: Item | null = null;
 
   /** Bouées : la limite de baignade, autour de la baie. */
   private balises() {
@@ -200,7 +204,7 @@ export class Island {
     for (const [i, f] of this.torches.entries()) f.scale.set(1 + Math.sin(S.t * 9 + i) * 0.1, 1 + Math.sin(S.t * 13 + i * 2) * 0.18, 1);
     const w = this.eau(p.pos.x, p.pos.z), im = w ? Math.max(0, w.y - p.pos.y) : 0, want = p.view ? 0 : sm(im, 0.12, 0.9) * (0.3 + 0.7 * Math.min(1, p.speed / 1.1)); this.remous += (want - this.remous) * (1 - Math.exp(-dt * 4)); this.plouf = Math.max(0, this.plouf - dt * 0.8); u.set(lx, lz, Math.min(1.2, this.remous + this.plouf), Math.min(1, p.speed / 1.6) + this.plouf);
     const d = rivage(g.view.camera.position.x - ILE.x, g.view.camera.position.z - ILE.z), near = 1 - sm(Math.abs(d), 6, 70), ph = Math.sin(S.t * 0.85 + 1.2) * 0.5 + 0.5; g.sound.mer(0.05 + near * 0.95, ph, dt);
-    if (!live) return; this.gens.update(dt);
+    this.hotel.update(dt); if (!live) return; for (const p of this.hotel.portes) p.update(dt); g.house.rideaux(dt); this.gens.update(dt);
     const B = this.ballon; if (B && !B.held) { const o = B.obj.position, e = this.eau(o.x, o.z), k = e ? THREE.MathUtils.clamp((e.y - o.y) / 0.2, 0, 1) : 0; if (k > 0) { const l = B.body.linvel(), f = 1 - dt * 2.2; B.body.setLinvel({ x: l.x * f, y: (l.y + k * 26 * dt) * (1 - dt * 3), z: l.z * f }, true); } } // il flotte
     if (p.nage) { g.needs.add('plaisir', dt * 0.35); g.needs.add('energie', -dt * 0.05); g.needs.add('hygiene', dt * 0.1); this.trempe = 1; } else if (p.state === 'sit' || p.state === 'lie') g.needs.add('plaisir', dt * 0.4); else if (d < 34) g.needs.add('plaisir', dt * 0.12);
     if (im > 0.05 && !p.nage && p.speed > 0.4 && (this.stepT -= dt * p.speed) < 0) { this.stepT = 0.75; g.sound.splash(); }

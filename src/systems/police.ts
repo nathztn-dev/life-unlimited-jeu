@@ -90,7 +90,7 @@ class Agent {
 
 type Phase = 'rien' | 'appel' | 'route' | 'pied' | 'perdu' | 'fin';
 export class Police {
-  phase: Phase = 'rien'; private auto!: Patrouille; private agent!: Agent; private t = 0; private cible = 0; private plaignant: Npc | null = null; private somme = 0; private magasins = new Set<string>(); private vuT = 0; private cri = 0; private tr = 0; private bloque = 0; private elan = 0; private sommation = false; prend = false; private dernier = new V(); private ici = new V(0, 0, 9999); private stop: P2 = [0, 25.8];
+  phase: Phase = 'rien'; /** La recherche porte aussi sur une voiture volée. */ voiture = false; private auto!: Patrouille; private agent!: Agent; private t = 0; private cible = 0; private plaignant: Npc | null = null; private somme = 0; private magasins = new Set<string>(); private vuT = 0; private cri = 0; private tr = 0; private bloque = 0; private elan = 0; private sommation = false; prend = false; private dernier = new V(); private ici = new V(0, 0, 9999); private stop: P2 = [0, 25.8];
   constructor(private g: Game) {}
   get actif() { return this.phase === 'appel' || this.phase === 'route' || this.phase === 'pied' || this.phase === 'perdu'; }
   init() {
@@ -108,9 +108,13 @@ export class Police {
   alerte(n: Npc, somme: number, magasin: string) {
     const g = this.g; this.somme += somme; this.magasins.add(magasin); if (this.actif) { this.vuT = 0; return; } this.phase = 'appel'; this.t = 0; this.ici.set(0, 0, 9999); this.agent.oublie(); this.plaignant = n; this.sommation = false; for (const o of this.objets) void g.view.gl.compileAsync(o, g.view.camera, g.view.scene).catch(() => null); g.hud.toast(`${n.p.name} t’a vu partir sans payer ${eur(somme)}. Reviens régler, ou file !`);
   }
+  /** Le conducteur que tu as mis dehors appelle. */
+  volVoiture(n: { p: { name: string }; say(t: string): void }) {
+    const g = this.g; this.voiture = true; if (this.actif) { this.vuT = 0; return; } this.phase = 'appel'; this.t = 0; this.ici.set(0, 0, 9999); this.agent.oublie(); this.plaignant = n as Npc; this.sommation = false; for (const o of this.objets) void g.view.gl.compileAsync(o, g.view.camera, g.view.scene).catch(() => null); g.hud.toast('Vol de voiture ! La police va être prévenue.');
+  }
   /** Tout s'arrête (on a payé, dormi, ou quitté la ville). */
-  annule(mot = '') { if (this.phase === 'rien') return; if (mot) this.g.hud.toast(mot); this.phase = 'rien'; this.somme = 0; this.magasins.clear(); this.auto.montre(false); this.agent.range(); this.g.trafic.sirene = null; this.g.sound.sirene(0, 0); this.g.carte.signaux = []; this.g.carte.alerte = ''; }
-  private repart(mot: string) { this.g.hud.toast(mot); this.phase = 'fin'; this.t = 0; this.somme = 0; this.magasins.clear(); this.auto.alarme = false; this.auto.libre = true; this.auto.arret = false; this.auto.allure(1); this.g.trafic.sirene = this.auto; this.g.carte.alerte = ''; }
+  annule(mot = '') { if (this.phase === 'rien') return; if (mot) this.g.hud.toast(mot); this.phase = 'rien'; this.somme = 0; this.magasins.clear(); this.voiture = false; this.auto.montre(false); this.agent.range(); this.g.trafic.sirene = null; this.g.sound.sirene(0, 0); this.g.carte.signaux = []; this.g.carte.alerte = ''; }
+  private repart(mot: string) { this.g.hud.toast(mot); this.phase = 'fin'; this.t = 0; this.somme = 0; this.magasins.clear(); this.voiture = false; this.auto.alarme = false; this.auto.libre = true; this.auto.arret = false; this.auto.allure(1); this.g.trafic.sirene = this.auto; this.g.carte.alerte = ''; }
   /** Fait partir la voiture d'une rue assez proche, hors de ta vue. */
   private envoie() {
     const g = this.g, P = g.player.pos, D = distances([P.x, P.z]); let best: { r: [number, number]; t: number } | null = null, note = Infinity; for (const [i, j] of RUES) for (const r of [[i, j], [j, i]] as [number, number][]) { if (D[r[1]] > D[r[0]] + 1) continue; for (const t of [0.15, 0.4, 0.65]) { const A = NOEUDS[r[0]], B = NOEUDS[r[1]], q = new V(A[0] + (B[0] - A[0]) * t, 0, A[1] + (B[1] - A[1]) * t), d = Math.hypot(B[0] - q.x, B[1] - q.z) + D[r[1]], vol = plat(q, P); if (vol < 34 || g.trafic.masses.some((m) => m.pos.distanceTo(q) < 9)) continue; const n = Math.abs(d - 85) + (g.trafic.vu(q) ? 200 : 0); if (n < note) { note = n; best = { r, t }; } } }
@@ -126,7 +130,7 @@ export class Police {
   update(dt: number) {
     if (this.phase === 'rien' || !this.auto) return; const g = this.g, p = g.player, P = p.pos, a = this.auto, A = this.agent; this.t += dt; this.tr -= dt; this.cri -= dt; if (this.actif) A.note();
     // On a tout payé : l'affaire est close
-    if (this.actif && ![...this.magasins].some((s) => (g.shops.data.ardoise[s] ?? 0) > 0)) { if (this.phase === 'appel') this.annule(`${this.plaignant?.p.name ?? 'Le commerçant'} raccroche : tu as payé, c’est réglé.`); else this.repart('Tu as payé : la police laisse tomber.'); return; }
+    if (this.actif && !this.voiture && ![...this.magasins].some((s) => (g.shops.data.ardoise[s] ?? 0) > 0)) { if (this.phase === 'appel') this.annule(`${this.plaignant?.p.name ?? 'Le commerçant'} raccroche : tu as payé, c’est réglé.`); else this.repart('Tu as payé : la police laisse tomber.'); return; }
     if (this.phase === 'appel') { const n = this.plaignant; if (this.t > 2.5 && !this.sommation && n) { this.sommation = true; n.say(pick(['Allô, la police ? On vient de me voler !', 'Allô ? Oui, un vol, sur la place. Venez vite !'])); } if (this.t > 7) { this.envoie(); g.hud.toast('La police arrive. Paie, cache-toi ou cours !'); } return; }
     const nuit = g.clock.hour < 7 || g.clock.hour > 18.8, cam = g.view.camera; a.update(dt, nuit); a.clignote(dt); const da = plat(a.pos, P), dg = A.hidden ? 999 : plat(A.pos, P), dj = Math.min(da, dg);
     { const r = new V(a.pos.x - cam.position.x, 0, a.pos.z - cam.position.z), l = r.length(); g.sound.sirene(a.alarme && this.phase !== 'pied' ? clamp(1.15 - l / 110, 0.08, 1) * (g.room ? 0.45 : 1) : 0, clamp(r.normalize().dot(new V(1, 0, 0).applyQuaternion(cam.quaternion)), -1, 1) * 0.8); }
@@ -150,9 +154,9 @@ export class Police {
 
   /** Attrapé : on rend, on paie l'amende, et on repart libre. */
   private async arrete() {
-    this.prend = true; const g = this.g, p = g.player, A = this.agent, du = this.somme, amende = Math.max(15, Math.ceil(du * 2)), paie = Math.min(g.money, amende); if (g.cars.mine) g.cars.leave(true); g.tel.ferme(); if (p.state === 'sit' || p.state === 'lie') p.getUp(); p.freeze(true); g.sound.sirene(0, 0); A.geste = 9; g.carte.alerte = '';
-    const L = [`${pick(['Voilà, c’est fini.', 'Allez, on se calme.', 'T’as bien couru, mais c’est terminé.'])} ${eur(du)} volés… sérieusement ?`, paie >= amende ? `Ça te fait ${eur(amende)} d’amende, et tu rends tout.` : paie > 0 ? `L’amende, c’est ${eur(amende)}. T’as que ${eur(paie)} ? Je prends ça, et tu rends tout.` : 'T’as même pas un centime sur toi ? Bon. Tu rends tout, et que je te revoie pas.'];
+    this.prend = true; const g = this.g, p = g.player, A = this.agent, du = this.somme, auto = this.voiture, amende = Math.max(15, Math.ceil(du * 2)) + (auto ? 45 : 0), paie = Math.min(g.money, amende); if (g.cars.mine) g.cars.leave(true); g.tel.ferme(); if (p.state === 'sit' || p.state === 'lie') p.getUp(); p.freeze(true); g.sound.sirene(0, 0); A.geste = 9; g.carte.alerte = '';
+    const L = [`${pick(['Voilà, c’est fini.', 'Allez, on se calme.', 'T’as bien couru, mais c’est terminé.'])} ${auto ? 'Une voiture volée' : eur(du) + ' volés'}… sérieusement ?`, paie >= amende ? `Ça te fait ${eur(amende)} d’amende, et tu rends tout.` : paie > 0 ? `L’amende, c’est ${eur(amende)}. T’as que ${eur(paie)} ? Je prends ça, et tu rends tout.` : 'T’as même pas un centime sur toi ? Bon. Tu rends tout, et que je te revoie pas.'];
     for (const s of L) { A.say(s); g.hud.sub('Agent', s); const t0 = performance.now(), d = 1300 + s.length * 42; while (performance.now() - t0 < d) { await new Promise((r) => requestAnimationFrame(r)); if (this.phase === 'rien') { p.freeze(false); this.prend = false; return; } } }
-    p.freeze(false); await g.passe('', () => { const S = [...this.magasins]; g.shops.saisit(S); for (const s of S) g.shops.regle(s); if (paie > 0) g.shops.pay(paie, 'Amende'); this.annule(); g.parole.pris = g.clock.minutes; g.skip(18); }, paie > 0 ? `Amende payée : ${eur(paie)}. Les commerçants sont prévenus, ne recommence pas.` : 'Tu repars libre, sans ce que tu avais pris.'); g.hud.sub(null); this.prend = false;
+    p.freeze(false); await g.passe('', () => { const S = [...this.magasins]; g.shops.saisit(S); for (const s of S) g.shops.regle(s); if (auto) g.braquage.rend(); if (paie > 0) g.shops.pay(paie, 'Amende'); this.annule(); g.parole.pris = g.clock.minutes; g.skip(18); }, paie > 0 ? `Amende payée : ${eur(paie)}. Les commerçants sont prévenus, ne recommence pas.` : 'Tu repars libre, sans ce que tu avais pris.'); g.hud.sub(null); this.prend = false;
   }
 }

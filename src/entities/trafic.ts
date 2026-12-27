@@ -30,7 +30,7 @@ export type Masse = { pos: THREE.Vector3; yaw: number; v: number; w: number; h: 
 const BACHES: [number, number][] = [[26.5, 28.2], [-9, 23.4]];
 
 export class Auto implements Masse {
-  pos = new V(); yaw = 0; v = 0; w: number; h: number; l: number; zf: number; root = new THREE.Group(); on = true; private avant = new V(); protected s = 0; protected suite: Bout[] = []; private ici: [number, number]; /** Écart latéral pour contourner. */ private d = 0; private dBut = 0; private but = 0; private vue = 0; private attend = 0; private bloqueT = 0; private kl = 0; private par: 'moi' | 'autre' | null = null;
+  pos = new V(); yaw = 0; v = 0; w: number; h: number; l: number; zf: number; root = new THREE.Group(); on = true; /** Partie avec toi. */ vole = false; private avant = new V(); protected s = 0; protected suite: Bout[] = []; private ici: [number, number]; /** Écart latéral pour contourner. */ private d = 0; private dBut = 0; private but = 0; private vue = 0; private attend = 0; private bloqueT = 0; private kl = 0; private par: 'moi' | 'autre' | null = null;
   private pres = new THREE.Group(); private loin: THREE.Mesh; private roues: { o: THREE.Group; av: boolean }[] = []; private tourne = 0; private braque = 0; private corps: RAPIER.RigidBody; private col: RAPIER.Collider; private feux: THREE.Sprite[]; private stops: THREE.Sprite[]; private nappe: THREE.Mesh; private freine = false; private rayon: number; private proche = false;
   constructor(protected g: Game, public m: Modele, protected T: Trafic, rue: [number, number], part: number) {
     const s = m.spec, k = s.scale; this.w = s.size[0] * k; this.h = s.size[1] * k; this.l = s.size[2] * k; this.zf = s.wheels[1] * k; this.rayon = s.wheels[0] * k; this.ici = rue;
@@ -92,7 +92,7 @@ export class Auto implements Masse {
   }
   private pose() { this.pos.set(this.avant.x - Math.sin(this.yaw) * this.zf, SOL, this.avant.z - Math.cos(this.yaw) * this.zf); this.root.position.copy(this.pos); this.root.rotation.set(0, this.yaw, 0); }
   /** Range la voiture hors du jeu, ou la remet. */
-  montre(v: boolean) { this.on = v; this.root.visible = v; if (!v) { this.libere(); this.col.setEnabled(false); } }
+  montre(v: boolean) { this.on = v; this.root.visible = v; this.col.setEnabled(v); if (!v) this.libere(); }
 }
 type Modele = { spec: Spec; nom: string; pres: [THREE.Material, THREE.BufferGeometry][]; roues: { at: THREE.Vector3; G: [THREE.Material, THREE.BufferGeometry][] }[]; loin: THREE.BufferGeometry; chauffeur: THREE.BufferGeometry | null };
 
@@ -134,7 +134,7 @@ export class Trafic {
   /** Remet une voiture bloquée ailleurs, hors de vue. */
   replace(a: Auto) { for (let i = 0; i < 20; i++) { const r = pick(RUES), s: [number, number] = Math.random() < 0.5 ? [r[0], r[1]] : [r[1], r[0]], t = 0.2 + Math.random() * 0.6, A = NOEUDS[s[0]], B = NOEUDS[s[1]], p = new V(A[0] + (B[0] - A[0]) * t, 0, A[1] + (B[1] - A[1]) * t); if (!this.vu(p) && this.masses.every((m) => m === a || m.pos.distanceTo(p) > 14)) { a.place(s, t); return; } } }
   setQuality(low: boolean) { this.low = low; this.regle(); }
-  private regle() { this.autos.forEach((a, i) => { const v = !this.low || i < 2; if (a.on !== v) a.montre(v); }); }
+  private regle() { this.autos.forEach((a, i) => { const v = !a.vole && (!this.low || i < 2); if (a.on !== v) a.montre(v); }); }
   /** Un piéton sur le trottoir attend qu'une voiture lancée soit passée. */
   attend(p: THREE.Vector3, cap: number) { for (const a of this.autos) { if (!a.on || a.v < 2) continue; const [x, z] = a.local(p); if (z < -1 || z > a.l / 2 + a.v * 1.25 || Math.abs(x) > a.w / 2 + 2.3 || Math.abs(x) < a.w / 2 + 0.55) continue; const vers = Math.sin(cap - a.yaw) * -Math.sign(x); if (vers > 0.35) return true; } return false; }
   private n = 0;

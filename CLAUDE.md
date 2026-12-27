@@ -18,7 +18,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.12.0 | Chat écrit avec les habitants, météo et température par jour, bulletin du vendredi, 23 leçons en plus et la physique-chimie | remplacée par la 1.13.0, commit 4bc3991 |
 | 1.13.0 | Demandes exécutées (dons, suivre, attendre, guider), Léna dehors et Noah, deux-pièces, ombres allégées à l'intérieur | remplacée par la 1.14.0, commit 8255e37 |
 | 1.14.0 | 6 conjoints ou colocataires dans les maisons, 8 passants | remplacée par la 1.15.0, commit e730a00 |
-| 1.15.0 | Événements sur la place (voleur, clés, dispute, musicien) et marché | **en ligne** (`main`) depuis le 27 décembre 2026 |
+| 1.15.0 | Événements sur la place (voleur, clés, dispute, musicien) et marché | remplacée par la 1.16.0, commit cfbec08 |
+| 1.16.0 | Vol des voitures de la circulation, conducteur mis dehors, police | **en ligne** (`main`) depuis le 27 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -84,6 +85,10 @@ Testé sur la 1.15.0 (navigateur sans écran) : les 4 événements (réussite et
 
 Pas vérifié sur la 1.15.0 : ramasser les clés en visant ; courir après le voleur en jouant vraiment ; son de la guitare. Les étals se traversent.
 
+Testé sur la 1.16.0 (navigateur sans écran) : arrêt d'une voiture, vol, conducteur dehors, conduite, police, arrestation, amende, voiture rendue.
+
+Pas vérifié sur la 1.16.0 : viser la portière à la main ou à la manette ; semer la police avec la voiture ; reprise d'une partie avec une voiture volée (elle n'est pas gardée).
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -126,6 +131,8 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - Version à changer dans `src/ui/menu.ts`, `package.json`, `package-lock.json` et `LISEZ-MOI.md`.
 
 ## Repères dans le code
+
+- `src/systems/braquage.ts` : vol d'une voiture de la circulation (`g.braquage`).
 
 - `src/systems/evenements.ts` : événements de la place et marché (`g.evenements`, `lance('voleur')` pour essayer).
 

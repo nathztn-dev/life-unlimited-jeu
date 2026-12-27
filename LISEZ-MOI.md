@@ -67,6 +67,10 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
 
+## Nouveau dans la V1.16
+
+- Voler une voiture qui roule : mets-toi devant pour qu'elle s'arrête, va à la portière, « Voler la voiture ». Le conducteur est mis dehors (sans mal) et la police te poursuit. Si tu te fais attraper : amende et voiture rendue.
+
 ## Nouveau dans la V1.15
 
 - Il se passe des choses sur la place du Marché, entre 9 h et 19 h 30 : un voleur à rattraper, des clés perdues à rendre, une dispute à calmer, un musicien. Une notification te prévient.

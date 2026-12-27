@@ -70,10 +70,11 @@ export class Sky {
     scene.fog = new THREE.FogExp2('#cfd9e2', 0.0036);
   }
 
-  private pas = 2; private tour = 0;
+  private pas = 2; private tour = 0; private large = 30; private zone = 30;
+  /** À l'intérieur : les ombres du soleil ne sont calculées qu'autour de toi, et moins souvent. */ dedans = false;
   setQuality(q: Quality) {
     this.pas = q === 'haute' ? 2 : q === 'moyenne' ? 2 : 3; this.sun.shadow.autoUpdate = false; this.sun.shadow.needsUpdate = true;
-    const s = this.sun.shadow, r = q === 'basse' ? 22 : 30;
+    const s = this.sun.shadow, r = q === 'basse' ? 22 : 30; this.large = this.zone = r;
     s.mapSize.setScalar(q === 'haute' ? 4096 : 2048); s.map?.dispose(); s.map = null;
     Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 130 }); s.camera.updateProjectionMatrix(); s.radius = 3;
   }
@@ -105,8 +106,9 @@ export class Sky {
     // On cale l'ombre sur une grille pour éviter qu'elle scintille quand on marche.
     const step = 1.5;
     const f = new THREE.Vector3(Math.round(focus.x / step) * step, 0, Math.round(focus.z / step) * step);
+    const R = this.dedans ? 12 : this.large; if (R !== this.zone) { this.zone = R; Object.assign(this.sun.shadow.camera, { left: -R, right: R, top: R, bottom: -R }); this.sun.shadow.camera.updateProjectionMatrix(); this.tour = -1; this.sun.shadow.needsUpdate = true; }
     // L'ombre du soleil est redessinée une image sur deux (une sur trois en qualité basse) : ça ne se voit pas, et ça allège beaucoup.
-    if (++this.tour % this.pas === 0 || !this.sun.shadow.map) { this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(L.normalize(), 62); this.sun.shadow.needsUpdate = true; }
+    if (++this.tour % (this.pas * (this.dedans ? 2 : 1)) === 0 || !this.sun.shadow.map) { this.sun.target.position.copy(f); this.sun.position.copy(f).addScaledVector(L.normalize(), 62); this.sun.shadow.needsUpdate = true; }
 
     if (Math.abs(minutes - this.lastEnv) > 9) {
       this.lastEnv = minutes;

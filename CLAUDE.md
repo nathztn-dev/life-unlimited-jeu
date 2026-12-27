@@ -60,7 +60,7 @@ Plus tard : besoins renforcés (faim, etc.), pouvoirs (l'invisibilité d'abord),
 2. garder la peau sous les vêtements, rentrée de quelques millimètres, au lieu de l'effacer (`<id>_corps.webp`) ;
 3. le faire pour la femme et l'homme, puis revérifier chaque vêtement en marchant, en courant et assis.
 
-À corriger aussi : relief du tissu éclairé à l'envers sur les vêtements d'avant `f_deux_marine` (vert de la normal map à inverser). Le deux-pièces marine refait est sur `ville`, pas en ligne.
+À corriger aussi : relief du tissu éclairé à l'envers sur les vêtements d'avant `f_deux_marine` (vert de la normal map à inverser).
 
 **Douche manuelle** (faite, réglage dans Échap) : première personne, seulement les mains et les avant-bras ; robinet chaud ou froid (chaud = vapeur, froid = frissons), savon, shampoing, rinçage, hygiène selon ce qui est lavé, sortie en peignoir. De l'extérieur, toujours l'ombre floue. La version automatique reste en option.
 
@@ -108,6 +108,8 @@ Testé sur la 1.18.0 (navigateur sans écran) : deux-pièces debout, marche, cou
 
 Pas vérifié sur la 1.18.0 : le ton « plus cash » avec la vraie IA (code `serveur/worker.js` à recoller par le joueur dans Cloudflare) ; combien de messages tient le quota.
 
+Pas encore publié (après la 1.18.0) : la rencontre avec Léna ou Noah. Testé (navigateur sans écran, joueur déplacé par programme) : abordage, refus puis nouvel essai le lendemain, discussion, marche jusqu'au parc avec Léna, message, sauvegarde ; Noah jusqu'au départ, abandon si l'on s'éloigne. Pas vérifié : jouée pour de vrai, trajet vers la fontaine, reprise d'une partie.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près, visages immobiles. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -150,6 +152,8 @@ Défauts connus : oreilles et ombres sur les joues vues de très près, visages 
 - Version à changer dans `src/ui/menu.ts`, `package.json`, `package-lock.json` et `LISEZ-MOI.md`.
 
 ## Repères dans le code
+
+- `src/systems/rencontre.ts` : la rencontre avec Léna ou Noah (`g.rencontre`, `TEXTES`, `etape` 0 à 4, `lance(npc)` pour essayer). Essai : `outils/exemples/rencontre.cjs`.
 
 - `src/systems/mission.ts` : la grande mission (`g.mission`, `data.etape` 0 à 8, `BUTS`, `INDICES`).
 

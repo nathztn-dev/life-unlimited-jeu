@@ -91,6 +91,7 @@ export class Chat {
     if (k === 'excuse') { if (m.stole.length) return [this.dit(n, 'fachee')]; if (this.neuf(n, 'pardon')) { n.feel(8); this.insultes.delete(id); } return [this.dit(n, 'excuse')]; }
     if ((this.insultes.get(id)?.n ?? 0) > 3) return [this.dit(n, 'saoule')];
     if (m.stole.length) return [g.parole.dit(n, 'vole')]; if (m.relation < -25) return [g.parole.dit(n, 'froid')];
+    const renc = g.rencontre.repond(n, texte, s); if (renc) return [...renc];
     this.libre = !k || !DU_JEU.includes(k); const out: string[] = []; if (salue) out.push(this.dit(n, 'salut'));
     out.push(...this.corps(n, k, s, R)); return out;
   }

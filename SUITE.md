@@ -22,7 +22,7 @@ Plan choisi par le joueur (« j'aime un peu tout »). Pas commencé : coder seul
 
 Idées gardées en plus : fleurs, échange de numéros et messages au téléphone, selfie, rendez-vous (resto, plage, pêche, voiture), repas à la maison, courses, ménage, mariage.
 
-La drague actuelle (`drague` et `couple` dans `src/systems/chat.ts`) utilise encore les anciennes phrases : il faut d'abord la rencontre avec Léna ou Noah, avant les étapes 1 et 2.
+La drague actuelle (`drague` et `couple` dans `src/systems/chat.ts`) utilise encore les anciennes phrases : la rencontre avec Léna ou Noah est codée (pas publiée), elle finit en amitié avec échange de numéros. Avant de coder le couple, décider l'âge du personnage joué : il suit les cours de seconde, alors que Léna et Noah sont adultes. Pas de couple tant que ce n'est pas réglé (il doit être clairement adulte). Le double pour un couple de même sexe n'est pas fait.
 
 ## En attente du joueur
 - Recoller `serveur/worker.js` (ton « plus cash », réponses franches) dans Cloudflare, Worker `flat-silence-f683`, « Modifier le code », puis « Déployer ». La liaison `AI` est déjà faite. Quand il dit « c'est collé », tester avec la vraie IA.

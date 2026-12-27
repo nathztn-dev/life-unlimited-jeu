@@ -54,7 +54,7 @@ export class Character {
   onWear: (() => void) | null = null;
   onFinish: (() => void) | null = null;
 
-  constructor(private assets: Assets, look: Look) { this.root.add(this.body); this.setLook(look); }
+  constructor(private assets: Assets, look: Look) { this.root.userData.entier = true; /* jamais allégé : voir render/leger.ts */ this.root.add(this.body); this.setLook(look); }
 
   setLook(look: Look) {
     const same = this.look?.avatar === look.avatar; this.look = { ...look };

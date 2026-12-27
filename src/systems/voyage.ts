@@ -98,7 +98,7 @@ export class Voyage {
   trajet(L: Trajet) { return L.map(([x, z]) => this.at(x, z, this.sol(AERO.x + x, AERO.z + z))); }
   private lance(e: Etape, sur = false) {
     // Des étapes sans rien à faire : on enchaîne tout de suite
-    const chemin: Trajet = []; const vers = (n: Etape) => { chemin.push(...(this.ici.routes[e] ?? [])); e = n; }; const bonjour = e === 'accueil'; if (e === 'accueil') e = this.data.billet ? 'enregistrement' : 'billet'; if (e === 'douane') vers('salle'); if (e === 'sortie') vers('fin');
+    const chemin: Trajet = []; const vers = (n: Etape) => { chemin.push(...(this.ici.routes[e] ?? [])); e = n; }; const bonjour = e === 'accueil'; if (e === 'accueil') e = this.data.billet || this.data.cote === 'ile' ? 'enregistrement' : 'billet'; if (e === 'douane') vers('salle'); if (e === 'sortie') vers('fin');
     const A = this.ici, G = this.guide, ag = this.agents; this.data.etape = e; this.demande = false; this.pret = 0; for (const a of Object.values(ag)) a.action = null; G.coupe(); this.g.hud.sub(null);
     const R: Trajet = [...(e === 'arrivee' && this.guide.pos.y > 2.6 ? ([[5.2, 0], [5, 1.1], [5, 3]] as Trajet) : []), ...chemin, ...(A.routes[e] ?? [])]; if ((!sur || bonjour) && R.length) { G.zone = this.zone; G.mene(this.trajet(R), () => { if (e === 'fin') G.dit([pick(['Allez, bon voyage !', 'À bientôt !'])]); }); } if (bonjour) G.dit([this.data.fois > 0 ? 'Ah, te revoilà ! Suis-moi.' : 'Salut, moi c’est Salomé. Suis-moi !']);
     const donne = (a: Personne, quoi: 'passeport' | 'carte', label: string, f: () => void) => { a.action = { label, use: () => this.tend(quoi, a, f) }; };

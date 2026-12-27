@@ -379,8 +379,8 @@ export class Home {
   private away = 0;
   /** Renvoie le volume des bruits d'eau entendus par le joueur. */
   update(dt: number) {
-    const p = this.g.player.pos, d = Math.hypot(p.x - this.mid.x, p.z - this.mid.z), here = this.inside(p); this.near = d < (this.near ? 30 : 28); this.group.visible = this.near; this.far.visible = !this.near; if (!this.near) return 0;
-    const show = here || (d < (this.deco.visible ? 17.5 : 16.5) && Math.abs(p.y - this.y) < 4); this.deco.visible = show;
+    const p = this.g.player.pos, d = Math.hypot(p.x - this.mid.x, p.z - this.mid.z), here = this.inside(p); const D0 = this.o.flat ? 16 : 21; this.near = here || d < (this.near ? D0 + 2 : D0); this.group.visible = this.near; this.far.visible = !this.near; if (!this.near) return 0;
+    const show = here || (d < (this.deco.visible ? 14.5 : 13.5) && Math.abs(p.y - this.y) < 4); this.deco.visible = show;
     for (const r of this.privates) r.light.material = r.busy ? this.engaged : this.free;
     this.tv.mat.emissiveIntensity = this.tv.on ? 1.5 : 0; this.steam.update(dt); this.pan.update(dt);
     const D = this.gate.c, far = Math.hypot(p.x - D.x, p.z - D.z) + Math.abs(p.y - D.y), busy = this.g.npcs.list.some((n) => n.p.home === this.id && (n.life?.doing === 'sort' || (!n.life?.inside && n.pos.distanceTo(D) < 4)));

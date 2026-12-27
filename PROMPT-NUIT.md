@@ -1,6 +1,6 @@
 # Prompt de la nuit : la suite des vacances
 
-**État : fait dans la nuit du 26 au 27 décembre 2026 (version 1.9.0, branche `ville`). Pas en ligne : la mise en ligne se décide après essai.**
+**État : fait dans la nuit du 26 au 27 décembre 2026 (version 1.9.0), mis en ligne le 27 décembre 2026.**
 
 ## Rapport du matin
 
@@ -27,8 +27,8 @@
 - Des bagages et quelques panneaux restent sombres la nuit à l'aéroport de l'île.
 
 **Ce qui reste**
-- Essayer la version, puis décider de la mise en ligne.
-- Plus tard : jet-ski, sous-marin, animations du restaurant.
+- Les retours de test.
+- Ensuite : jet-ski, sous-marin, animations du restaurant.
 
 ---
 

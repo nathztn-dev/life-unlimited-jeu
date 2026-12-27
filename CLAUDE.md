@@ -10,8 +10,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.6.0 | 2 personnages refaits, 6 maisons ouvertes, douche en ombre chinoise, toilettes et portes corrigées | ancienne version, commit 2aa9ffc |
 | 1.7.0 | Ville agrandie, 8 maisons aux plans différents (2 avec étage), 2 immeubles, place, 4 commerces et école à visiter, 17 nouveaux personnages, 3 voitures, douche manuelle, nouvel accueil, 20 vêtements 3D, cours et contrôles, achats, restaurant, 3 métiers, agenda | remplacée par la 1.7.1 |
 | 1.7.1 | Short de bain pour le personnage 1 (torse et pieds nus), chez Fil & Coton et dans l’armoire | remplacée par la 1.7.2, commit aaf2351 |
-| 1.7.2 | Personnage 1 refait, rendu de la peau, des cheveux et des tissus, clignement des yeux, vêtements repris, 2 shorts de bain et 5 une-pièce, mains posées en position assise | **en ligne** (`main`) |
-| 1.8.0 | Bloc 3, première partie : l'île (plage, mer où l'on nage, vacanciers), aller et retour par le menu Échap, bouton d'essai +500 € | prête, pas encore en ligne |
+| 1.7.2 | Personnage 1 refait, rendu de la peau, des cheveux et des tissus, clignement des yeux, vêtements repris, 2 shorts de bain et 5 une-pièce, mains posées en position assise | remplacée par la 1.8.0, commit 487cea2 |
+| 1.8.0 | Bloc 3, première partie : l'île (plage, mer où l'on nage, vacanciers), aller et retour par le menu Échap, bouton d'essai +500 € | **en ligne** (`main`) |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 

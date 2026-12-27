@@ -53,7 +53,7 @@ Bloc 2 testé de la même façon : cours, contrôle et notes ; panier, caisse, v
 
 Plus tard : besoins renforcés (faim, etc.), pouvoirs (l'invisibilité d'abord), relations, restrictions d'entrée dans les maisons (`FREE_ENTRY` dans `src/world/homes.ts`).
 
-**En cours : relations et IA** (plan validé, une étape à la fois, test du joueur entre chaque). 1. mini-serveur Cloudflare (`serveur/worker.js`, Workers AI, gratuit, sans clé) et 2. tous les habitants (`src/systems/ia.ts`, `src/data/ia.ts`) : codés (1.18.0), Worker du joueur branché dans `IA_URL` et vu « Tout marche » chez lui. 3. garde-fous (dans la consigne du Worker : rien de sexuel) ; 4. drague drôle avec Léna et Noah seulement (adultes, homme ou femme, très ouverts, refus si on est méchant, excuses possibles ; le double du joueur reste en ville avec d'autres cheveux et habits) ; jamais les élèves de seconde ; 5. actions (fleurs, numéro, messages, selfie) ; 6. rendez-vous à catastrophes ; 7. vie à deux (repas, courses, ménage, mariage).
+**En cours : la vie à deux. Lire `SUITE.md` en premier** (plan choisi, règles, ce qui attend le joueur). Fait et en ligne (1.18.0) : mini-serveur Cloudflare (`serveur/worker.js`, Workers AI, gratuit, sans clé) et IA pour tous les habitants (`src/systems/ia.ts`, adresse dans `src/data/ia.ts`). Les actions et les infos exactes restent au jeu (`DU_JEU` dans `chat.ts`).
 
 **À rappeler plus tard : les trous dans le corps** (vus par le joueur, endroits pas encore précisés). Pas commencé, attendre « vas-y ». Trois propositions :
 1. un corps d'une seule pièce, fermé de la tête aux pieds, avec un sous-vêtement simple intégré (jamais nu) ; pas besoin de le remplir ;

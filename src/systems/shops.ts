@@ -127,7 +127,7 @@ export class Shops {
     for (const i of [...this.g.things.items]) if (i.vente?.vol && L.includes(i.vente.vol)) this.kill(i); const V = this.data.voles.filter((k) => L.includes(k[0])).map((k) => k[1]); if (!V.length) return; this.data.habits = this.data.habits.filter((h) => !V.includes(h)); const t = this.g.look.tenue; if (t && Object.values(t).some((h) => h && V.includes(h))) this.g.dress(depart(this.g.look.avatar));
   }
   /** Dépense (ou gagne si négatif) de l'argent. */
-  pay(n: number, txt?: string) { this.g.tel?.note(txt ?? (n < 0 ? 'Argent reçu' : this.shop ? NOMS[this.shop] : 'Achat'), -n); this.g.money = Math.max(0, Math.round((this.g.money - n) * 100) / 100); this.flashT = 6; this.g.sound.coins(); }
+  pay(n: number, txt?: string) { if (n > 0 && this.shop) this.g.defis?.note('achat'); this.g.tel?.note(txt ?? (n < 0 ? 'Argent reçu' : this.shop ? NOMS[this.shop] : 'Achat'), -n); this.g.money = Math.max(0, Math.round((this.g.money - n) * 100) / 100); this.flashT = 6; this.g.sound.coins(); }
 
   // ---------- Vêtements ----------
   private async hang() { this.hung = true; const g = this.g, P = g.town.places; for (const h of P.hooks) { try { const o = await cintre(g.assets, h.id, (m) => g.light.bindInside(m, true)); o.position.copy(h.pos); o.rotation.y = h.face; P.near(NOMS.mode)!.add(o); this.racks.set(h.id, { o, gone: false }); } catch (e) { console.warn(e); } } }

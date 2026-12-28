@@ -127,7 +127,7 @@ export class Npc {
   feel(n: number) { this.mem.relation = THREE.MathUtils.clamp(this.mem.relation + n, -100, 100); }
   /** L'air qu'il a : selon ce qu'il pense de toi et ce qui se passe. */
   private mine(d: number) { if (this.scene !== null) return; const r = this.mem.relation, C = this.g.couple, V = this.char.visage; V.yeux = 0; V.humeur = C.peine(this.p.id) ? 'triste' : this.anger > 0 || (d < 6 && (r < -25 || this.mem.stole.length)) ? 'fache' : C.est(this.p.id) && d < 9 ? 'sourire' : d < 4 && r > 20 ? 'sourire' : d < 4 && r >= -5 && this.greet > 0 ? 'doux' : this.act === 'chat' ? 'doux' : 'neutre'; }
-  say(t: string) { this.char.visage.parle = 0.4 + t.length * 0.05; if (this.life?.inside && !this.g.homes.of(this.p.home).inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
+  say(t: string) { this.char.visage.parle = 0.4 + t.length * 0.05; if (this.life?.inside && !this.g.homes.of(this.p.home).inside(this.g.player.pos) && this.life.doing !== 'ouvre') return; this.g.hud.bubble(this, t); const d = this.pos.distanceTo(this.g.player.pos); if (!this.g.voix.parle({ id: this.p.id, pitch: this.p.pitch, femme: this.g.parole.qui(this).femme }, t, d) && d < 14) this.g.sound.voice(this.p.pitch, Math.min(9, Math.ceil(t.length / 6))); }
 
   /** Phrases qui restent à dire, et temps avant la suivante. */ private file: string[] = []; private fileT = 0; /** Parle en ce moment à un ami. */ parle = 0;
   get enCours() { return this.file.length > 0; }

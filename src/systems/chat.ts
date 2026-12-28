@@ -27,7 +27,8 @@ const DU_JEU: Intent[] = ['partir', 'suivre', 'attendre', 'mener', 'ou_qui', 'li
 
 export class Chat {
   readonly ia: Ia; /** La réponse trouvée peut être remplacée par celle de l'IA. */ private libre = false; private tour = 0; readonly demandes: Demandes; ouvert: Npc | null = null; private el: HTMLElement | null = null; private champ!: HTMLInputElement; private fil!: HTMLElement;
-  private dernier = new Map<string, number>(); private insultes = new Map<string, { n: number; t: number }>(); private rien = 0; /** Ce qui s'est déjà dit, par personne (le temps d'une partie ouverte). */ private passe = new Map<string, [string, string, boolean][]>();
+  private dernier = new Map<string, number>(); private insultes = new Map<string, { n: number; t: number }>(); private rien = 0; /** Ce qui s'est déjà dit, par personne (le temps d'une partie ouverte). */ private passe = new Map<string, [string, string, boolean][]>(); /** À qui tu parles au micro, sans fenêtre ouverte. */ private oral: Npc | null = null;
+  dire(n: Npc, texte: string) { this.oral = n; this.fil ??= document.createElement('div'); this.tient(n, 8); this.envoie(texte); }
   constructor(private g: Game) { this.demandes = new Demandes(g); this.ia = new Ia(g); }
 
   /** L'habitant à qui l'on peut écrire : le plus proche, visible et réveillé. */
@@ -64,10 +65,10 @@ export class Chat {
     d.querySelector('header b')!.textContent = connu ? n.p.name : 'Nouvelle rencontre'; d.querySelector('header small')!.textContent = 'Juste à côté de toi'; this.champ.placeholder = `Écris à ${connu ? n.p.name : 'cette personne'}…`;
   }
   private bulle(qui: string, t: string, moi = false) { const l = document.createElement('p'); if (moi) l.className = 'moi'; const b = document.createElement('b'); b.textContent = qui + ' '; l.append(b, t); this.fil.append(l); while (this.fil.children.length > 30) this.fil.firstChild!.remove(); this.fil.scrollTop = 1e6; return l; }
-  private ligne(qui: string, t: string, moi = false) { const id = this.ouvert!.p.id, P = this.passe.get(id) ?? []; P.push([qui, t, moi]); if (P.length > 16) P.shift(); this.passe.set(id, P); return this.bulle(qui, t, moi); }
+  private ligne(qui: string, t: string, moi = false) { const id = (this.ouvert ?? this.oral)!.p.id, P = this.passe.get(id) ?? []; P.push([qui, t, moi]); if (P.length > 16) P.shift(); this.passe.set(id, P); return this.bulle(qui, t, moi); }
 
   envoie(texte: string) {
-    const n = this.ouvert; if (!n) return; this.ligne('Toi', texte, true); this.g.player.char.visage.parle = 0.4 + texte.length * 0.05;
+    const n = this.ouvert ?? this.oral; if (!n) return; this.g.defis.parle(n.p.id); this.ligne('Toi', texte, true); this.g.player.char.visage.parle = 0.4 + texte.length * 0.05;
     this.libre = false; const L = this.reponse(n, texte), tour = ++this.tour;
     if (!this.libre || !this.ia.active) { this.repond(n, texte, L); }
     else {
@@ -80,7 +81,7 @@ export class Chat {
   /** Il parle (bulle et fil). `tard` : tu as déjà écrit autre chose, on n'écrit que dans le fil. */
   private repond(n: Npc, texte: string, L: string[], tard = false) {
     this.ia.retient(n, texte, L.join(' ')); if (!tard) { this.tient(n, 6); if (n.act !== 'sit') n.gestT = 2.5; n.dis([...L], 6); }
-    if (this.ouvert === n) for (const t of L) this.ligne(n.p.name, this.g.hud.mots(t));
+    if ((this.ouvert ?? this.oral) === n) for (const t of L) this.ligne(n.p.name, this.g.hud.mots(t));
   }
 
   private une(n: Npc, L: string[]) {

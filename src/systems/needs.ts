@@ -3,6 +3,8 @@ export type Need = 'energie' | 'faim' | 'hygiene' | 'vessie' | 'social' | 'plais
 export const NEEDS: [Need, string, number][] = [ // nom affiché, perte par heure de jeu
   ['energie', 'Énergie', 4.6], ['faim', 'Faim', 6], ['hygiene', 'Hygiène', 3.6], ['vessie', 'Vessie', 8], ['social', 'Social', 3], ['plaisir', 'Plaisir', 4],
 ];
+/** Les barres descendent quatre fois moins vite que les pertes notées ci-dessus. */
+const LENT = 4;
 export class Needs {
   v: Record<Need, number> = { energie: 92, faim: 58, hygiene: 62, vessie: 45, social: 55, plaisir: 60 };
   private warned = new Set<Need>();
@@ -16,7 +18,7 @@ export class Needs {
   }
   update(minutes: number, k: Partial<Record<Need, number>> = {}) {
     for (const [n, , loss] of NEEDS) {
-      this.set(n, this.v[n] - ((loss * minutes) / 60) * (k[n] ?? 1));
+      this.set(n, this.v[n] - ((loss * minutes) / 60 / LENT) * (k[n] ?? 1));
       if (this.v[n] < 18 && !this.warned.has(n)) { this.warned.add(n); this.warn({ energie: 'Tu tombes de sommeil…', faim: 'Ton ventre gargouille.', hygiene: 'Une douche ne serait pas de trop.', vessie: 'Il faudrait trouver des toilettes…', social: 'Voir du monde te ferait du bien.', plaisir: "Tu t'ennuies un peu." }[n]); }
     }
   }

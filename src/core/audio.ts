@@ -88,6 +88,7 @@ export class Sound {
   /** Une respiration entendue au stéthoscope. */
   poumon(quoi: 'normal' | 'siffle' | 'crepite') { this.burst(520, 0.5, 1.1, 0.34); this.burst(380, 0.5, 1.3, 0.22, 'bandpass', 1.25); if (quoi === 'siffle') { this.tone(610, 1.1, 0.045, 'sine', 430, 1.2); this.tone(820, 0.9, 0.03, 'sine', 640, 1.3); this.tone(540, 0.7, 0.02, 'sine', 600, 0.2); } if (quoi === 'crepite') for (let i = 0; i < 16; i++) this.burst(1500 + Math.random() * 1400, 3, 0.018, 0.4, 'bandpass', 0.35 + i * 0.055 + Math.random() * 0.03); }
   /** Poire du tensiomètre. */ burstPompe() { this.burst(700, 0.8, 0.16, 0.22, 'lowpass'); }
+  /** L'eau qui bout. */ bulles(v: number) { for (let i = 0; i < 3; i++) this.tone(180 + Math.random() * 160, 0.06, 0.02 * v, 'sine', 330 + Math.random() * 200, Math.random() * 0.2); }
   beep() { this.tone(1760, 0.07, 0.05, 'square', 1760); }
   coins() { for (let i = 0; i < 4; i++) this.tone(3100 + Math.random() * 1600, 0.16, 0.035, 'triangle', 2900, i * 0.055 + Math.random() * 0.02); }
   bell() { this.tone(2093, 0.9, 0.06, 'sine', 2080, 0.05); this.tone(1568, 1.1, 0.05, 'sine', 1560, 0.22); }

@@ -41,6 +41,10 @@ import { Destins } from './systems/destins';
 import { Besoins } from './systems/besoins';
 import { Voix } from './systems/voix';
 import { Defis } from './systems/defis';
+import { Carriere } from './systems/carriere';
+import { Ordi } from './ui/ordi';
+import { Agence } from './ui/agence';
+import type { Ecran } from './ui/dom';
 import { Figurants } from './systems/figurants';
 import { Braquage } from './systems/braquage';
 import { Evenements } from './systems/evenements';
@@ -67,7 +71,7 @@ export class Game {
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
   readonly chat: Chat = new Chat(this); meteo = new Meteo(); private pluie!: Pluie; private eclair = 8; /** Pluie qui tombe en ce moment, de 0 à 1. */ mouille = 0;
   school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
-  /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; evenements!: Evenements; braquage!: Braquage; mission!: Mission; rencontre = new Rencontre(this); couple = new Couple(this); figurants!: Figurants; besoins!: Besoins; voix!: Voix; defis!: Defis; destins = new Destins(this); parole = new Parole(this); finesses = new Finesses(); private tri!: Tri;
+  /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; evenements!: Evenements; braquage!: Braquage; mission!: Mission; rencontre = new Rencontre(this); couple = new Couple(this); figurants!: Figurants; besoins!: Besoins; voix!: Voix; defis!: Defis; /** Métier choisi, projets et clients. */ carriere!: Carriere; ordi!: Ordi; agence!: Agence; /** Écran posé par-dessus le jeu (ordinateur, agence…). */ ecran: Ecran | null = null; destins = new Destins(this); parole = new Parole(this); finesses = new Finesses(); private tri!: Tri;
   /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
@@ -99,7 +103,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.besoins = new Besoins(this); this.voix = new Voix(this); this.defis = new Defis(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
+    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.besoins = new Besoins(this); this.voix = new Voix(this); this.defis = new Defis(this); this.carriere = new Carriere(this); this.ordi = new Ordi(this); this.agence = new Agence(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -113,7 +117,7 @@ export class Game {
     { const sauf = new Set<THREE.Object3D>([...this.ile.groupes, ...this.vol.groupes]); await this.finesses.ajoute(scene.children.filter((c) => !sauf.has(c))); } this.trafic.init(); this.police.init(); this.evenements.init(); this.mission.init(); this.tri = new Tri(scene, this.assets, () => [...this.ile.groupes, ...this.vol.groupes, ...this.carte.objets, ...this.tel.objets]); for (const c of scene.children) { let n = 0; c.traverse(() => n++); if (n > 60 && c !== this.player.char.root) paresseux(c); } for (const h of this.homes.list) paresseux(h.deco); paresseux(this.house.deco); this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
     this.menu.ready(!!save, this.view.gpuName + (TACTILE ? (this.light.secouru ? ' · lumière B' : ' · lumière A') : ''), this.when); this.last = performance.now(); this.view.gl.setAnimationLoop((t) => this.loop(t));
     addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); if (this.mode === 'play') this.pause(); } });
-    this.input.onLockLost = () => { if (this.chat.ouvert) this.chat.ferme(); else if (this.mode === 'carte') this.fermeCarte(); else if (this.mode === 'play') this.pause(); };
+    this.input.onLockLost = () => { if (this.ecran) return; if (this.chat.ouvert) this.chat.ferme(); else if (this.mode === 'carte') this.fermeCarte(); else if (this.mode === 'play') this.pause(); };
   }
   /** Rend un objet saisissable. */
   prise(i: Item) { this.things.add({ id: 'objet-' + i.id, pos: i.aim, reach: 1.75, label: () => (i.eaten || i.held || !this.player.free || this.player.held || this.shops.counting(i) || this.jobs?.locked(i) ? null : 'Prendre ' + i.kind.label), use: () => this.player.take(i) }); }
@@ -142,6 +146,8 @@ export class Game {
   /** La grande carte : le jeu attend pendant qu'on la regarde. */
   ouvreCarte() { if (this.mode !== 'play' || !this.carte.ouvre()) return; this.mode = 'carte'; this.silence(); this.hud.show(false); this.input.stick.gaz = 0; }
   fermeCarte() { if (this.mode !== 'carte') return; this.carte.ferme(); this.mode = 'play'; this.hud.show(true); }
+  /** Pose un écran par-dessus le jeu (ou l'enlève) : le monde continue, mais n'écoute plus le clavier. */
+  montre(e: Ecran | null) { this.ecran = e; const I = this.input; document.body.classList.toggle('ecran-plein', !!e); if (e) { this.silence(); I.enabled = false; I.down.clear(); I.unlock(); this.press = null; } else if (this.mode === 'play') { I.enabled = true; if (!this.manette.marque) I.lock(); } }
   private silence() { this.sound.engine(0, 0); this.sound.skid(0); this.sound.embruns(0); this.sound.sousMarin(0); }
   /** at, face, cam : où l'on se tient, où l'on regarde, côté de la caméra (par défaut : ta chambre). */
   openWardrobe(at = this.house.bed.front, face = -Math.PI / 2 - 0.35, cam = -Math.PI / 2 - 0.2) { this.robe(false); this.mode = 'wardrobe'; this.player.stand(); this.input.enabled = false; this.input.unlock(); this.player.orbit = true; this.player.vel.set(0, 0, 0); this.player.warp(at, face); this.player.camYaw = cam; this.player.camPitch = 0.1; this.player.char.play('idle_breathe_01'); this.menu.wardrobe(true, this.look); this.hud.show(false); }
@@ -206,7 +212,7 @@ export class Game {
     const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt); this.tactile.lit(); this.voix.update(); if (TACTILE) this.view.decale(this.mode === 'wardrobe' ? 0.29 : this.chat.ouvert ? 0.2 : 0);
     if (this.mode === 'title') return; // l'accueil couvre tout : on laisse la carte graphique tranquille
     if (this.mode === 'carte') { this.carte.controls(dt); this.input.endFrame(); return; } // la grande carte cache tout : rien d'autre à dessiner
-    this.tick(dt); this.view.render(dt); this.input.endFrame();
+    this.tick(dt); this.ecran?.maj?.(dt); if (!this.ecran?.opaque) this.view.render(dt); this.input.endFrame();
   }
   /** Si l'ordinateur peine, on propose de baisser la qualité (sans l'imposer). */
   private retard = 0;
@@ -226,9 +232,9 @@ export class Game {
     if (this.tri && !this.loin) { this.tri.update(dt, this.view.camera, !this.room); this.finesses.update(this.view.camera.position); }
     const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
     this.temps(dt, inside); this.sky.dedans = inside; this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.loin) this.loin.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
-    if (this.house.music.on && inside) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon') || p.seatId === 'ordi')) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' || p.state === 'lie') this.needs.add('energie', dt * 3);
+    if (this.house.music.on && inside) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon'))) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' || p.state === 'lie') this.needs.add('energie', dt * 3);
     const md = p.pos.distanceTo(this.house.music.pos); this.sound.update(dt, this.clock.hour, inside, this.house.music.on ? Math.max(0, 1 - md / 11) : 0, this.sky.cloud);
-    this.besoins.update(dt); this.defis.update(dt); if (this.input.hit('KeyJ')) this.defis.bascule(); this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
+    this.besoins.update(dt); this.defis.update(dt); if (live) { this.carriere.update(); this.ordi.update(dt); } if (this.input.hit('KeyJ')) this.defis.bascule(); this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
     if (live && (this.saveT += dt) > 20) { this.saveT = 0; this.save(); }
     if (this.frame % 30 === 0) this.checkReturn();
   }
@@ -240,7 +246,7 @@ export class Game {
   }
 
   private controls() {
-    const I = this.input, p = this.player; if (this.house.bath.on) { this.target = null; this.press = null; this.house.bath.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
+    const I = this.input, p = this.player; if (this.ecran) { this.target = null; this.press = null; return; } if (this.house.bath.on) { this.target = null; this.press = null; this.house.bath.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
     this.hud.root.classList.toggle('calme', !!this.focus); if (this.focus) { this.target = null; this.press = null; this.focus.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
     if (this.chat.ouvert) { this.target = null; this.press = null; this.chat.controls(); return; }
     if (I.hit('Enter') || I.hit('NumpadEnter')) { const n = this.chat.proche; if (n && !this.tel.ouvert && !p.ride) { this.chat.ouvre(n); return; } }
@@ -282,7 +288,7 @@ export class Game {
   /** Taille (en mètres) de la zone à viser autour de chaque chose. */
   private aimSize(t: Interactable) {
     const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
-    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|voisin-bonjour-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'cannes' || id === 'cuisine-hotel') return 0.55; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-') || id.startsWith('engin-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|voisin-bonjour-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'cannes' || id === 'cuisine-hotel' || id.startsWith('fiche-')) return 0.55; if (/^(demarche-|outils-|blouse)/.test(id)) return 0.35; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-') || id.startsWith('engin-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
     return 0.22;
   }
 
@@ -299,11 +305,11 @@ export class Game {
   // ---------- Sauvegarde ----------
   save() {
     if (this.noSave || this.mode === 'title') return; const p = this.player, out = this.ile.on ? this.ile.repli(p.safePos) : p.safePos;
-    Save.write({ v: 3, defis: this.defis.data, ile: this.ile.on || undefined, voyage: this.vol.data, peche: this.ile.peche ? { seau: this.ile.peche.data, plats: this.ile.hotel.cuisine?.data ?? [] } : this.ancienne, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, telephone: this.tel.data, mission: this.mission.data, rencontre: this.rencontre.data, couple: this.couple.data, destins: this.destins.data, meteo: this.meteo.data.graine, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
+    Save.write({ v: 3, carriere: this.carriere.data, defis: this.defis.data, ile: this.ile.on || undefined, voyage: this.vol.data, peche: this.ile.peche ? { seau: this.ile.peche.data, plats: this.ile.hotel.cuisine?.data ?? [] } : this.ancienne, minutes: this.clock.minutes, money: this.money, look: this.shops.saved, magasin: this.shops.save(), needs: this.needs.v, pos: [out.x, out.y, out.z], facing: p.facing, foodDay: this.foodDay, ecole: this.school.data, metiers: this.jobs.data, telephone: this.tel.data, mission: this.mission.data, rencontre: this.rencontre.data, couple: this.couple.data, destins: this.destins.data, meteo: this.meteo.data.graine, cars: this.cars.save(), lamps: Object.fromEntries(this.light.lamps.filter((l) => !l.auto).map((l) => [l.id, l.on])), doors: Object.fromEntries(this.things.doors.filter((d) => !d.locked).map((d) => [d.id, d.target])), items: Object.fromEntries(this.things.items.filter((i) => !i.fixed).map((i) => [i.id, { p: i.obj.position.toArray(), q: i.obj.quaternion.toArray(), eaten: i.eaten, broken: i.broken }])), people: Object.fromEntries(this.npcs.list.map((n) => [n.p.id, n.mem])) });
   }
   private load(s: SaveData) {
     const at = s.pos && roomAt(s.pos[0], s.pos[2], s.pos[1]); if (s.old && !(at && at.name !== '' && !GUEST_ROOMS.includes(at))) s.pos = null;
-    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; if (s.ecole) Object.assign(this.school.data, s.ecole); if (s.metiers) Object.assign(this.jobs.data, s.metiers); this.tel.load(s.telephone); this.defis.load(s.defis); if (s.mission) Object.assign(this.mission.data, s.mission); if (s.rencontre) Object.assign(this.rencontre.data, s.rencontre); if (s.couple) this.couple.data = s.couple; if (s.destins) this.destins.data = s.destins; if (s.meteo) this.meteo.data.graine = s.meteo; Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
+    this.clock.minutes = s.minutes; this.money = s.money; this.foodDay = s.foodDay; if (s.ecole) Object.assign(this.school.data, s.ecole); if (s.metiers) Object.assign(this.jobs.data, s.metiers); this.tel.load(s.telephone); this.defis.load(s.defis); this.carriere.load(s.carriere); if (s.mission) Object.assign(this.mission.data, s.mission); if (s.rencontre) Object.assign(this.rencontre.data, s.rencontre); if (s.couple) this.couple.data = s.couple; if (s.destins) this.destins.data = s.destins; if (s.meteo) this.meteo.data.graine = s.meteo; Object.assign(this.needs.v, s.needs); if (s.pos) { this.player.warp(new THREE.Vector3(...s.pos).add(new THREE.Vector3(0, 0.03, 0)), s.facing); this.player.camYaw = s.facing + Math.PI; this.player.char.play('idle_breathe_01', 0); } else this.wakeInBed();
     for (const l of this.light.lamps) if (l.id in s.lamps) l.on = s.lamps[l.id]; this.house.tv.on = !!s.lamps.tv; for (const d of this.things.doors) if (d.id in s.doors && !s.old) d.set(s.doors[d.id]);
     this.shops.load(s.magasin); for (const i of this.things.items) { const k = s.items[i.id]; if (!k || (s.old && (i.kind.owner || this.homes.inside(new THREE.Vector3(...(k.p as [number, number, number])))))) continue; if (i.fixed) i.free(); i.place(new THREE.Vector3(...(k.p as [number, number, number])), new THREE.Quaternion(...(k.q as [number, number, number, number]))); if (k.eaten) { i.broken = !!k.broken; if (i.broken) i.kind.onBreak?.(); i.consume(); } } for (const n of this.npcs.list) if (s.people[n.p.id]) { n.mem = s.people[n.p.id]; if (n.mem.tenue) this.chat.demandes.vetir(n, n.mem.tenue); }
     this.cars.load(s.cars); this.homes.welcome(); this.ancienne = s.peche; if (s.peche && this.ile.peche) { this.ile.peche.load(s.peche.seau); this.ile.hotel.cuisine?.load(s.peche.plats); }

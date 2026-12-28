@@ -2,6 +2,7 @@
 // Tout se passe dans la même scène, loin de la ville et de l'île. Rien n'est construit avant le premier départ.
 import * as THREE from 'three';
 import type { Game } from '../game';
+import { Clock } from '../core/clock';
 import { eur, BILLET } from '../data/articles';
 import { Guide, Personne, type Allure, type Zone } from '../entities/voyageur';
 import type { Aerogare, Place, Trajet } from '../world/aerogare';
@@ -78,7 +79,7 @@ export class Voyage {
   /** Quitte l'aéroport par la navette. */
   async rentre() { const g = this.g, ville = this.data.cote === 'ville'; await g.passe(ville ? 'Retour en ville…' : 'Traversée du lagon…', async () => { if (!ville) await g.ile.prepare(); this.ferme(); g.chez(ville ? 'ville' : 'ile'); if (!ville) { g.player.warp(g.ile.debarque, PI); g.player.camYaw = 0; } }, ville ? '' : 'Pour rentrer, reviens au bout du ponton quand tu veux.'); }
   /** Fin du voyage : tout se range. */
-  ferme() { const g = this.g; g.hud.but(null); this.guide.coupe(); this.vol.range(); g.hud.sub(null); g.player.gestures = null; g.player.char.reach.r = g.player.char.reach.l = null; this.data.on = false; this.data.etape = 'accueil'; g.clock.speed = 1; for (const t of [this.t1, this.t2]) { t.carrousel.marche = false; t.carrousel.prend(); } }
+  ferme() { const g = this.g; g.hud.but(null); this.guide.coupe(); this.vol.range(); g.hud.sub(null); g.player.gestures = null; g.player.char.reach.r = g.player.char.reach.l = null; this.data.on = false; this.data.etape = 'accueil'; g.clock.speed = Clock.NORMAL; for (const t of [this.t1, this.t2]) { t.carrousel.marche = false; t.carrousel.prend(); } }
   /** Place tout pour l'étape en cours (arrivée ou partie rechargée). */
   installe(pos = true) {
     this.cotes(); const g = this.g, p = g.player, A = this.ici, E = this.data.etape, n = ETAPES.indexOf(E), retour = n > ETAPES.indexOf('bord'), apres = (e: Etape) => n > ETAPES.indexOf(e); g.clock.speed = 0.25; if (pos) { const [x, z, f] = A.arret; p.warp(this.at(x, z, 0.03), f); p.camYaw = f + PI; p.camPitch = 0.08; p.zoom = 1; } p.char.play('idle_breathe_01', 0); p.gestures = (dt) => this.mains(dt);

@@ -1,7 +1,8 @@
-// Le temps du jeu : 1 minute du jeu = 1 seconde réelle (une journée = 24 minutes).
+// Le temps du jeu : 1 minute du jeu = 2 secondes réelles (une journée = 48 minutes).
 export class Clock {
+  /** Vitesse habituelle, en minutes du jeu par seconde. */ static readonly NORMAL = 0.5;
   minutes = 7 * 60 + 30; // minutes depuis le jour 0
-  speed = 1;
+  speed = Clock.NORMAL;
   get hour() { return (this.minutes / 60) % 24; }
   get day() { return Math.floor(this.minutes / 1440) + 1; }
   get label() {

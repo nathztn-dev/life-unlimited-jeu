@@ -4,6 +4,7 @@ import { DUREE, heure, HORAIRES, JOURS, LECONS, MATIERES, remarque, type Lecon, 
 import type { Person } from '../data/people';
 import type { Npc } from '../entities/npc';
 import type { Game } from '../game';
+import { Clock } from '../core/clock';
 import type { Board } from '../world/board';
 import { HAND, layout, PEN, Surface, wrapText, write } from '../ui/surface';
 
@@ -174,7 +175,7 @@ export class School {
   /** Fin ou départ : on rend la main au joueur. */
   private quit() { const p = this.g.player; this.release(); if (p.state === 'sit') p.getUp(); }
   private release() {
-    const G = this.g, p = G.player; if (this.cours) { const n = this.prof(this.cours); n.cue = n.gest = null; n.char.reach.r = null; } if (this.slowed) { G.clock.speed = 1; this.slowed = false; } if (this.phase === 'libre') return;
+    const G = this.g, p = G.player; if (this.cours) { const n = this.prof(this.cours); n.cue = n.gest = null; n.char.reach.r = null; } if (this.slowed) { G.clock.speed = Clock.NORMAL; this.slowed = false; } if (this.phase === 'libre') return;
     this.phase = 'libre'; G.focus = null; p.view = null; p.gestures = null; p.char.reach.l = p.char.reach.r = null; p.char.armsOnly(false); G.hud.dial(''); G.hud.sub(null); G.hud.fade(false); this.board(this.cours!).s.leave(); this.board(this.cours!).s.zones = []; if (this.paper) this.paper.mesh.visible = false; if (this.pen) this.pen.visible = false; this.step = 99; this.t = 1e9;
   }
   /** Hauteur de la copie posée devant toi (null : pas de copie). */ get feuille() { return this.phase === 'copie' && this.paper ? this.paper.world(0, 0).y : null; }

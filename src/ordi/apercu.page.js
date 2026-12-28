@@ -1,0 +1,10 @@
+// Ajouté au début de la page du joueur : erreurs racontées en clair, alertes affichées dans la page, boucles sans fin arrêtées.
+(() => {
+  const dit = (o) => parent.postMessage(Object.assign({ page: true }, o), '*'); let t0 = 0, n = 0;
+  window.__tourne = () => { if (++n % 500) return true; const t = performance.now(); if (!t0 || t - t0 > 4000) { t0 = t; setTimeout(() => { t0 = 0; n = 0; }, 0); } if (t - t0 > 900) throw new Error('BOUCLE'); return true; };
+  window.__bandeau = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.cssText = 'position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:99999;max-width:86%;padding:10px 16px;border-radius:12px;background:#1d1d1f;color:#fff;font:15px system-ui;box-shadow:0 8px 24px rgba(0,0,0,.35)'; d.className = '__bandeau'; document.body.append(d); setTimeout(() => d.remove(), 2600); };
+  window.alert = (t) => window.__bandeau(t); window.confirm = (t) => { window.__bandeau(t); return true; }; window.prompt = () => 'Alex';
+  window.onerror = (m, src, l, c, e) => { dit({ erreur: String((e && e.message) || m), ligne: l }); return true; }; addEventListener('unhandledrejection', (e) => dit({ erreur: String(e.reason) }));
+  const log = console.log; console.log = (...a) => { dit({ log: a.map((x) => (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' ') }); log(...a); };
+  addEventListener('submit', (e) => e.preventDefault()); addEventListener('click', (e) => { const a = e.target.closest && e.target.closest('a[href]'); if (!a) return; const h = a.getAttribute('href'); if (h.startsWith('#')) { e.preventDefault(); const k = h.length > 1 && document.getElementById(h.slice(1)); if (k) k.scrollIntoView({ behavior: 'smooth' }); else dit({ info: `Le lien « ${h} » ne mène nulle part : aucun élément n’a id="${h.slice(1)}".` }); } else { e.preventDefault(); dit({ info: h.startsWith('tel:') ? `Appel vers ${h.slice(4)}… le lien marche.` : h.startsWith('mailto:') ? `Un mail s’ouvre pour ${h.slice(7)}.` : `Le lien ouvre ${h}.` }); } });
+})();

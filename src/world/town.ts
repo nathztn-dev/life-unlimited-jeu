@@ -17,6 +17,10 @@ export const SHOPS = [
   { id: 'restaurant', name: 'Le Tilleul', kind: 'Restaurant', x: 78, w: 12, wall: '#e8d3b4', color: '#6b2f2a' }, { id: 'mode', name: 'Fil & Coton', kind: 'Vêtements', x: 89.5, w: 11, wall: '#cfd8d6', color: '#24434f' },
   { id: 'boulangerie', name: 'La Mie Dorée', kind: 'Boulangerie', x: 99.5, w: 9, wall: '#f0e0c0', color: '#8a5a22' }, { id: 'superette', name: 'Supérette du Marché', kind: 'Alimentation', x: 109.5, w: 11, wall: '#d9c0b2', color: '#2f6b45' },
 ] as const;
+/** Bureaux de la rue des Tilleuls, à côté du parc : même façade, façade en z = 37. */
+export const BUREAUX = [
+  { id: 'emploi', name: 'Maison de l’emploi', x: -30, w: 8, wall: '#e3dccb', color: '#2f5d6b' }, { id: 'cabinet', name: 'Cabinet médical', x: -38, w: 8, wall: '#dfe4e2', color: '#2f7f72' },
+] as const;
 
 export class Town {
   /** Portes des lieux de travail : c'est là que les habitants entrent et sortent. */
@@ -52,8 +56,8 @@ export class Town {
   // ---------- Commerces ----------
   private shops() {
     const b = this.builder(), t = this.t, A = t.assets, trim = A.plain('#ecebe5', 0.5), glass = A.plain('#1a2126', 0.05, 0, false, { envMapIntensity: 1.8 }), P = t.physics, lits = this.g.street.lits;
-    SHOPS.forEach((s, i) => {
-      this.house.org(s.x + s.w / 2, 70, 2); const { w } = s, d = 12, floors = 2 + (i % 2), H = 3.5 + floors * 2.9, wall = facadeMat(A, s.wall), wood = A.plain(s.color, 0.45), dx = w / 2;
+    [...SHOPS.map((s) => ({ ...s, fond: 70 })), ...BUREAUX.map((s) => ({ ...s, fond: 49 }))].forEach((s, i) => {
+      this.house.org(s.x + s.w / 2, s.fond, 2); const { w } = s, d = 12, floors = 2 + (i % 2), H = 3.5 + floors * 2.9, wall = facadeMat(A, s.wall), wood = A.plain(s.color, 0.45), dx = w / 2;
       for (const [x, z, sx, sz] of [[0.1, d / 2 - 0.2, 0.2, d - 0.4], [w - 0.1, d / 2 - 0.2, 0.2, d - 0.4], [dx, 0.1, w, 0.2]]) { b.box(wall, x, 1.65, z, sx, 3.7, sz); P.staticBox(x, 1.65, z, sx, 3.7, sz); } b.box(wall, w / 2, 3.5 + (H - 3.5) / 2, d / 2, w - 0.02, H - 3.5, d, { solid: true });
       // Devanture en bois, vitrines, porte
       for (const x of [0.2, dx - 0.85, dx + 0.85, w - 0.2]) b.box(wood, x, 1.6, d - 0.15, 0.36, 3.5, 0.6, { solid: true }); for (const [a, c] of [[0, dx - 0.67], [dx + 0.67, w]]) b.box(wood, (a + c) / 2, 0.15, d - 0.2, c - a, 0.6, 0.5, { solid: true }); b.box(wood, w / 2, 3.12, d - 0.05, w, 0.8, 0.7); b.box(trim, w / 2, 3.55, d + 0.02, w + 0.1, 0.1, 0.9);
@@ -62,8 +66,11 @@ export class Town {
       const cloth = A.plain(s.color, 0.9, 0, false, { side: THREE.DoubleSide }), light = A.plain('#f3eee2', 0.9, 0, false, { side: THREE.DoubleSide }), n = Math.round(w / 0.6); for (let k = 0; k < n; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w / n, 1.5), k % 2 ? cloth : light); m.position.copy(this.house.at((w / n) * (k + 0.5), 2.5, d + 0.95)); m.rotation.set(-Math.PI / 2 + 0.42, 0, 0); m.quaternion.premultiply(new THREE.Quaternion(0, 1, 0, 0)); m.castShadow = true; t.scene.add(m); }
       const p = sign(s.name, Math.min(6, w - 2.5), 0.56, s.color, '#f6ecd6'); p.position.copy(this.house.at(dx, 3.13, d + 0.31)); p.rotation.y = Math.PI; t.scene.add(p);
       const m = Math.floor(w / 2.7); for (let f = 0; f < floors; f++) for (let k = 0; k < m; k++) { const x = (w / m) * (k + 0.5), y = 5.0 + f * 2.9; b.box(lits[(f * 5 + k + i) % lits.length], x, y, d + 0.01, 1.05, 1.7, 0.03, { shadow: false }); for (const q of [-1, 1]) { b.box(trim, x + q * 0.55, y, d + 0.03, 0.07, 1.8, 0.09); b.box(trim, x, y + q * 0.88, d + 0.03, 1.2, 0.08, 0.12); b.box(A.plain(s.color, 0.6), x + q * 0.84, y, d + 0.03, 0.46, 1.76, 0.04); } b.box(trim, x, y, d + 0.03, 0.05, 1.7, 0.05); }
-      this.house.org(); b.gable(A.mat('grey_roof_tiles', { size: 3, normal: 1.4 }), wall, s.x - w / 2, s.x + w / 2, 58, 70, H, 2.6, 0.25);
-          }); b.flush();
+      this.house.org(); b.gable(A.mat('grey_roof_tiles', { size: 3, normal: 1.4 }), wall, s.x - w / 2, s.x + w / 2, s.fond - 12, s.fond, H, 2.6, 0.25);
+    });
+    // Allée pavée devant les bureaux
+    b.box(A.mat('concrete_pavers_02', { size: 2, color: '#e8dfd6' }), -34, GROUND - 0.045, 34.75, 16.4, 0.1, 4.5, { shadow: false }); for (const [i, x] of [-26.4, -34, -41.6].entries()) t.furniture('jardiniere-bureaux' + i, 'planter_box_01', 'la jardinière', 18, x, GROUND, 35.9, 0, { inside: false });
+    b.flush();
   }
 
   // ---------- École ----------
@@ -82,7 +89,7 @@ export class Town {
       [72, -35.5, 0, 16, 4, '#d8c7b0', 'brick'], [90, -36, 0, 18, 3, '#cdd0cc', 'stone'], [108, -35.5, 0, 16, 5, '#c9b7a8', 'brick'], [125, -36, 0, 15, 4, '#dccfb8', 'stone'],
       [136, -14, 3, 18, 4, '#c8cfd2', 'stone'], [136, 55, 3, 18, 4, '#d6c2ac', 'brick'], [136, 73, 3, 16, 3, '#cfd2c4', 'stone'],
       [72, 90, 2, 16, 4, '#cbbfb2', 'stone'], [90, 90.4, 2, 18, 5, '#ddd0ba', 'brick'], [108, 90, 2, 16, 3, '#c4cbd0', 'stone'], [125, 90, 2, 15, 4, '#d8c4b4', 'brick'],
-      [52, -20.5, 1, 14, 4, '#d3c6b4', 'brick'], [52, 60, 1, 16, 4, '#c9d0cf', 'stone'], [52, 76, 1, 14, 3, '#dbc8b2', 'brick'], [-34, 43, 2, 16, 5, '#d8c7b0', 'brick'], [-38, 4, 0, 14, 4, '#cdd0cc', 'brick'],
+      [52, -20.5, 1, 14, 4, '#d3c6b4', 'brick'], [52, 60, 1, 16, 4, '#c9d0cf', 'stone'], [52, 76, 1, 14, 3, '#dbc8b2', 'brick'], [-38, 4, 0, 14, 4, '#cdd0cc', 'brick'],
     ];
     for (const [x, z, r, w, f, c, base] of list) { const b = this.builder(); this.house.org(x, z, r); decor(b, w, 12, f, c, lits, base); this.house.org(); b.flush(); }
     const wall = (x0: number, z0: number, x1: number, z1: number) => P.staticBox((x0 + x1) / 2, 3, (z0 + z1) / 2, Math.max(0.4, x1 - x0), 8, Math.max(0.4, z1 - z0), 0, G.PLAYER_WALL);

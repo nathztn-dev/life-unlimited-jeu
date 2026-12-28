@@ -30,7 +30,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.23.0 | les besoins comptent vraiment (`src/systems/besoins.ts`) : gênes sous 30, crises à 0, recharges faciles chez soi | remplacée par la 1.24.0 |
 | 1.24.0 | discussion et téléphone façon iPhone sombre (affichage seulement, réponses et IA inchangées) | remplacée par la 1.25.0 |
 | 1.25.0 | voix des habitants et micro mains libres (`src/systems/voix.ts`), missions du jour (`src/systems/defis.ts`), besoins 4 fois plus lents | remplacée par la 1.26.0 |
-| 1.26.0 | micro « Parler » à toucher, coupe la parole, voix seulement en conversation et coupable, plus de bonjours dans la rue | **en ligne** (`main`) depuis le 28 décembre 2026 |
+| 1.26.0 | micro « Parler » à toucher, coupe la parole, voix seulement en conversation et coupable, plus de bonjours dans la rue | remplacée par la 1.27.0 |
+| 1.27.0 | temps deux fois plus lent, Maison de l'emploi et cabinet médical, ordinateur du jeu, métiers développeur web et monteur vidéo | **en ligne** (`main`) depuis le 29 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -122,6 +123,8 @@ Publié avec la 1.19.0 aussi : âges adultes (élèves de 19 ans en cours pour a
 
 Publié avec la 1.19.0 : la suite de l'histoire à deux (`destins.ts`). Testé (navigateur sans écran, joueur déplacé par programme) : toutes les fins, avec Léna ou Noah selon la fin, sauvegarde rechargée, reprise après une séparation, relecture au téléphone. Pas vérifié : jouée pour de vrai (rythme, sons), toutes les fins avec chacun des deux, manette (il faut un clavier pour écrire).
 
+Testé sur la 1.27.0 (navigateur sans écran, ordinateur et format iPhone) : choix du métier, ordinateur chez soi et à la Maison de l'emploi, trois carrières entières de développeur jouées par programme (34 projets, paiements, relances, dépannages), les 19 demandes possibles avec 10 clients, un montage vidéo accepté, annonces des commerces, taxi et GPS, vitesse du temps, cours. Pas vérifié : clavier d'un vrai iPhone dans l'éditeur, son du montage, manette dans l'ordinateur (il faut une souris ou le doigt), une journée entière des habitants avec le temps ralenti.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -165,6 +168,12 @@ Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul 
 
 ## Repères dans le code
 
+- **Métiers à choisir** : `src/data/metiers.ts` (`FICHES5`, `PRETS` : jouables, `SEUILS` : niveaux) ; `src/systems/carriere.ts` (`g.carriere` : expérience, gains `gagne()`, avis au joueur `notif()`) ; `src/ui/agence.ts` (fiches de la Maison de l'emploi).
+- **Ordinateur du jeu** : `src/ui/ordi.ts` (`g.ordi`, applications ; s'ouvre quand on s'assied sur une place dont le nom commence par `ordi`) et `src/ui/ordi.css`. `src/ordi/` : `affaires.ts` (annonces, clients, mails, imprévus, paiement), `clients.ts` (qui sont les clients), `besoins.ts` (ce qu'ils demandent et le code qui va avec), `studio.ts` et `editeur.ts` (éditeur de code et aperçu), `page.ts` et `banc.page.js` (le client essaie vraiment la page dans un cadre isolé), `pixel.ts` (l'assistant : des règles, **pas d'IA**), `montage.ts`, `video.ts`, `scenes.ts` (montage vidéo), `cours.ts`, `serpent.ts`. Tout est joué par des règles : le serveur et l'IA des habitants ne servent pas ici.
+- `game.montre(ecran)` : écran plein (ordinateur, agence) ; `opaque` = la 3D n'est plus dessinée derrière. Les touches tapées dans `[data-ecran]` ne vont pas au jeu.
+- `outils/ordi.html` : ordinateur et agence seuls, sans la 3D (`npm run dev`, puis `/outils/ordi.html` ; `passe(n)` avance de n minutes).
+- `BUREAUX` dans `town.ts` : Maison de l'emploi et cabinet médical, à côté du parc ; intérieurs dans `places.ts` (`emploi()`, `cabinet()`).
+- `Clock.NORMAL` : 1 minute du jeu = 2 secondes réelles.
 - **SURPRISE, ne rien révéler au joueur** : `src/systems/destins.ts` et `src/data/destins.ts` (`g.destins`) : la suite de l'histoire à deux et ses fins. Le joueur veut les découvrir en jouant : ne jamais raconter leur contenu, ni dans le chat ni dans les messages de commit. Réponses reconnues par le jeu, sans l'IA (`ia.ts`, `chat.ts` et `serveur/` non modifiés). Essai : `outils/exemples/destins.cjs` (`QUI`, `VOIE`, `DEPART`, `OFFRE`).
 - `src/systems/couple.ts` : le couple avec Léna ou Noah (`g.couple`, `data.avec`) : demande, mots doux, câlin et bisou (`enlace`, puis `joue` étape par étape : approche, regard, étreinte, séparation), main dans la main (ordre `main` dans `npc.ts`), il ou elle vient te voir (`vient`), message du matin, rupture ; refus de tout ce qui est sexuel, avec tous les habitants (`interdit`). Les réponses d'amour sont écrites, l'IA n'est pas prévenue du couple. Essai : `outils/exemples/couple.cjs`.
 - `src/entities/visage.ts` : expressions de tous les personnages (`char.visage.humeur`, `parle`, `yeux`) ; `mine()` dans `npc.ts` choisit l'air de chacun. `char.tete` : tête inclinée.

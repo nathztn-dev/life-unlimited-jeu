@@ -35,7 +35,7 @@ export class Evenements {
     });
     this.etals.visible = false; P.add(this.etals);
     for (const o of [this.cles, this.sac, this.guitare, this.etals]) o.traverse((m) => (m.userData.libre = true)); // le tri ne doit pas les cacher
-    this.prochain = g.clock.minutes + 40;
+    this.prochain = g.clock.minutes + 20;
   }
 
   private recompense(e: number) { this.g.shops.pay(-e, 'Récompense'); this.g.needs.add('plaisir', 12); this.g.needs.add('social', 8); }
@@ -68,7 +68,7 @@ export class Evenements {
   update(dt: number) {
     const g = this.g, c = g.clock, h = c.hour, jour = (c.day - 1) % 7, marche = (jour === 2 || jour === 5) && h >= 8 && h < 13;
     if (marche !== this.ouvert) this.marche(marche);
-    if (!this.genre && c.minutes >= this.prochain) { if (h >= 9 && h < 19.5) this.lance(hasard<Genre>(['voleur', 'cles', 'dispute', 'musique'])); this.prochain = c.minutes + 150 + Math.random() * 150; }
+    if (!this.genre && c.minutes >= this.prochain) { if (h >= 9 && h < 19.5) this.lance(hasard<Genre>(['voleur', 'cles', 'dispute', 'musique'])); this.prochain = c.minutes + 75 + Math.random() * 75; }
     const cam = g.view.camera, F = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (const q of [this.a, this.b, ...this.marchands]) q.update(dt, cam.position, F, 'rue');
     if (!this.genre) return; const a = this.a, b = this.b; this.t += this.etat === 9 ? -dt : dt;

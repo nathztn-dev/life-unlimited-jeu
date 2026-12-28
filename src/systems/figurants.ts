@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { Character } from '../entities/character';
 import type { Game } from '../game';
 
-type Fiche = { id: string; nom: string; avatar: string; haut: string; bas: string; taille: number; heures: [number, number]; ou: (g: Game) => THREE.Vector3; face: number; phrases: string[] };
+type Fiche = { id: string; nom: string; avatar: string; haut: string; bas: string; taille: number; heures: [number, number]; ou: (g: Game) => THREE.Vector3; face: number; phrases: string[]; /** Ce qui se passe après sa phrase (guichet). */ suite?: (g: Game) => void; mot?: string };
 const chez = (id: string) => (g: Game) => g.homes.of(id).spots.find((s) => s.id === 'causer-a')!.pos;
 const poste = (id: string, n: number) => (g: Game) => g.town.places.posts[id].way[n];
+const lieu = (id: string) => (g: Game) => g.town.places.spots[id].clone(); /** La conseillère : elle regarde avec toi les métiers. */
 const hall = (x: number, z: number) => () => new THREE.Vector3(x, 0, z);
 
 const FICHES: Fiche[] = [
@@ -20,6 +21,10 @@ const FICHES: Fiche[] = [
   { id: 'agnes', nom: 'Agnès', avatar: 'Female_Adult_13', haut: '#6b2f2a', bas: '#2c2f36', taille: 0.98, heures: [11.5, 23], ou: (g) => g.town.places.spots['resto-salle'], face: -Math.PI / 2, phrases: ['J’attends une table. Et mon ami, qui a toujours du retard.', 'Prends le plat du jour, crois-moi.', 'La dernière fois, j’ai repris du dessert. Deux fois.'] },
   { id: 'julien', nom: 'Julien', avatar: 'Male_Adult_17', haut: '#2f5d8a', bas: '#33363d', taille: 0.99, heures: [8, 18], ou: poste('biblio', 4), face: -Math.PI / 2, phrases: ['J’ai repris les cours à vingt-huit ans. Les maths, elles, n’ont pas changé.', 'Chut, je révise. Enfin, j’essaie.', 'Si tu as compris les intervalles, explique-moi.'] },
   { id: 'rosa', nom: 'Rosa', avatar: 'Female_Adult_14', haut: '#b8485a', bas: '#3a3d46', taille: 0.96, heures: [8, 21], ou: hall(79.7, 14), face: 0, phrases: ['Le courrier n’est pas encore passé.', 'Monte doucement, les marches glissent.', 'On a des nouveaux au deuxième. Va dire bonjour !'] },
+  { id: 'nathalie', nom: 'Nathalie', avatar: 'Female_Adult_05', haut: '#2f5d6b', bas: '#2b2e35', taille: 0.98, heures: [7, 21], ou: lieu('emploi-accueil'), face: Math.PI, mot: 'Voir les métiers avec Nathalie', suite: (g) => g.agence.ouvre(), phrases: ['Bonjour ! On regarde les métiers ensemble ?', 'Prends ton temps, rien n’est définitif.', 'Va voir les commerçants de la place : certains cherchent quelqu’un pour leur site.', 'Le premier mois, on rame tous. Après, ça vient.'] },
+  { id: 'didier', nom: 'Didier', avatar: 'Male_Adult_10', haut: '#6b5a3f', bas: '#33363d', taille: 0.99, heures: [8, 19], ou: lieu('emploi-visiteur'), face: Math.PI / 2, phrases: ['J’étais facteur vingt ans. J’hésite avec la cuisine, maintenant.', 'Développeur… Il faut être bon en maths ? On me dit que non.', 'Un artisan bien organisé ne manque jamais de travail, à ce qu’il paraît.'] },
+  { id: 'solange', nom: 'Solange', avatar: 'Female_Adult_17', haut: '#e6ecec', bas: '#2f7f72', taille: 0.97, heures: [7, 21], ou: lieu('cabinet-accueil'), face: Math.PI / 2, phrases: ['Bonjour. Le médecin a un peu de retard, comme d’habitude.', 'Si c’est grave, on n’attend pas : on appelle le 15.', 'Vous avez votre carte Vitale ?', 'Lavez-vous les mains en entrant. Et en sortant.'] },
+  { id: 'gerard', nom: 'Gérard', avatar: 'Male_Adult_14', haut: '#7a4a4a', bas: '#3a3d46', taille: 0.97, heures: [8, 19], ou: lieu('cabinet-visiteur'), face: Math.PI, phrases: ['Je viens pour mon genou. Et pour discuter, un peu.', 'Les magazines ont dix ans. Moi aussi, j’ai l’impression.', 'J’ai regardé mes symptômes sur internet. Mauvaise idée.'] },
 ];
 
 export class Figurants {
@@ -28,7 +33,7 @@ export class Figurants {
     for (const f of FICHES) {
       const c = new Character(g.assets, { avatar: f.avatar, top: f.haut, bottom: f.bas, height: f.taille }); const p = f.ou(g); c.root.position.copy(p); c.root.rotation.y = f.face; c.root.visible = false; c.update(0); g.view.scene.add(c.root);
       const e = { f, c, n: 0, who: { char: c, hidden: true, p: { name: f.nom }, mem: { talks: 1 } } }; this.L.push(e);
-      g.things.add({ id: 'voisin-bonjour-' + f.id, pos: p.clone().setY(p.y + 1.2), reach: 2, sight: false, label: () => (e.who.hidden || !g.player.free ? null : 'Parler à ' + f.nom), use: () => { c.visage.parle = 1.6; g.needs.add('social', 12); g.defis.parle(f.id); g.voix.tais(); g.voix.avec(f.id); const t = f.phrases[e.n++ % f.phrases.length]; g.hud.bubble(e.who, t); g.voix.parle({ id: f.id, pitch: f.avatar.startsWith('Female') ? 225 : 125, femme: f.avatar.startsWith('Female') }, t, 0); } });
+      g.things.add({ id: 'voisin-bonjour-' + f.id, pos: p.clone().setY(p.y + 1.2), reach: 2, sight: false, label: () => (e.who.hidden || !g.player.free ? null : f.mot ?? 'Parler à ' + f.nom), use: () => { if (f.suite) setTimeout(() => { if (g.mode === 'play' && g.player.free) f.suite!(g); }, 1300); c.visage.parle = 1.6; g.needs.add('social', 12); g.defis.parle(f.id); g.voix.tais(); g.voix.avec(f.id); const t = f.phrases[e.n++ % f.phrases.length]; g.hud.bubble(e.who, t); g.voix.parle({ id: f.id, pitch: f.avatar.startsWith('Female') ? 225 : 125, femme: f.avatar.startsWith('Female') }, t, 0); } });
     }
   }
   update(dt: number) {

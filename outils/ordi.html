@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><title>Essai de l'ordinateur, sans la 3D</title></head>
+<body style="margin:0;background:#222">
+<script type="module">
+// Ordinateur et Maison de l'emploi seuls, avec un faux jeu : pour essayer vite (npm run dev, puis /outils/ordi.html).
+import { Carriere } from '/src/systems/carriere.ts'; import { Ordi } from '/src/ui/ordi.ts'; import { Agence } from '/src/ui/agence.ts'; import { Clock } from '/src/core/clock.ts'; import { Sound } from '/src/core/audio.ts';
+const g = { clock: new Clock(), sound: new Sound(), money: 40, mode: 'play', loin: null, journal: [], ecran: null, montre(e) { this.ecran = e; }, save() {}, get when() { return this.clock.dayName + ', ' + this.clock.label; },
+  tel: { ferme() {}, une: () => false, recoit: (d, t) => g.journal.push(['tel', d, t]) }, hud: { toast: (t) => g.journal.push(['toast', t]), notif: (d, t) => g.journal.push(['notif', d, t]) }, shops: { pay: (n, t) => { g.money = Math.round((g.money - n) * 100) / 100; g.journal.push(['paie', -n, t]); } }, defis: { note() {} }, town: { places: { spots: {} } }, things: { add() {} }, npcs: { get: () => null }, needs: { add() {} }, carte: { vers() {} }, player: { state: 'sit', seatId: 'ordi', getUp() {} } };
+g.clock.minutes = 9 * 60; g.carriere = new Carriere(g); g.ordi = new Ordi(g); g.agence = new Agence(g); window.jeu = g; let last = performance.now();
+const boucle = (t) => { const dt = Math.min(0.05, (t - last) / 1000); last = t; g.clock.update(dt); g.carriere.update(); g.ordi.ouvert && g.ordi.maj(dt); requestAnimationFrame(boucle); }; requestAnimationFrame(boucle);
+/** Fait passer le temps du jeu, minute par minute. */ window.passe = (n) => { for (let i = 0; i < n; i++) { g.clock.minutes += 1; g.carriere.update(); } };
+</script></body></html>

@@ -16,7 +16,7 @@ export class Input {
 
   constructor(private el: HTMLElement) {
     addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement && e.target.type === 'text') return; // on écrit dans le chat : le jeu n'écoute pas
+      if ((e.target instanceof HTMLInputElement && e.target.type === 'text') || (e.target as HTMLElement)?.closest?.('[data-ecran]')) return; // on écrit dans le chat : le jeu n'écoute pas
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code) && this.enabled) e.preventDefault();
       this.onClavier(); if (!e.repeat) { this.down.add(e.code); this.pressed.add(e.code); }
     });

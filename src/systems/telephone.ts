@@ -23,7 +23,7 @@ const svg = (d: string) => `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d
 export const teinte = (id: string) => `hsl(${[...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)} 38% 46%)`;
 const DETTES: Record<string, string> = { superette: 'Supérette du Marché', boulangerie: 'La Mie Dorée', mode: 'Fil & Coton', restaurant: 'Le Tilleul' };
 /** Où le taxi te dépose, quand la rue la plus proche n'est pas le bon côté. */
-const DEPOSE: Record<string, [number, number]> = { maison: [7.2, 20.6], ecole: [127.6, 26], boulangerie: [96.5, 34.8], superette: [98, 34.8], mode: [91.5, 34.8], restaurant: [90, 34.8], consigne: [94, 31.4], parc: [4.5, 32.2], aeroport: [12.6, 20.7] };
+const DEPOSE: Record<string, [number, number]> = { maison: [7.2, 20.6], ecole: [127.6, 26], boulangerie: [96.5, 34.8], superette: [98, 34.8], mode: [91.5, 34.8], restaurant: [90, 34.8], consigne: [94, 31.4], parc: [4.5, 32.2], emploi: [-30, 31.4], cabinet: [-37.5, 31.4], aeroport: [12.6, 20.7] };
 
 export class Telephone {
   data = { msgs: [] as Message[], ops: [] as { t: number; txt: string; e: number }[], /** Déjà envoyé : clé → jour. */ dit: {} as Record<string, number> };

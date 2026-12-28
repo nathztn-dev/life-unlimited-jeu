@@ -1,0 +1,7 @@
+// L'île au doigt : arrivée, mémoire des images, marche, jet-ski.
+module.exports = async ({ J, ok, photo, dort, pose, bouge, leve, pos }) => {
+  await J(() => { jeu.player.getUp?.(); }); await dort(1800); await J(() => jeu.voyage()); await J(async () => { for (let i = 0; i < 300 && !(jeu.ile.on && jeu.mode === 'play'); i++) await new Promise((r) => setTimeout(r, 100)); }); ok('sur l’île', await J(() => jeu.ile.on && jeu.mode === 'play')); await dort(800); await photo('arrivee');
+  console.log('images', await J(() => { const vu = new Set(); let o = 0; jeu.view.scene.traverse((c) => { for (const m of [].concat(c.material ?? [])) for (const k in m) { const t = m[k]; if (!t?.isTexture || vu.has(t.source) || !t.image?.width) continue; vu.add(t.source); o += t.image.width * t.image.height * 5.3; } }); return Math.round(o / 1e6) + ' Mo'; }));
+  const a = await pos(); await pose(1, 150, 280); await bouge(1, 150, 235); await dort(1500); await leve(1); const b = await pos(); ok('marche', Math.hypot(b.x - a.x, b.z - a.z) > 0.3);
+  const id = await J(() => { const t = jeu.things.list.find((k) => /^(jet|engin)/i.test(k.id)); if (!t) return null; t.use(); return t.id; }); await dort(2500); const X = await J(() => jeu.contexte); if (X === 'jet') { const c = await pos(); await pose(3, 797, 340); await dort(2500); await photo('jet'); const d = await pos(); await leve(3); ok('jet-ski avance', Math.hypot(d.x - c.x, d.z - c.z) > 2); } else console.log('jet-ski non essayé', id, X);
+};

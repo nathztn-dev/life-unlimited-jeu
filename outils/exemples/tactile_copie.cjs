@@ -1,0 +1,11 @@
+// Toucher directement une réponse sur la copie, puis un plat sur la carte du restaurant.
+module.exports = async ({ J, ok, photo, dort, tape, sur, bouton }) => {
+  const milieu = (s) => J((s) => { const S = s === 'copie' ? jeu.school.paper : jeu.resto.card, c = jeu.view.camera, L = S.zones.map((q) => [q.id, S.world(q.x + q.w / 2, q.y + q.h / 2).project(c)]).filter(([, v]) => Math.abs(v.x) < 0.8 && Math.abs(v.y) < 0.8 && v.z < 1); const [id, v] = L[Math.floor(L.length * 0.7)]; return [id, (v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y * 0.5) * innerHeight]; }, s);
+  await J(() => { jeu.player.getUp?.(); jeu.clock.minutes = 8 * 60 + 36; }); await dort(2500);
+  // On s'assoit à une place d'élève, comme si l'on y était allé à pied
+  await J(() => { const s = jeu.school, c = s.cours, P = s.places.pupils[c.salle][0], p = jeu.player; p.warp(P.p.clone().setY(0.1), P.f); p.state = 'sit'; p.seatId = P.id; p.char.play('sit_chair_idle_neutral_01'); s.begin(c); }); await dort(1200);
+  ok('en cours', await J(() => jeu.school.phase === 'cours'), await J(() => jeu.school.phase + ' ' + jeu.player.state)); if (await J(() => jeu.school.phase === 'cours')) { await photo('cours'); await J(() => { const s = jeu.school; s.exam(s.cours, s.prof(s.cours)); }); await dort(3500);
+    const z = await milieu('copie'); await tape(z[1], z[2]); await dort(2500); const r = await J(() => jeu.school.copie.rep); await photo('copie'); const [i, j] = z[0].split('-').map(Number); ok('réponse cochée en la touchant', r[i] === j, z[0] + ' ' + JSON.stringify(r)); }
+  await J(() => { jeu.school.quit(); jeu.clock.minutes = 12.5 * 60; const T = jeu.town.places.tables[0], p = jeu.player; p.warp(T.clone().add({ x: 0, y: 0, z: 0.7 }).setY(0.1), Math.PI); p.state = 'sit'; p.seatId = 'essai'; }); await dort(1500);
+  await J(() => { const r = jeu.resto, p = jeu.player; p.state = 'sit'; p.facing = Math.PI; r.seat = { p: p.pos.clone().setY(p.pos.y + 0.47), f: Math.PI, t: jeu.town.places.tables[0].clone(), id: p.seatId }; r.read(); window.plat = null; const C = r.waiter; r.waiter = () => ({ say: (t) => (window.plat = t) }); r.serve = () => {}; }); await dort(1200); const m = await milieu('resto'); await photo('resto'); await tape(m[1], m[2]); await dort(2000); ok('plat commandé en le touchant', !!(await J(() => window.plat)), m[0] + ' ' + (await J(() => window.plat)));
+};

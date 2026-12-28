@@ -42,7 +42,8 @@ export class Input {
       if (was && !this.locked && this.enabled) this.onLockLost();
     });
   }
-  lock() { try { (this.el.requestPointerLock() as unknown as Promise<void>)?.catch?.(() => {}); } catch { /* souris libre : on tourne en glissant */ } }
+  /** On joue au doigt : pas de souris à capturer. */ tactile = false;
+  lock() { if (this.tactile) return; try { (this.el.requestPointerLock() as unknown as Promise<void>)?.catch?.(() => {}); } catch { /* souris libre : on tourne en glissant */ } }
   unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
   private since = 0; private lasted = -1;
   /** Durée réelle du clic (en ms), même si l'image met du temps à s'afficher. */

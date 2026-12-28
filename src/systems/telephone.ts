@@ -45,6 +45,8 @@ export class Telephone {
   ferme() { if (!this.ouvert) return; if (this.vise) this.quittePhoto(); this.ouvert = false; this.g.input.fleches = true; this.appel = null; this.el.classList.remove('on'); this.g.sound.tone(900, 0.05, 0.03, 'sine', 600); this.range(); }
   private va(e: Ecran, arg = '') { this.pile.push([this.ecran, this.arg, this.sel]); this.ecran = e; this.arg = arg; this.sel = 0; this.cle = ''; if (e === 'photo') this.entrePhoto(); }
   private retour() { this.g.sound.tone(700, 0.03, 0.02); if (this.vise) this.quittePhoto(); this.appel = null; const k = this.pile.pop(); if (!k) { this.ferme(); return; } [this.ecran, this.arg, this.sel] = k; this.cle = ''; }
+  /** Écran tactile : on touche une ligne ou une appli. */
+  touche(i: number) { const l = this.L.filter((k) => k.fait)[i]; if (!l) return; this.sel = i; this.g.sound.tone(1100, 0.04, 0.03, 'sine', 1400); this.cle = ''; l.fait!(); }
   controls() {
     const g = this.g, I = g.input, grille = this.ecran === 'accueil' || this.ecran === 'galerie', w = Math.sign(I.wheel); if (I.hit('KeyT')) { this.ferme(); return; } if (this.vise) { this.commandePhoto(w); return; } I.wheel = 0;
     let d = w; if (I.hit('ArrowDown')) d += grille ? 3 : 1; if (I.hit('ArrowUp')) d -= grille ? 3 : 1; if (grille) { if (I.hit('ArrowRight')) d++; if (I.hit('ArrowLeft')) d--; } else if (I.hit('ArrowLeft')) { this.retour(); return; }
@@ -68,12 +70,14 @@ export class Telephone {
   // ---------- Écran ----------
   private dessine() {
     const g = this.g, m = Math.floor(g.clock.minutes), cle = [this.ecran, this.arg, m, g.money, this.data.msgs.length, this.nonLus, this.photos.length, this.appel?.etat, this.appel?.txt].join(); if (cle !== this.cle) { this.cle = cle; this.page(); }
-    let i = 0; for (const e of this.el.querySelectorAll<HTMLElement>('[data-i]')) { const s = i++ === this.sel; if (s !== e.classList.contains('sel')) { e.classList.toggle('sel', s); if (s) e.scrollIntoView({ block: 'nearest' }); } }
+    let i = 0; for (const e of this.el.querySelectorAll<HTMLElement>('[data-i]')) { const s = i++ === this.sel; if (s !== e.classList.contains('sel')) { e.classList.toggle('sel', s); if (s && !this.g.input.tactile) e.scrollIntoView({ block: 'nearest' }); } }
   }
+  private lu = '';
   private page() {
     const g = this.g, [titre, L] = this.contenu(); this.L = L; const n = L.filter((l) => l.fait).length; this.sel = Math.min(this.sel, Math.max(0, n - 1)); const haut = `<div class="barre"><b>${g.clock.label}</b><span>${g.clock.dayName}</span></div>`;
+    const lu = this.ecran + this.arg, haut0 = lu === this.lu ? this.el.querySelector('.corps')?.scrollTop ?? 0 : 0; this.lu = lu;
     const corps = this.ecran === 'accueil' ? `<div class="applis">${L.map((l) => `<div data-i class="appli">${l.h}</div>`).join('')}</div>` : `${titre ? `<h4>${esc(titre)}</h4>` : ''}<div class="corps ${this.ecran}">${L.map((l) => `<div ${l.fait ? 'data-i' : ''} class="${l.cls ?? 'li'}">${l.h}</div>`).join('')}</div>`; this.el.innerHTML = `<div class="ecran ${this.ecran}">${haut}${corps}</div><p class="aide">${[['Molette', ''], ['Clic', 'ouvrir'], ['Clic droit', 'retour']].map(([a, b]) => g.hud.touche(a) + b).join(' ')}</p>`;
-    const f = this.el.querySelector('.corps.fil'); if (f) f.scrollTop = 1e6;
+    const f = this.el.querySelector('.corps.fil'); if (f) f.scrollTop = 1e6; if (haut0 && g.input.tactile) this.el.querySelector('.corps')!.scrollTop = haut0;
   }
   private rond(id: string, nom: string) { return `<i class="rond" style="background:${teinte(id)}">${esc(nom[0])}</i>`; }
   private quand(t: number) { const j = Math.floor(t / 1440), d = this.g.clock.day - 1 - j; return d <= 0 ? heure(Math.floor((t % 1440) / 5) / 12).replace(' h', ':').replace(/:$/, ':00').replace(': ', ':') : d === 1 ? 'hier' : `il y a ${d} j`; }

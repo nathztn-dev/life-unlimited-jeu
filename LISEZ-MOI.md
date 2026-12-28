@@ -1,4 +1,4 @@
-# Life Unlimited (V1.19)
+# Life Unlimited (V1.20)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -66,6 +66,11 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Livreur : charge les colis à l'arrière de la fourgonnette, trouve le numéro, sonne, donne le colis.
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
+
+## Nouveau dans la V1.20
+- Le jeu se joue sur téléphone, couché (paysage) : pouce gauche pour marcher (pousse loin pour courir) ou tourner le volant, pouce droit pour regarder, deux doigts pour zoomer.
+- Touche directement un objet pour l’utiliser. Les boutons à droite changent selon ce que tu peux faire. Touche la mini-carte pour ouvrir la grande.
+- Images allégées sur téléphone. iPhone : Partager, puis « Sur l’écran d’accueil », pour jouer en plein écran.
 
 ## Nouveau dans la V1.19
 - Rencontre avec Léna (personnage homme) ou Noah (personnage femme), puis vie de couple si tu le demandes : mots doux, câlin, bisou, main dans la main.

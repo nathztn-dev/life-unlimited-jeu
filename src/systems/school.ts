@@ -177,6 +177,7 @@ export class School {
     const G = this.g, p = G.player; if (this.cours) { const n = this.prof(this.cours); n.cue = n.gest = null; n.char.reach.r = null; } if (this.slowed) { G.clock.speed = 1; this.slowed = false; } if (this.phase === 'libre') return;
     this.phase = 'libre'; G.focus = null; p.view = null; p.gestures = null; p.char.reach.l = p.char.reach.r = null; p.char.armsOnly(false); G.hud.dial(''); G.hud.sub(null); G.hud.fade(false); this.board(this.cours!).s.leave(); this.board(this.cours!).s.zones = []; if (this.paper) this.paper.mesh.visible = false; if (this.pen) this.pen.visible = false; this.step = 99; this.t = 1e9;
   }
+  /** Hauteur de la copie posée devant toi (null : pas de copie). */ get feuille() { return this.phase === 'copie' && this.paper ? this.paper.world(0, 0).y : null; }
   private eye() { return this.seat.p.clone().add(new THREE.Vector3(Math.sin(this.seat.f) * 0.12, 0.74 * this.g.player.char.look.height, Math.cos(this.seat.f) * 0.12)); }
   private look(dt: number, cam: THREE.PerspectiveCamera) {
     const G = this.g, p = G.player, e = this.eye(), paper = this.phase === 'copie' || this.phase === 'rendu'; this.blend += ((paper ? 1 : 0) - this.blend) * (1 - Math.exp(-dt * 4)); cam.up.set(0, 1, 0);

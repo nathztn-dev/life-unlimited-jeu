@@ -44,6 +44,8 @@ import { Parole } from './entities/parole';
 import { Finesses } from './render/leger';
 import { paresseux, Tri } from './render/tri';
 import { Manette, type Contexte } from './core/manette';
+import { TACTILE } from './core/mobile';
+import { Tactile } from './ui/tactile';
 import { AVATARS, Menu, type Settings } from './ui/menu';
 import { PEOPLE } from './data/people';
 import type { Look } from './entities/character';
@@ -65,16 +67,16 @@ export class Game {
   /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
-  settings: Settings = { shower: 'manuelle', quality: 'moyenne', volume: 0.7, sens: 1 };
+  settings: Settings = { shower: 'manuelle', quality: TACTILE ? 'basse' : 'moyenne', volume: 0.7, sens: 1 };
   money = 40; mode: 'title' | 'play' | 'pause' | 'wardrobe' | 'sleep' | 'carte' = 'title'; room: Room | null = null; frame = 0; target: Interactable | null = null;
   private last = 0; private saveT = 0; private foodDay = 1; private fun = 0; private inside = true; private slow = 0; private frames = 0; private yaw = 0; private pendingTheft: Item | null = null;
 
   constructor(canvas: HTMLCanvasElement) { this.view = new View(canvas); this.input = new Input(canvas);
     const H = this.hud, M = (this.manette = new Manette(this.input, { contexte: () => this.contexte, vise: () => H.vise, menu: () => (this.mode === 'sleep' || this.mode === 'play' || this.mode === 'carte' ? null : this.menu?.ouvert ?? (this.mode === 'title' ? { racine: document.getElementById('home')!, retour: () => {}, reprendre: () => {} } : null)), perdue: () => { if (this.mode === 'play') { this.pause(); H.toast('La manette est débranchée.'); } }, change: () => { H.change(); this.rappel(); } }));
-    H.touche = (t) => M.touche(t); H.mots = (t) => M.mots(t);
+    this.tactile = new Tactile(this); H.touche = (t) => (TACTILE && !M.marque ? '' : M.touche(t)); H.mots = (t) => (TACTILE && !M.marque ? this.tactile.mots(t) : M.mots(t));
   }
   /** Rappel des boutons dans les réglages. */ private rappel() { this.menu?.manette((i) => this.manette.bouton(i, this.manette.marque ?? 'ps')); }
-  manette: Manette;
+  manette: Manette; /** Boutons et gestes au doigt. */ tactile: Tactile;
   /** Ce que fait le joueur, pour savoir à quoi sert chaque bouton de la manette. */
   get contexte(): Contexte {
     if (this.mode !== 'play') return this.mode === 'sleep' ? 'rien' : this.mode === 'carte' ? 'carte' : 'menu'; const p = this.player, P = this.ile.peche; if (this.house.bath.on) return 'douche';
@@ -85,9 +87,9 @@ export class Game {
   async start() {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('life-unlimited-reglages') ?? '{}')); } catch { /* réglages par défaut */ }
     let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) { const now: Record<string, string> = { Male_Adult_01: 'Male_Perso', Female_Adult_12: 'Female_Perso' }; this.look = save.look; this.look.avatar = now[this.look.avatar] ?? this.look.avatar; if (!AVATARS.includes(this.look.avatar)) this.look.avatar = AVATARS[0]; }
-    this.menu = new Menu({ play: () => this.play(), tidy: () => { this.police.annule(); this.player.stand(); this.things.tidy(); this.braquage.rend(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); Telephone.oublie(); location.reload(); }, settings: (s) => this.applySettings(s), look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe(), carte: () => { this.play(); this.ouvreCarte(); }, voyage: () => this.voyage(), argent: () => { this.shops.pay(-500, 'Cadeau (essai)'); this.hud.toast('500 € de plus, pour essayer le jeu.'); this.play(); }, owns: (id) => this.shops?.owns(id) ?? true }, this.settings, { ...this.look });
+    this.menu = new Menu({ play: () => { this.tactile.plein(); this.play(); }, tidy: () => { this.police.annule(); this.player.stand(); this.things.tidy(); this.braquage.rend(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); Telephone.oublie(); location.reload(); }, settings: (s) => this.applySettings(s), look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe(), carte: () => { this.play(); this.ouvreCarte(); }, voyage: () => this.voyage(), argent: () => { this.shops.pay(-500, 'Cadeau (essai)'); this.hud.toast('500 € de plus, pour essayer le jeu.'); this.play(); }, owns: (id) => this.shops?.owns(id) ?? true }, this.settings, { ...this.look });
     this.rappel(); this.assets.onProgress = (d, t) => this.menu.progress('La ville se réveille…', d / t);
-    this.assets.anisotropy = Math.min(8, this.view.gl.capabilities.getMaxAnisotropy());
+    this.assets.anisotropy = Math.min(TACTILE ? 2 : 8, this.view.gl.capabilities.getMaxAnisotropy());
     const [phys] = await Promise.all([Physics.create(), this.assets.load(PROPS, [...new Set([...AVATARS, ...PEOPLE.map((p) => p.look.avatar)])])]);
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
@@ -196,7 +198,7 @@ export class Game {
 
   // ---------- Boucle ----------
   private loop(t: number) {
-    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt);
+    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt); this.tactile.lit();
     if (this.mode === 'title') return; // l'accueil couvre tout : on laisse la carte graphique tranquille
     if (this.mode === 'carte') { this.carte.controls(dt); this.input.endFrame(); return; } // la grande carte cache tout : rien d'autre à dessiner
     this.tick(dt); this.view.render(dt); this.input.endFrame();
@@ -282,7 +284,7 @@ export class Game {
   /** Choisit la chose que tu regardes, à portée de main, sans mur entre les deux. */
   findTarget() {
     const p = this.player, cam = this.view.camera, look = p.camDir(), chest = p.pos.clone(); chest.y += p.state === 'lie' ? 0.6 : 1.15; let best: Interactable | null = null, score = Infinity;
-    const found: [number, Interactable][] = []; for (const t of this.things.list) { const d = Math.hypot(t.pos.x - chest.x, t.pos.z - chest.z), dy = Math.abs(t.pos.y - chest.y), reach = t.reach ?? 1.7; if (d > reach || dy > 1.35) continue; if (d > 0.45 && (t.pos.x - chest.x) * look.x + (t.pos.z - chest.z) * look.z < -0.1) continue; /* derrière toi */ const to = t.pos.clone().sub(cam.position), l = to.length(), a = Math.acos(THREE.MathUtils.clamp(to.dot(look) / l, -1, 1)); const size = this.aimSize(t) * (this.manette.marque ? 1.4 : 1), max = Math.atan2(size, l) + 0.035; if (a > max) continue; const s = a / max + size * 1.5; // à égalité, le plus petit gagne
+    const found: [number, Interactable][] = []; for (const t of this.things.list) { const d = Math.hypot(t.pos.x - chest.x, t.pos.z - chest.z), dy = Math.abs(t.pos.y - chest.y), reach = t.reach ?? 1.7; if (d > reach || dy > 1.35) continue; if (d > 0.45 && (t.pos.x - chest.x) * look.x + (t.pos.z - chest.z) * look.z < -0.1) continue; /* derrière toi */ const to = t.pos.clone().sub(cam.position), l = to.length(), a = Math.acos(THREE.MathUtils.clamp(to.dot(look) / l, -1, 1)); const size = this.aimSize(t) * (this.manette.marque ? 1.4 : TACTILE ? 1.8 : 1), max = Math.atan2(size, l) + 0.035; if (a > max) continue; const s = a / max + size * 1.5; // à égalité, le plus petit gagne
       if (s < score && t.label()) found.push([s, t]); }
     found.sort((a, b) => a[0] - b[0]);
     for (const [s, t] of found) { if (t.sight !== false) { const d = t.pos.clone().sub(chest), l = d.length(), r = this.physics.ray(chest, d.normalize(), l, 1); if (r !== null && r < l - 0.38) continue; } best = t; score = s; break; }

@@ -1,6 +1,7 @@
 // Chargement des modèles 3D et des textures + fabrication des matériaux.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { allegeTexture, petiteImage, TACTILE } from './mobile';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 type MatOpts = {
@@ -37,18 +38,29 @@ export class Assets {
     const total = props.length + avatars.length + 1;
     const tick = () => this.onProgress(++done, total);
     await Promise.all([
-      ...props.map(async (n) => { const o = (await this.gltf.loadAsync(`models/props/${n}.glb`)).scene; if (FRUITS.test(n)) await allege(o); this.props.set(n, o); tick(); }),
-      ...avatars.map(async (n) => { this.avatars.set(n, (await this.gltf.loadAsync(`models/avatars/${n}.glb`)).scene); tick(); }),
+      ...props.map(async (n) => { const o = await this.leger((await this.gltf.loadAsync(`models/props/${n}.glb`)).scene); if (FRUITS.test(n)) await allege(o); this.props.set(n, o); tick(); }),
+      ...avatars.map(async (n) => { this.avatars.set(n, await this.leger((await this.gltf.loadAsync(`models/avatars/${n}.glb`)).scene, /_Perso$/.test(n) ? 512 : 256, 512)); tick(); }),
       this.gltf.loadAsync('models/anims.glb').then((g) => { g.animations.forEach((c) => this.clips.set(c.name, c)); tick(); }),
     ]);
   }
   ready() { return Promise.all(this.pending); }
   /** Modèle chargé à la demande, en cours de partie. */
-  async glb(path: string) { return (await this.gltf.loadAsync(path)).scene; }
+  async glb(path: string) { return this.leger((await this.gltf.loadAsync(path)).scene); }
+  /** Téléphone : relief et rugosité plus petits. */
+  private async leger<T extends THREE.Object3D>(o: T, max = 256, couleur = 384) {
+    if (!TACTILE) return o; const vues = new Set<unknown>(), L: Promise<void>[] = [];
+    o.traverse((c) => { const m = (c as THREE.Mesh).material; for (const k of (Array.isArray(m) ? m : m ? [m] : []) as THREE.MeshStandardMaterial[]) for (const [t, m] of [[k.normalMap, max], [k.roughnessMap, max], [k.metalnessMap, max], [k.aoMap, max], [k.map, max === 256 ? couleur : 1024], [k.emissiveMap, max]] as const) if (t && !vues.has(t.source)) { vues.add(t.source); L.push(allegeTexture(t, m)); } });
+    await Promise.all(L); return o;
+  }
+  /** Téléphone : chaque image de la ville n'est chargée qu'une fois, en petit. */ private sources = new Map<string, { s: THREE.Source<HTMLCanvasElement | null>; p: Promise<void> }>();
+  private petite(file: string, srgb: boolean) {
+    let k = this.sources.get(file); if (!k) { const s = new THREE.Source<HTMLCanvasElement | null>(null); k = { s, p: petiteImage(`textures/${file}.webp`, srgb ? 512 : 256).then((c) => { s.data = c; }, () => { throw new Error('Texture introuvable : ' + file); }) }; this.sources.set(file, k); }
+    const t = new THREE.Texture(); t.source = k.s as never; this.pending.push(k.p.then(() => { t.needsUpdate = true; })); return t;
+  }
 
   private tex(file: string, srgb: boolean, o: MatOpts) {
     let t!: THREE.Texture;
-    this.pending.push(new Promise<void>((res, rej) => { t = this.texLoader.load(`textures/${file}.webp`, () => res(), undefined, () => rej(new Error('Texture introuvable : ' + file))); }));
+    if (TACTILE) t = this.petite(file, srgb); else this.pending.push(new Promise<void>((res, rej) => { t = this.texLoader.load(`textures/${file}.webp`, () => res(), undefined, () => rej(new Error('Texture introuvable : ' + file))); }));
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.anisotropy = this.anisotropy;

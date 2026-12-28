@@ -89,7 +89,7 @@ export class Game {
     let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) { const now: Record<string, string> = { Male_Adult_01: 'Male_Perso', Female_Adult_12: 'Female_Perso' }; this.look = save.look; this.look.avatar = now[this.look.avatar] ?? this.look.avatar; if (!AVATARS.includes(this.look.avatar)) this.look.avatar = AVATARS[0]; }
     this.menu = new Menu({ play: () => { this.tactile.plein(); this.play(); }, tidy: () => { this.police.annule(); this.player.stand(); this.things.tidy(); this.braquage.rend(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); Telephone.oublie(); location.reload(); }, settings: (s) => this.applySettings(s), look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe(), carte: () => { this.play(); this.ouvreCarte(); }, voyage: () => this.voyage(), argent: () => { this.shops.pay(-500, 'Cadeau (essai)'); this.hud.toast('500 € de plus, pour essayer le jeu.'); this.play(); }, owns: (id) => this.shops?.owns(id) ?? true }, this.settings, { ...this.look });
     this.rappel(); this.assets.onProgress = (d, t) => this.menu.progress('La ville se réveille…', d / t);
-    this.assets.anisotropy = Math.min(TACTILE ? 2 : 8, this.view.gl.capabilities.getMaxAnisotropy());
+    this.assets.anisotropy = Math.min(8, this.view.gl.capabilities.getMaxAnisotropy());
     const [phys] = await Promise.all([Physics.create(), this.assets.load(PROPS, [...new Set([...AVATARS, ...PEOPLE.map((p) => p.look.avatar)])])]);
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
@@ -198,7 +198,7 @@ export class Game {
 
   // ---------- Boucle ----------
   private loop(t: number) {
-    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt); this.tactile.lit();
+    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt); this.tactile.lit(); if (TACTILE) this.view.decale(this.mode === 'wardrobe');
     if (this.mode === 'title') return; // l'accueil couvre tout : on laisse la carte graphique tranquille
     if (this.mode === 'carte') { this.carte.controls(dt); this.input.endFrame(); return; } // la grande carte cache tout : rien d'autre à dessiner
     this.tick(dt); this.view.render(dt); this.input.endFrame();

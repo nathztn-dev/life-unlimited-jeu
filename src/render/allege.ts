@@ -1,10 +1,11 @@
 // Modèles allégés : on regroupe les morceaux d'un modèle fixe pour que la carte graphique ait beaucoup moins de choses à dessiner.
 import * as THREE from 'three';
+import { dessinable } from '../core/mobile';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const V = new THREE.Vector3(), pixels = new Map<string, Uint8ClampedArray>(), N = 128;
 /** Lit une texture en petit : couleurs moyennes, suffisantes de loin. */
-function lis(t: THREE.Texture) { let d = pixels.get(t.uuid); if (!d) { const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(t.image as CanvasImageSource, 0, 0, N, N); pixels.set(t.uuid, (d = x.getImageData(0, 0, N, N).data)); } return d; }
+function lis(t: THREE.Texture) { let d = pixels.get(t.uuid); if (!d) { const c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d', { willReadFrequently: true })!; x.drawImage(dessinable(t), 0, 0, N, N); pixels.set(t.uuid, (d = x.getImageData(0, 0, N, N).data)); } return d; }
 const mod = (v: number) => ((v % 1) + 1) % 1;
 
 /** Copie un maillage dans le repère du modèle, avec les seuls attributs utiles (positions déjà animées pour un personnage). */

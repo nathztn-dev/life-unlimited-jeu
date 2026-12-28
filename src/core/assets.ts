@@ -1,7 +1,7 @@
 // Chargement des modèles 3D et des textures + fabrication des matériaux.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { allegeTexture, petiteImage, TACTILE } from './mobile';
+import { allegeTexture, petiteImage, TACTILE, type Points } from './mobile';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 type MatOpts = {
@@ -11,6 +11,7 @@ type MatOpts = {
   flat?: boolean;
 };
 
+/** Les sols, qu'on voit de près et en biais : plus fins que le reste au téléphone. */ const SOL = /asphalt|pavement|pavers|leafy_grass|parquet|laminate_floor|dense_sand/;
 /** Petits fruits répétés par dizaines dans les étals : on garde un quart de leurs triangles. */
 const FRUITS = /^(food_apple_01|lemon|food_avocado_01)$/;
 async function allege(o: THREE.Object3D) {
@@ -48,13 +49,13 @@ export class Assets {
   async glb(path: string) { return this.leger((await this.gltf.loadAsync(path)).scene); }
   /** Téléphone : relief et rugosité plus petits. */
   private async leger<T extends THREE.Object3D>(o: T, max = 256, couleur = 384) {
-    if (!TACTILE) return o; const vues = new Set<unknown>(), L: Promise<void>[] = [];
-    o.traverse((c) => { const m = (c as THREE.Mesh).material; for (const k of (Array.isArray(m) ? m : m ? [m] : []) as THREE.MeshStandardMaterial[]) for (const [t, m] of [[k.normalMap, max], [k.roughnessMap, max], [k.metalnessMap, max], [k.aoMap, max], [k.map, max === 256 ? couleur : 1024], [k.emissiveMap, max]] as const) if (t && !vues.has(t.source)) { vues.add(t.source); L.push(allegeTexture(t, m)); } });
-    await Promise.all(L); return o;
+    if (!TACTILE) return o; const vues = new Set<unknown>();
+    o.traverse((c) => { const m = (c as THREE.Mesh).material; for (const k of (Array.isArray(m) ? m : m ? [m] : []) as THREE.MeshStandardMaterial[]) for (const [t, m] of [[k.normalMap, max], [k.roughnessMap, max], [k.metalnessMap, max], [k.aoMap, max], [k.map, max === 256 ? couleur : 1024], [k.emissiveMap, max]] as const) if (t && !vues.has(t.source)) { vues.add(t.source); allegeTexture(t, m); } });
+    return o;
   }
-  /** Téléphone : chaque image de la ville n'est chargée qu'une fois, en petit. */ private sources = new Map<string, { s: THREE.Source<HTMLCanvasElement | null>; p: Promise<void> }>();
+  /** Téléphone : chaque image de la ville n'est chargée qu'une fois, en petit. */ private sources = new Map<string, { s: THREE.Source<Points | null>; p: Promise<void> }>();
   private petite(file: string, srgb: boolean) {
-    let k = this.sources.get(file); if (!k) { const s = new THREE.Source<HTMLCanvasElement | null>(null); k = { s, p: petiteImage(`textures/${file}.webp`, srgb ? 512 : 256).then((c) => { s.data = c; }, () => { throw new Error('Texture introuvable : ' + file); }) }; this.sources.set(file, k); }
+    let k = this.sources.get(file); if (!k) { const s = new THREE.Source<Points | null>(null); k = { s, p: petiteImage(`textures/${file}.webp`, srgb ? (SOL.test(file) ? 1024 : 512) : 256).then((c) => { s.data = c; }, () => { throw new Error('Texture introuvable : ' + file); }) }; this.sources.set(file, k); }
     const t = new THREE.Texture(); t.source = k.s as never; this.pending.push(k.p.then(() => { t.needsUpdate = true; })); return t;
   }
 

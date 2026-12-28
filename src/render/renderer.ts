@@ -53,10 +53,12 @@ export class View {
     if (TACTILE && this.avantM) { const utile = m < this.avantM * 0.93; this.avantM = 0; if (!utile) { this.finesse = Math.min(1, this.finesse + 0.2); this.repos = 25; this.resize(); return; } } if (this.repos > 0) { this.repos--; return; } if (TACTILE && m > lente && this.finesse > 0.6) this.avantM = m; if (m > lente && this.finesse > 0.6) { this.plafond = Math.max(0.6, this.finesse - 0.1); this.finesse = Math.max(0.6, this.finesse - (m > lente * 1.47 ? 0.2 : 0.1)); this.calme = 0; this.resize(); }
     else if (m < vive) { if (++this.calme > (this.finesse < this.plafond ? 8 : 40) && this.finesse < 1) { this.finesse = Math.min(1, this.finesse + 0.1); this.calme = 0; this.resize(); } } else this.calme = 0;
   }
+  /** Téléphone, armoire ouverte : le personnage passe à gauche, à côté des vêtements. */ private cote = false;
+  decale(v: boolean) { if (v === this.cote) return; this.cote = v; if (v) this.camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.29, 0, innerWidth, innerHeight); else this.camera.clearViewOffset(); }
   resize() {
     const w = innerWidth, h = innerHeight;
     // Téléphone : écran petit mais très fin, on dessine plus serré qu'en taille d'ordinateur
-    if (TACTILE) this.gl.setPixelRatio(this.finesse * Math.min({ basse: 1.25, moyenne: 1.6, haute: 2 }[this.quality], devicePixelRatio)); else this.gl.setPixelRatio(this.finesse * (this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio)));
+    if (TACTILE) this.gl.setPixelRatio(this.finesse * Math.min({ basse: 1.5, moyenne: 1.7, haute: 2 }[this.quality], devicePixelRatio)); else this.gl.setPixelRatio(this.finesse * (this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio)));
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.composer?.setSize(w, h);
   }

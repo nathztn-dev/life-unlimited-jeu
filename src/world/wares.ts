@@ -1,4 +1,5 @@
 // Fabrique les objets qui sortent des magasins : articles, sac en papier, panier, vêtements sur cintre, assiettes.
+import { dessinable } from '../core/mobile';
 import * as THREE from 'three';
 import type { Assets } from '../core/assets';
 import { Character } from '../entities/character';
@@ -39,9 +40,9 @@ export function panier(assets: Assets) {
 /** Vêtement tel qu'il tombe, sans personne dedans, accroché à un cintre (les chaussures sont posées). */
 /** En boutique, les chaussures ouvertes sont présentées sur un pied de vitrine blanc, pas sur de la peau. */
 function vitrine(map: THREE.Texture) {
-  const im = map.image as HTMLImageElement, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d')!; x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  const im = dessinable(map), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d')!; x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
   for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2], l = (r * 0.3 + g * 0.59 + b * 0.11) / 255, k = THREE.MathUtils.smoothstep(l, 0.2, 0.27) * (1 - THREE.MathUtils.smoothstep(l, 0.5, 0.56)) * THREE.MathUtils.smoothstep((r - b) / Math.max(1, r), 0.2, 0.34); if (k > 0) { const s = 0.72 + l * 0.45; a[i] += (232 * s - r) * k; a[i + 1] += (227 * s - g) * k; a[i + 2] += (217 * s - b) * k; } }
-  x.putImageData(d, 0, 0); const t = map.clone(); t.source = new THREE.Source(c); t.needsUpdate = true; return t;
+  x.putImageData(d, 0, 0); const t = map.clone(); t.source = new THREE.Source(c) as never; t.needsUpdate = true; return t;
 }
 const mannequin = new Map<string, Character>(), ready = new Map<string, THREE.Group>();
 export async function cintre(assets: Assets, id: string, bind: (m: THREE.MeshStandardMaterial) => void) {

@@ -1,4 +1,5 @@
 // Un humain 3D : apparence, animations, regard, bras qui attrape. Utilisé par le joueur ET par les habitants.
+import { dessinable } from '../core/mobile';
 import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Assets } from '../core/assets';
@@ -137,7 +138,7 @@ export class Character {
       const arm = m.skeleton.bones.map((b) => (/Forearm|Hand|Finger/.test(b.name) ? (/_L_/.test(b.name) ? 0 : 1) : -1)), palm = m.skeleton.bones.map((b) => /Hand|Finger/.test(b.name)), q = new Float32Array(si.count * 3);
       for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) { const j = si.getComponent(i, k), w = sw.getComponent(i, k); if (arm[j] >= 0) q[i * 3 + arm[j]] += w; if (palm[j]) q[i * 3 + 2] += w; } m.geometry.setAttribute('aArm', new THREE.BufferAttribute(q, 3));
       // Couleur de peau moyenne, lue sur les mains
-      const hands = new Set(m.skeleton.bones.map((b, i) => (/Hand|Finger/.test(b.name) ? i : -1))), uv = m.geometry.attributes.uv, img = mat.map!.image as CanvasImageSource & { width: number; height: number };
+      const hands = new Set(m.skeleton.bones.map((b, i) => (/Hand|Finger/.test(b.name) ? i : -1))), uv = m.geometry.attributes.uv, img = dessinable(mat.map!);
       const cv = document.createElement('canvas'); cv.width = cv.height = 128; const cx = cv.getContext('2d', { willReadFrequently: true })!; cx.drawImage(img, 0, 0, 128, 128); const d = cx.getImageData(0, 0, 128, 128).data, s = [0, 0, 0]; let n = 0;
       for (let i = 0; i < si.count; i++) if (hands.has(si.getX(i)) && sw.getX(i) > 0.8) { const x = Math.min(127, Math.floor((uv.getX(i) % 1) * 128)), y = Math.min(127, Math.floor((uv.getY(i) % 1) * 128)), p = (y * 128 + x) * 4; s[0] += d[p]; s[1] += d[p + 1]; s[2] += d[p + 2]; n++; }
       m.geometry.userData.skin = n ? new THREE.Color().setRGB(s[0] / n / 255, s[1] / n / 255, s[2] / n / 255, THREE.SRGBColorSpace) : new THREE.Color('#c08a6a');

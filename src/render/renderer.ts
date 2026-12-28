@@ -41,20 +41,22 @@ export class View {
     const look = [new BrightnessContrastEffect({ brightness: 0.015, contrast: 0.1 }), new HueSaturationEffect({ saturation: 0.16 })];
     const fx = q === 'basse' ? [tone, ...look] : [new BloomEffect({ intensity: 0.55, luminanceThreshold: 1.1, luminanceSmoothing: 0.4, mipmapBlur: true, radius: 0.72 }), tone, ...look, new VignetteEffect({ offset: 0.28, darkness: 0.42 })];
     this.composer.addPass(new EffectPass(this.camera, ...fx));
-    this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: q === 'haute' ? SMAAPreset.HIGH : SMAAPreset.MEDIUM })));
+    this.composer.addPass(new EffectPass(this.camera, new SMAAEffect({ preset: q === 'haute' ? SMAAPreset.HIGH : TACTILE ? SMAAPreset.LOW : SMAAPreset.MEDIUM })));
     this.resize();
   }
 
-  /** Finesse de l'image : baisse toute seule quand l'ordinateur ne suit plus, et remonte quand ça va mieux. */ finesse = 1; auto = true; private lent = 0; private n = 0; private calme = 0; private plafond = 1;
+  /** Finesse de l'image : baisse toute seule quand l'ordinateur ne suit plus, et remonte quand ça va mieux. */ finesse = 1; auto = true; private lent = 0; private n = 0; private calme = 0; private plafond = 1; private avantM = 0; private repos = 0;
   mesure(raw: number) {
     if (!this.auto || raw > 0.25 || document.hidden) return; this.lent += raw; if (++this.n < 45) return; const m = this.lent / this.n; this.n = this.lent = 0;
-    const lente = TACTILE ? 1 / 29 : 1 / 47, vive = TACTILE ? 1 / 45 : 1 / 56; if (m > lente && this.finesse > 0.6) { this.plafond = Math.max(0.6, this.finesse - 0.1); this.finesse = Math.max(0.6, this.finesse - (m > lente * 1.47 ? 0.2 : 0.1)); this.calme = 0; this.resize(); }
+    const lente = TACTILE ? 1 / 42 : 1 / 47, vive = 1 / 56;
+    // Téléphone : si une image moins fine ne va pas plus vite (mode économie d'énergie à 30 images par seconde), on la remet nette
+    if (TACTILE && this.avantM) { const utile = m < this.avantM * 0.93; this.avantM = 0; if (!utile) { this.finesse = Math.min(1, this.finesse + 0.2); this.repos = 25; this.resize(); return; } } if (this.repos > 0) { this.repos--; return; } if (TACTILE && m > lente && this.finesse > 0.6) this.avantM = m; if (m > lente && this.finesse > 0.6) { this.plafond = Math.max(0.6, this.finesse - 0.1); this.finesse = Math.max(0.6, this.finesse - (m > lente * 1.47 ? 0.2 : 0.1)); this.calme = 0; this.resize(); }
     else if (m < vive) { if (++this.calme > (this.finesse < this.plafond ? 8 : 40) && this.finesse < 1) { this.finesse = Math.min(1, this.finesse + 0.1); this.calme = 0; this.resize(); } } else this.calme = 0;
   }
   resize() {
     const w = innerWidth, h = innerHeight;
     // Téléphone : écran petit mais très fin, on dessine plus serré qu'en taille d'ordinateur
-    if (TACTILE) this.gl.setPixelRatio(this.finesse * Math.min({ basse: 1.4, moyenne: 1.7, haute: 2 }[this.quality], devicePixelRatio)); else this.gl.setPixelRatio(this.finesse * (this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio)));
+    if (TACTILE) this.gl.setPixelRatio(this.finesse * Math.min({ basse: 1.25, moyenne: 1.6, haute: 2 }[this.quality], devicePixelRatio)); else this.gl.setPixelRatio(this.finesse * (this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio)));
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.composer?.setSize(w, h);
   }

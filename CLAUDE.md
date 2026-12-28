@@ -23,7 +23,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.17.0 | Grande mission « La caisse de la fête » | remplacée par la 1.18.0 |
 | 1.18.0 | Deux-pièces marine refait en vraie 3D, pied droit raccordé, habitants qui répondent par IA (mini-serveur Cloudflare) | remplacée par la 1.19.0 |
 | 1.19.0 | Rencontre avec Léna ou Noah, couple, histoire à deux avec plusieurs fins, expressions du visage, visage de Léna refait, âges adultes | remplacée par la 1.20.0 |
-| 1.20.0 | Jeu sur téléphone : commandes au doigt, paysage, images allégées | **en ligne** (`main`) depuis le 28 décembre 2026 |
+| 1.20.0 | Jeu sur téléphone : commandes au doigt, paysage, images allégées | remplacée par la 1.20.1 |
+| 1.20.1 | iPhone : maison toute noire corrigée, rendu allégé | **en ligne** (`main`) depuis le 28 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -187,7 +188,7 @@ Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul 
 - `src/entities/vacancier.ts` : les vacanciers (`GENS`, rôles, horaires, répliques).
 - `src/world/hotel.ts` : l'hôtel du Lagon (chambre, piscine, restaurant). `src/systems/repas.ts` : carte, service, fourchette ; `src/world/assiette.ts` : les plats ; `src/world/cuisine.ts` : la cuisine ouverte et son chef.
 - `src/entities/engins.ts` : jet-skis et sous-marin (`ile.engins`). `src/systems/peche.ts` : la pêche (`ile.peche`, `ESPECES`, `etat`) ; `src/entities/canne.ts`, `src/render/fil.ts`.
-- Téléphone : `src/core/mobile.ts` (`TACTILE`, images réduites : sans ça, plus de 2 Go et le navigateur ferme la page) et `src/ui/tactile.ts` (`g.tactile`) : les boutons viennent de `hud.setKeys` et de `target.label()`, donc toute nouvelle aide au clavier devient un bouton ; `mots()` pour les messages. Styles : fin de `style.css`, sous `.tactile`. Essais : `outils/exemples/tactile.cjs` (`ETAPE` = jeu, ecrans, devant, copie, debout, ile, iphone16). Non vérifié sur un vrai téléphone : fluidité, mémoire, clavier de l'iPhone.
+- Téléphone : `src/core/mobile.ts` (`TACTILE`, images réduites : sans ça, plus de 2 Go et le navigateur ferme la page) et `src/ui/tactile.ts` (`g.tactile`) : les boutons viennent de `hud.setKeys` et de `target.label()`, donc toute nouvelle aide au clavier devient un bouton ; `mots()` pour les messages. Styles : fin de `style.css`, sous `.tactile`. Essais : `outils/exemples/tactile.cjs` (`ETAPE` = jeu, ecrans, devant, copie, debout, ile, iphone16). Lumière ambiante des téléphones : `src/render/ambiance.ts` (calculée par le processeur : sur un vrai iPhone, celle de Three.js, PMREM, donnait une maison noire) ; « lumière A » ou « B » (secours) s'affiche en bas des réglages. `ETAPE` = lumiere, mesure aussi. Non vérifié sur un vrai téléphone : fluidité, mémoire, clavier de l'iPhone.
 - `src/core/manette.ts` : manette. `TOUCHES` : boutons selon le `contexte` (getter dans `src/game.ts`), traduits en touches du clavier ; `touche()` et `mots()` : aides et messages à l'écran. Tout nouvel ordre au clavier doit y avoir son bouton. `src/core/input.ts` : `marche`, `gaz`, `volant` (progressifs), `vibre()`.
 - Sur l'île, ajouter tout nouvel objet à `ile.gensParent`, sinon il est caché avec la ville.
 - `src/systems/voyage.ts` : le voyage (`g.vol`) : étapes (`ETAPES`), guide, agents, valise, textes de Salomé, `data` sauvegardée (`cote` : aéroport de la ville ou de l'île). `src/systems/vol.ts` : le vol (`pose(t)` : trajectoire, `EVENTS` : annonces, `saute()` : passer).

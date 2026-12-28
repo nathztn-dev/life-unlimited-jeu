@@ -1,5 +1,6 @@
 // Deux finesses dans un même modèle : complet de près, léger de loin et dans les ombres. Les personnages ne sont jamais allégés.
 import * as THREE from 'three';
+import { TACTILE } from '../core/mobile';
 
 type Plages = { plein: [number, number]; leger: [number, number] };
 type Outil = { ready: Promise<void>; simplify(i: Uint32Array, p: Float32Array, pas: number, but: number, erreur: number): [Uint32Array, number] };
@@ -33,5 +34,5 @@ export class Finesses {
     racines.forEach(va); for (const [g, { f, L }] of file) { const n = await prepare(g, f); if (n) for (const e of L) { branche(e.m, n); this.L.push(e); } }
   }
   /** Quelques objets par image : lequel est loin ? */
-  update(cam: THREE.Vector3) { const L = this.L; for (let k = Math.min(L.length, 40); k > 0; k--) { this.i = (this.i + 1) % L.length; const { m, seuil } = L[this.i], im = m as THREE.InstancedMesh, b = im.isInstancedMesh ? im.boundingSphere! : m.geometry.boundingSphere!; const d = this.C.copy(b.center).applyMatrix4(m.matrixWorld).distanceTo(cam) - (im.isInstancedMesh ? b.radius : 0); m.userData.loin = d > seuil * (m.userData.loin ? 0.92 : 1); } }
+  update(cam: THREE.Vector3) { const L = this.L; for (let k = Math.min(L.length, 40); k > 0; k--) { this.i = (this.i + 1) % L.length; const { m, seuil } = L[this.i], im = m as THREE.InstancedMesh, b = im.isInstancedMesh ? im.boundingSphere! : m.geometry.boundingSphere!; const d = this.C.copy(b.center).applyMatrix4(m.matrixWorld).distanceTo(cam) - (im.isInstancedMesh ? b.radius : 0); m.userData.loin = d > seuil * (TACTILE ? 0.45 : 1) * (m.userData.loin ? 0.92 : 1); } }
 }

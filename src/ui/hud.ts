@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { NEEDS, type Needs } from '../systems/needs';
 import type { Clock } from '../core/clock';
+import { TACTILE } from '../core/mobile';
 
 const el = (cls: string, parent: HTMLElement, tag = 'div') => { const e = document.createElement(tag); e.className = cls; parent.appendChild(e); return e; };
 export class Hud {
@@ -51,6 +52,6 @@ export class Hud {
     const t = `${clock.dayName}  ${clock.label}${this.temps ? '  ·  ' + this.temps : ''}`; if (this.time.textContent !== t) this.time.textContent = t;
     if (this.subT > 0 && (this.subT -= dt) <= 0) this.sub(null); this.repere(cam, player);
     NEEDS.forEach(([n], i) => { const v = Math.round(needs.get(n)); if (this.bars[i].dataset.v !== String(v)) { this.bars[i].dataset.v = String(v); this.bars[i].style.width = v + '%'; this.bars[i].classList.toggle('low', v < 22); } });
-    for (const [k, b] of this.bubbles) { b.t -= dt; const h = b.who.char.headPos(), d = h.distanceTo(player); if (b.t < 0 || b.who.hidden) { b.e.remove(); this.bubbles.delete(k); continue; } h.y += 0.36; const s = h.project(cam), vis = s.z < 1 && d < 16; b.e.style.opacity = vis ? String(Math.min(1, b.t * 3)) : '0'; b.e.style.transform = `translate(${((s.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-s.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%) scale(${THREE.MathUtils.clamp(1.15 - d * 0.035, 0.65, 1).toFixed(2)})`; }
+    for (const [k, b] of this.bubbles) { b.t -= dt; const h = b.who.char.headPos(), d = h.distanceTo(player); if (b.t < 0 || b.who.hidden) { b.e.remove(); this.bubbles.delete(k); continue; } h.y += 0.36; const s = h.project(cam), vis = s.z < 1 && d < 16; b.e.style.opacity = vis ? String(Math.min(1, b.t * 3)) : '0'; let y = (-s.y * 0.5 + 0.5) * innerHeight; if (TACTILE) y = Math.max(y, 62 + b.e.offsetHeight); /* pas sur les boutons du haut */ b.e.style.transform = `translate(${((s.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${THREE.MathUtils.clamp(1.15 - d * 0.035, 0.65, 1).toFixed(2)})`; }
   }
 }

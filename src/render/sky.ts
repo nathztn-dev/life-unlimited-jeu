@@ -1,6 +1,8 @@
 // Ciel dynamique : soleil, lune, étoiles, nuages, et la lumière du soleil qui va avec.
 import * as THREE from 'three';
 import type { Quality } from './renderer';
+import { TACTILE } from '../core/mobile';
+import { ambiance } from './ambiance';
 
 const smooth = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
 
@@ -34,7 +36,7 @@ export class Sky {
         varying vec3 vDir; uniform vec3 sunDir, zenith, horizon, sunCol; uniform float time, cloud, night, forEnv;
         float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
-        float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<6;i++){ s+=a*n2(p); p=mat2(1.6,1.2,-1.2,1.6)*p+3.1; a*=.5; } return s; }
+        float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<${TACTILE ? 3 : 6};i++){ s+=a*n2(p); p=mat2(1.6,1.2,-1.2,1.6)*p+3.1; a*=.5; } return s; }
         void main(){
           vec3 d = normalize(vDir); float y = max(d.y, 0.);
           vec3 c = mix(horizon, zenith, pow(y, .45));
@@ -60,7 +62,7 @@ export class Sky {
         }`,
     });
     const geo = new THREE.SphereGeometry(1, 48, 32);
-    this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
+    this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = TACTILE ? 50 : -10; // téléphone : en dernier, seulement là où rien ne le cache
     scene.add(this.mesh);
     const envMat = mat.clone(); envMat.uniforms = { ...this.u, forEnv: { value: 1 } }; envMat.vertexShader = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position*50.,1.); }`;
     this.envMesh = new THREE.Mesh(geo, envMat); this.envMesh.frustumCulled = false; this.envScene.add(this.envMesh);
@@ -73,9 +75,9 @@ export class Sky {
   private pas = 2; private tour = 0; private large = 30; private zone = 30;
   /** À l'intérieur : les ombres du soleil ne sont calculées qu'autour de toi, et moins souvent. */ dedans = false;
   setQuality(q: Quality) {
-    this.pas = q === 'haute' ? 2 : q === 'moyenne' ? 2 : 3; this.sun.shadow.autoUpdate = false; this.sun.shadow.needsUpdate = true;
+    this.pas = q === 'haute' ? 2 : q === 'moyenne' ? 2 : TACTILE ? 4 : 3; this.sun.shadow.autoUpdate = false; this.sun.shadow.needsUpdate = true;
     const s = this.sun.shadow, r = q === 'basse' ? 22 : 30; this.large = this.zone = r;
-    s.mapSize.setScalar(q === 'haute' ? 4096 : 2048); s.map?.dispose(); s.map = null;
+    s.mapSize.setScalar(TACTILE && q !== 'haute' ? 1024 : q === 'haute' ? 4096 : 2048); s.map?.dispose(); s.map = null;
     Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 130 }); s.camera.updateProjectionMatrix(); s.radius = 3;
   }
 
@@ -112,9 +114,17 @@ export class Sky {
 
     if (Math.abs(minutes - this.lastEnv) > 9) {
       this.lastEnv = minutes;
+      if (TACTILE) { this.scene.environment = this.envT = ambiance((d, o) => this.teinte(d, o), this.envT); return void this.regle(golden); }
       const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 100);
       this.scene.environment = rt.texture; this.envRT?.dispose(); this.envRT = rt;
     }
-    this.scene.environmentIntensity = lerp(0.95, 0.8, golden);
+    this.regle(golden);
+  }
+  private regle(golden: number) { this.scene.environmentIntensity = lerp(0.95, 0.8, golden); }
+  private envT: THREE.CubeTexture | null = null;
+  /** Couleur du ciel dans une direction (le même calcul que l'image du ciel, nuages en moyenne) : lumière ambiante des téléphones. */
+  private teinte(d: THREE.Vector3, o: number[]) {
+    const u = this.u, h = u.horizon.value, z = u.zenith.value, s = u.sunCol.value, p = Math.max(d.y, 0) ** 0.45, a = Math.max(d.dot(this.sunDir), 0), g = a ** 6 * 0.12 + a ** 60 * 0.35, n = d.y > 0 ? smooth(0.5, 0.72 - this.cloud * 0.55, 1.02 - this.cloud * 0.45) * 0.92 * smooth(d.y, 0.015, 0.2) : 0, bas = d.y < 0 ? smooth(-d.y, 0, 0.12) : 0, nuit = 1 - u.night.value * 0.96, sol = [0.16, 0.17, 0.13];
+    (['r', 'g', 'b'] as const).forEach((k, i) => { const c = h[k] + (z[k] - h[k]) * p + s[k] * g, q = (h[k] * 0.62 + z[k] * 0.1) * 0.375 + (s[k] * 0.42 + h[k] * 0.75) * 0.625; o[i] = d.y < 0 ? h[k] + (sol[i] * nuit - h[k]) * bas : c + (q - c) * n; });
   }
 }

@@ -1,5 +1,6 @@
 // Sous la surface : couleur de l'eau, dessous des vagues, rayons de soleil, particules. Actif seulement quand la caméra est dans l'eau.
 import * as THREE from 'three';
+import { TACTILE } from '../core/mobile';
 import type { Sky } from './sky';
 import { HOULE_GLSL } from '../world/relief';
 
@@ -16,7 +17,7 @@ export class Abysse {
   constructor(parent: THREE.Object3D, private sky: Sky, noise: THREE.Texture) {
     const s = sky.uniforms, U = { ...this.u, sunDir: s.sunDir, zenith: s.zenith, horizon: s.horizon, sunCol: s.sunCol }; this.u.uBruit.value = noise; this.group.visible = false; parent.add(this.group);
     // Le lointain : une sphère qui suit la caméra
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }', fragmentShader: FOND + 'varying vec3 vD; void main(){ gl_FragColor = vec4(lointain(normalize(vD)), 1.);\n#include <colorspace_fragment>\n}' })); dome.frustumCulled = false; dome.renderOrder = -9; this.group.add(dome);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: U, vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.); gl_Position = p.xyww; }', fragmentShader: FOND + 'varying vec3 vD; void main(){ gl_FragColor = vec4(lointain(normalize(vD)), 1.);\n#include <colorspace_fragment>\n}' })); dome.frustumCulled = false; dome.renderOrder = TACTILE ? 51 : -9; this.group.add(dome);
     // Le dessous de la surface : au-dessus de soi on voit le ciel déformé, plus loin l'eau se reflète elle-même
     const g = new THREE.PlaneGeometry(2, 2, 110, 110); g.rotateX(Math.PI / 2); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.max(Math.abs(x), Math.abs(z)), k = lerp(28, 420, r ** 2.4); p.setXYZ(i, x * k, 0, z * k); } }
     this.dessous = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, fog: false, uniforms: U, vertexShader: `uniform float uT; varying vec3 vW; varying vec2 vPente; ${HOULE_GLSL}

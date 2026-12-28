@@ -1,5 +1,6 @@
 // Le tri : ce qui est trop petit ou trop loin pour se voir n'est plus dessiné, et ne fait plus d'ombre. Passe en revue toute la scène petit à petit.
 import * as THREE from 'three';
+import { TACTILE } from '../core/mobile';
 import type { Assets } from '../core/assets';
 
 type Fiche = { m: THREE.Mesh; /** Rayon (m). */ r: number; ombre: boolean; masque: number; dedans: boolean; anim: boolean; /** Objets répétés (fruits, arbres). */ rep: boolean; ombreOn: boolean; vuOn: boolean };
@@ -7,6 +8,7 @@ const C = new THREE.Vector3(), O = new THREE.Object3D(), maj = O.updateMatrixWor
 /** Un groupe caché ne recalcule plus ses positions : il se met à jour d'un coup quand il réapparaît. */
 export function paresseux(o: THREE.Object3D) { let tard = false; o.updateMatrixWorld = function (force?: boolean) { if (!this.visible) { tard = true; return; } const f = force || tard; tard = false; maj.call(this, f); }; }
 
+/** Taille à l'écran sous laquelle un objet n'est plus dessiné. */ const PETIT = TACTILE ? 0.006 : 0.0034;
 export class Tri {
   private L: Fiche[] = []; private connus = new WeakMap<THREE.Object3D, Fiche>(); private i = 0; private age = 99; private frustum = new THREE.Frustum(); private M = new THREE.Matrix4(); private boule = new THREE.Sphere(new THREE.Vector3(), 2.6);
   constructor(private scene: THREE.Scene, private assets: Assets, /** Groupes à ne pas toucher (île, aéroport). */ private sauf: () => THREE.Object3D[]) {}
@@ -23,8 +25,8 @@ export class Tri {
   update(dt: number, cam: THREE.PerspectiveCamera, dehors: boolean) {
     if ((this.age += dt) > 9) this.recense(); const L = this.L, n = L.length; if (!n) return; const zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.6, P = cam.position; this.frustum.setFromProjectionMatrix(this.M.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (let k = Math.min(n, Math.ceil(n / 14)); k > 0; k--) { this.i = (this.i + 1) % n; const f = L[this.i], m = f.m, e = m.matrixWorld.elements; if (f.anim) continue; const bs = f.rep ? (m as THREE.InstancedMesh).boundingSphere! : m.geometry.boundingSphere!, c = bs.center; C.set(e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12], e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13], e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14]); const d = C.distanceTo(P) - (f.rep ? bs.radius : 0);
-      if (f.ombre) { const max = f.dedans && dehors ? (f.r > 1.2 ? 32 : 0) : !dehors && f.r < 0.15 ? 0 : !dehors && f.dedans ? 3 + f.r * 16 : 4 + f.r * 30, o = d < (f.ombreOn ? max * 1.08 : max); if (o !== f.ombreOn) { f.ombreOn = o; m.castShadow = o; } }
-      const v = d < (f.r / (0.0034 * zoom)) * (f.vuOn ? 1.08 : 1); if (v !== f.vuOn) { f.vuOn = v; m.layers.mask = v ? f.masque : 0; } }
+      if (f.ombre) { const max = (TACTILE ? 0.55 : 1) * (f.dedans && dehors ? (f.r > 1.2 ? 32 : 0) : !dehors && f.r < 0.15 ? 0 : !dehors && f.dedans ? 3 + f.r * 16  : 4 + f.r * 30), o = d < (f.ombreOn ? max * 1.08 : max); if (o !== f.ombreOn) { f.ombreOn = o; m.castShadow = o; } }
+      const v = d < (f.r / (PETIT * zoom)) * (f.vuOn ? 1.08 : 1); if (v !== f.vuOn) { f.vuOn = v; m.layers.mask = v ? f.masque : 0; } }
     // Personnages : jamais dessinés dans ton dos ni trop loin
     for (const f of L) if (f.anim) { const m = f.m, e = m.matrixWorld.elements; this.boule.center.set(e[12], e[13] + 0.9, e[14]); const d = this.boule.center.distanceTo(P), v = d < 7 || (d < 130 && this.frustum.intersectsSphere(this.boule)), o = v && d < 30; if (v !== f.vuOn) { f.vuOn = v; m.layers.mask = v ? f.masque : 0; } if (f.ombre && o !== f.ombreOn) { f.ombreOn = o; m.castShadow = o; } }
   }

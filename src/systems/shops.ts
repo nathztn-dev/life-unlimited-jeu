@@ -108,7 +108,7 @@ export class Shops {
     for (const i of items) { const v = i.vente!; if (v.sac) prices.push(...v.sac.filter((c) => c.du).map((c) => this.price(c.art))); else prices.push(this.price(v.art)); } if (s === 'mode') prices.push(...this.worn.map((h) => this.price(h))); const debt = this.data.ardoise[s] ?? 0; if (debt > 0) prices.push(debt); return { items, prices, total: Math.round(prices.reduce((a, b) => a + b, 0) * 100) / 100 };
   }
   /** Posé sur le comptoir en attendant d'être payé : on vise la caisse, pas l'objet. */
-  counting(i: Item) { const v = i.vente, s = this.shop; if (!v || !s || !(v.du === s || (v.panier && v.sac!.length)) || !(this.scan || s === 'boulangerie')) return false; const C = this.spot(s); return i.aim.y > 0.6 && Math.hypot(i.aim.x - C.x, i.aim.z - C.z) < 1; }
+  counting(i: Item) { const non = this.g.besoins.refusCommerce; if (non && this.shop && i.vente?.du === this.shop) { this.g.hud.hint(non); return false; } const v = i.vente, s = this.shop; if (!v || !s || !(v.du === s || (v.panier && v.sac!.length)) || !(this.scan || s === 'boulangerie')) return false; const C = this.spot(s); return i.aim.y > 0.6 && Math.hypot(i.aim.x - C.x, i.aim.z - C.z) < 1; }
   private tillLabel(s: Shop) { if (this.shop !== s) return null; const { total } = this.due(s); if (!total) return null; const S = this.scan; if (S && !S.done) return null; if (s === 'superette' && this.seller(s) && !(S?.done && S.total === total)) return 'Passer en caisse'; return `Payer ${eur(total)}`; }
   private till(s: Shop) {
     const g = this.g, D = this.due(s), n = this.seller(s); if (!D.total) return;

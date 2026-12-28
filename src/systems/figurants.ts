@@ -28,7 +28,7 @@ export class Figurants {
     for (const f of FICHES) {
       const c = new Character(g.assets, { avatar: f.avatar, top: f.haut, bottom: f.bas, height: f.taille }); const p = f.ou(g); c.root.position.copy(p); c.root.rotation.y = f.face; c.root.visible = false; c.update(0); g.view.scene.add(c.root);
       const e = { f, c, n: 0, who: { char: c, hidden: true, p: { name: f.nom }, mem: { talks: 1 } } }; this.L.push(e);
-      g.things.add({ id: 'voisin-bonjour-' + f.id, pos: p.clone().setY(p.y + 1.2), reach: 2, sight: false, label: () => (e.who.hidden || !g.player.free ? null : 'Parler à ' + f.nom), use: () => { c.visage.parle = 1.6; g.hud.bubble(e.who, f.phrases[e.n++ % f.phrases.length]); } });
+      g.things.add({ id: 'voisin-bonjour-' + f.id, pos: p.clone().setY(p.y + 1.2), reach: 2, sight: false, label: () => (e.who.hidden || !g.player.free ? null : 'Parler à ' + f.nom), use: () => { c.visage.parle = 1.6; g.needs.add('social', 12); g.hud.bubble(e.who, f.phrases[e.n++ % f.phrases.length]); } });
     }
   }
   update(dt: number) {

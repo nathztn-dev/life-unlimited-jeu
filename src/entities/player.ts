@@ -160,8 +160,8 @@ export class Player {
 
   private walk(dt: number, eau = 0) {
     const I = this.g.input, { x, z, k: elan } = I.marche;
-    const moving = x !== 0 || z !== 0, tired = this.g.needs.get('energie') < 8, load = this.burden, run = moving && I.is('ShiftLeft', 'ShiftRight') && !tired && load > 0.85, top = (run ? 4.5 : 1.95 * (0.3 + 0.7 * elan)) * load * (1 - 0.62 * THREE.MathUtils.smoothstep(eau, 0.2, 1.1)); this.go = 0; // on avance moins vite dans l'eau
-    if (tired && moving && I.is('ShiftLeft')) this.g.hud.hint('Tu es trop fatigué pour courir.');
+    const moving = x !== 0 || z !== 0, tired = !this.g.besoins.peutCourir, porte = this.burden, load = porte < 1 && this.g.needs.get('faim') < 30 ? porte * 0.6 : porte, run = moving && I.is('ShiftLeft', 'ShiftRight') && !tired && load > 0.85, top = (run ? 4.5 : 1.95 * (0.3 + 0.7 * elan)) * load * this.g.besoins.vitesse * (1 - 0.62 * THREE.MathUtils.smoothstep(eau, 0.2, 1.1)); this.go = 0; // on avance moins vite dans l'eau
+    if (tired && moving && I.is('ShiftLeft')) this.g.hud.hint('Tu ne peux pas courir : regarde tes barres.');
     const a = this.cap0 + Math.atan2(x, z), tx = moving ? Math.sin(a) * top : 0, tz = moving ? Math.cos(a) * top : 0, acc = 1 - Math.exp(-dt * (this.grounded ? (moving ? 9 : 12) : 2));
     this.vel.x += (tx - this.vel.x) * acc; this.vel.z += (tz - this.vel.z) * acc;
     if (moving) this.facing += wrap(a - this.facing) * (1 - Math.exp(-dt * 11));

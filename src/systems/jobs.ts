@@ -37,13 +37,13 @@ export class Jobs {
     if (this.fait(m)) return 'Tu as déjà travaillé ici aujourd’hui'; return this.patron(m) ? `Mettre le tablier et travailler (${m === 'caisse' ? 'caisse' : 'fournil'})` : null;
   }
   private use(m: 'boulanger' | 'caisse') {
-    if (this.on === m) { this.stop(); return; } if (this.fait(m)) return; const n = this.patron(m); if (!n) return; if (n.mem.stole.length || n.mem.relation < -30) { n.say('Te confier ma boutique ? Règle d’abord ce que tu me dois.'); return; }
+    if (this.on === m) { this.stop(); return; } if (this.fait(m)) return; const non = this.g.besoins.refusTravail; if (non) { this.g.hud.toast(non); return; } const n = this.patron(m); if (!n) return; if (n.mem.stole.length || n.mem.relation < -30) { n.say('Te confier ma boutique ? Règle d’abord ce que tu me dois.'); return; }
     this.on = m; this.hung[m].visible = false; this.fitKey = ''; this.g.sound.brush(1.4); if (m === 'boulanger') this.baker.start(n); else this.cashier.start(n);
   }
   gain(m: Metier) { return Math.max(0, Math.round((m === 'boulanger' ? this.baker.gain : m === 'caisse' ? this.cashier.gain : this.courier.gain) * 10) / 10); }
   /** Fin du service : on est payé pour ce qu'on a vraiment fait. */
   stop(left = false) {
-    const m = this.on; if (!m) return; const e = this.gain(m), g = this.g, n = this.patron(m), mot = m === 'boulanger' ? this.baker.stop() : m === 'caisse' ? this.cashier.stop() : this.courier.stop(); this.on = null; if (m !== 'livreur') { this.hung[m].visible = true; this.aprons[m].group.visible = false; }
+    const m = this.on; if (!m) return; const g = this.g, e = Math.round(this.gain(m) * g.besoins.paie * 10) / 10, n = this.patron(m), mot = m === 'boulanger' ? this.baker.stop() : m === 'caisse' ? this.cashier.stop() : this.courier.stop(); this.on = null; if (m !== 'livreur') { this.hung[m].visible = true; this.aprons[m].group.visible = false; }
     if (e > 0) { g.shops.pay(-e, 'Paie : ' + METIERS[m].nom.toLowerCase()); this.data.paies.push({ jour: g.clock.day, m, e, mot }); if (this.data.paies.length > 60) this.data.paies.shift(); g.hud.toast(`Paie du jour : ${eur(e)}. ${mot}`); n?.feel(5); n?.say(left ? 'Tu pars déjà ? Tiens, voilà ta paie.' : 'Merci pour ton aide ! Voilà pour toi.'); g.save(); } else g.hud.toast(left ? 'Tu as rendu le tablier en partant.' : 'Rien de fait, donc pas de paie. Tu peux recommencer quand tu veux.');
   }
   update(dt: number) {

@@ -28,7 +28,7 @@ export class Resto {
     if (!this.here || this.open || this.bite > 0 || this.seat.id !== this.g.player.seatId) return null;
     if (this.phase === 'rien') return this.waiter() ? 'Lire la carte' : null; if (this.phase === 'mange') return `${PLATS[this.kind].drink ? 'Boire' : 'Manger'} ${PLATS[this.kind].le}`; if (this.phase === 'addition') return `Payer l’addition, ${eur(this.due)}`; return null;
   }
-  private act() { if (this.phase === 'rien') this.read(); else if (this.phase === 'mange') this.eat(); else if (this.phase === 'addition') this.pay(); }
+  private act() { if (this.phase === 'rien') { const non = this.g.besoins.refusCommerce; if (non) this.g.hud.toast(non); else this.read(); } else if (this.phase === 'mange') this.eat(); else if (this.phase === 'addition') this.pay(); }
 
   // ---------- La carte ----------
   private print() {

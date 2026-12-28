@@ -117,7 +117,7 @@ export class Couple {
   update(dt: number) {
     const g = this.g, P = g.player; this.triste.t -= dt; this.propose -= dt; if (this.geste) { this.joue(dt); return; }
     const n = this.data.avec ? g.npcs.get(this.data.avec) : undefined, d = n ? n.pos.distanceTo(P.pos) : 99, moi = !n || g.look.avatar === n.p.look.avatar;
-    P.char.visage.humeur = n && !moi && d < 7 && !n.hidden ? 'sourire' : g.needs.get('plaisir') < 15 ? 'triste' : 'neutre';
+    P.char.visage.humeur = n && !moi && d < 7 && !n.hidden ? 'sourire' : g.needs.get('plaisir') < 15 || g.needs.get('social') <= 0 ? 'triste' : 'neutre';
     if (!n || moi) { this.lache(); return; }
     // Main dans la main
     if (n.order?.t === 'main' && !P.held && P.state === 'free') { if (!P.gestures) { P.gestures = this.gestes; this.tenue = true; } n.char.reach.l = this.tenue && this.main ? this.milieu(n) : null; } else this.lache();

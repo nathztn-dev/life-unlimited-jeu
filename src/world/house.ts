@@ -384,7 +384,7 @@ export class House {
     const hd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.5, 0.03), steel); hd.position.set(fw - 0.06, 1.05, 0.045); fd.add(hd);
     const frig = t.door(new Door('frigo', P, t.sound, new THREE.Vector3(fx + fw / 2, 0.04, fz - 0.345), Math.PI, new THREE.Vector3(fw, 1.84, 0.055), fd, 1.9, -1));
     const fl: Lamp = { id: 'frigo', pos: new THREE.Vector3(fx, 1.78, fz - 0.1), color: '#eaf4ff', power: 2.2, on: false, glow: [], kind: 'small' }; this.light.lamps.push(fl);
-    t.add({ id: 'frigo', pos: frig.handle, reach: 1.8, label: () => (frig.open ? 'Fermer' : 'Ouvrir') + ' le frigo', use: () => { frig.toggle(); fl.on = frig.open; } });
+    t.add({ id: 'frigo', pos: frig.handle, reach: 1.8, label: () => (frig.open ? 'Manger' : 'Ouvrir le frigo'), use: () => { if (frig.open) { this.g.needs.set('faim', 100); this.g.sound.eat(); this.g.hud.toast('Tu n’as plus faim.'); } frig.toggle(); fl.on = frig.open; } });
     const food = (idn: string, m: string, l: string, f: number, x: number, y: number, z: number, o = {}) => t.item(idn, m, { label: l, food: f, mass: 0.2 }, x, y, z, Math.random() * 3, o);
     food('avocat', 'food_avocado_01', "l'avocat", 14, fx - 0.18, 0.97, fz - 0.05); food('citron', 'lemon', 'le citron', 5, fx + 0.12, 1.02, fz - 0.08); food('gateau', 'carrot_cake', 'le gâteau', 38, fx, 1.37, fz - 0.05);
     food('pomme-f', 'food_apple_01', 'la pomme', 12, fx + 0.16, 0.57, fz - 0.05); t.item('thermos', 'plastic_thermos', { label: 'la gourde', food: 8, drink: true, mass: 0.6 }, fx - 0.15, 0.57, fz);
@@ -500,7 +500,7 @@ export class House {
     const p = this.g.player, S = this.shower; if (!p.free) return; if (this.g.settings.shower !== 'automatique') { this.bath.start(); return; } p.drop(); this.g.robe(false); S.drops.geometry.setDrawRange(0, Infinity); S.on = true; S.t = 0; this.waterSound(); this.t.sound.whoosh();
     p.warp(new THREE.Vector3(12.5, 0.09, -2.5), 0.35); p.eye = { from: new THREE.Vector3(10.05, 1.4, -2.3), to: new THREE.Vector3(12, 1.16, -2.47) };
     const w = new Wash(p.char, 0.35, () => this.t.sound.splash()); p.gestures = (dt) => { p.facing = w.update(dt, p.facing); };
-    p.timed('idle_breathe_01', w.secs, () => { w.stop(); this.endShower(); this.g.robe(true); p.warp(new THREE.Vector3(11.4, 0.02, -1.5), 0.4); this.g.hud.toast('Une bonne douche, ça réveille. Ton armoire est dans ta chambre pour te rhabiller.'); });
+    p.timed('idle_breathe_01', w.secs, () => { w.stop(); this.endShower(); this.g.needs.set('hygiene', 100); this.g.robe(true); p.warp(new THREE.Vector3(11.4, 0.02, -1.5), 0.4); this.g.hud.toast('Une bonne douche, ça réveille. Ton armoire est dans ta chambre pour te rhabiller.'); });
   }
   private endShower() { const p = this.g.player; this.shower.on = this.shower.drops.visible = false; p.eye = p.gestures = p.char.lookAt = null; this.waterSound(); }
 

@@ -9,7 +9,11 @@ export class Needs {
   constructor(private warn: (t: string) => void) {}
   get(n: Need) { return this.v[n]; }
   set(n: Need, x: number) { this.v[n] = Math.max(0, Math.min(100, x)); if (x > 30) this.warned.delete(n); }
-  add(n: Need, x: number) { this.set(n, this.v[n] + x); }
+  add(n: Need, x: number) {
+    if (x > 0 && n === 'social') x *= 2; // parler remonte vite
+    if (x > 0 && n === 'plaisir' && this.v.social <= 0) x *= 0.3; // seul au monde, rien ne fait vraiment plaisir
+    this.set(n, this.v[n] + x);
+  }
   update(minutes: number, k: Partial<Record<Need, number>> = {}) {
     for (const [n, , loss] of NEEDS) {
       this.set(n, this.v[n] - ((loss * minutes) / 60) * (k[n] ?? 1));

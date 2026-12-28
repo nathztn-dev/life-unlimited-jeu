@@ -1,55 +1,63 @@
-// La voix : les habitants parlent tout haut (voix de l'appareil), et près de quelqu'un le micro s'allume tout seul.
+// La voix : un habitant ne parle tout haut que pendant une conversation que tu as commencée. Tu touches 🎤 pour parler, ce qui le fait aussi se taire.
 // La voix est transformée en texte par le navigateur (sur iPhone, elle peut passer par Apple) ; le texte suit le même chemin que le clavier.
 import type { Game } from '../game';
 import type { Npc } from '../entities/npc';
 
 export type Parleur = { id: string; pitch: number; femme: boolean };
-const HOMME = /thomas|nicolas|daniel|henri|paul|r[ée]mi|alain|claude/i, FEMME = /am[ée]lie|marie|audrey|aur[ée]lie|julie|virginie|c[ée]line|denise|hortense/i, COUPE = 'life-unlimited-micro-coupe';
+const HOMME = /thomas|nicolas|daniel|henri|paul|r[ée]mi|alain|claude/i, FEMME = /am[ée]lie|marie|audrey|aur[ée]lie|julie|virginie|c[ée]line|denise|hortense/i, SANS = 'life-unlimited-sans-voix';
 
 export class Voix {
-  private synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis; private qui = ''; private jusqua = 0; private silence = 0;
-  private R: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition; private rec: any = null; private avec: Npc | null = null; private attente = 0; private bloque = false; private coupe = false; private prevenu = false; private entendu = ''; private bouton = document.createElement('button');
+  private synth = typeof speechSynthesis === 'undefined' ? null : speechSynthesis; private qui = ''; private jusqua = 0;
+  /** Avec qui tu es en conversation, jusqu'à quand, et combien de phrases il peut encore dire tout haut. */ private conv = ''; private fin = 0; private reste = 0; private muet = false;
+  private R: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition; private rec: any = null; private ecoute: Npc | null = null; private prevenu = false; private entendu = '';
+  private barre = document.createElement('div'); private bouton = document.createElement('button'); private son = document.createElement('button');
   constructor(private g: Game) {
-    try { this.coupe = localStorage.getItem(COUPE) === '1'; } catch { /* pas de mémoire ici */ }
-    const b = this.bouton; b.className = 'micro'; b.hidden = true; g.hud.root.append(b);
-    b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
-    b.addEventListener('click', () => { if (this.bloque) { this.bloque = false; this.coupe = false; this.ecoute(); } else { this.coupe = !this.coupe; if (this.coupe) this.arrete(); else this.ecoute(); } try { localStorage.setItem(COUPE, this.coupe ? '1' : '0'); } catch { /* rien */ } });
+    try { this.muet = localStorage.getItem(SANS) === '1'; } catch { /* pas de mémoire ici */ }
+    this.barre.className = 'voix'; this.barre.hidden = true; this.bouton.className = 'micro'; this.son.className = 'son'; this.barre.append(this.bouton, this.son); g.hud.root.append(this.barre);
+    for (const b of [this.bouton, this.son]) b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); });
+    this.bouton.addEventListener('click', () => { if (this.rec) this.arrete(); else this.parler(); });
+    this.son.addEventListener('click', () => { this.muet = !this.muet; if (this.muet) this.tais(); try { localStorage.setItem(SANS, this.muet ? '1' : '0'); } catch { /* rien */ } });
     // iPhone : la voix ne sort qu'après un premier toucher
     const ouvre = () => { if (!this.synth) return; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; this.synth.speak(u); removeEventListener('pointerup', ouvre); }; addEventListener('pointerup', ouvre);
   }
-  get disponible() { return !!this.synth; }
   private get parleEncore() { return !!this.synth?.speaking && performance.now() < this.jusqua; }
   private get partenaire(): Npc | null { const g = this.g; return g.chat.ouvert ?? (g.player.ride ? null : g.chat.proche); }
 
-  /** Dit tout haut ce que dit quelqu'un à `d` mètres. Faux si l'appareil ne sait pas parler (on garde alors le petit bruit). */
+  /** Tu t'adresses à quelqu'un : lui seul peut répondre tout haut (deux phrases par réplique). */
+  avec(id: string) { this.conv = id; this.fin = performance.now() + 45000; this.reste = 2; }
+  /** Coupe la parole. */
+  tais() { this.synth?.cancel(); this.jusqua = 0; }
+
+  /** Ce que dit quelqu'un à `d` mètres (0 : une scène ou un appel, sans limite). Faux si l'appareil ne sait pas parler (on garde alors le petit bruit). */
   parle(q: Parleur, texte: string, d: number): boolean {
-    const S = this.synth; if (!S) return false; const voulu = this.partenaire?.p.id === q.id, vol = this.g.settings.volume;
-    if (d > (voulu ? 12 : 6) || vol <= 0 || document.hidden) return true;
-    if (this.parleEncore && this.qui !== q.id) { if (!voulu) return true; S.cancel(); this.jusqua = 0; }
-    const fr = S.getVoices().filter((v) => v.lang.replace('_', '-').startsWith('fr')), bonne = fr.find((v) => (q.femme ? FEMME : HOMME).test(v.name)), u = new SpeechSynthesisUtterance(this.g.hud.mots(texte));
+    const S = this.synth; if (!S) return false; const vol = this.g.settings.volume;
+    if (this.muet || this.rec || vol <= 0 || document.hidden || q.id !== this.conv || performance.now() > this.fin || d > 8) return true;
+    let dit = this.g.hud.mots(texte);
+    if (d > 0) { const P = (dit.match(/[^.!?…]+[.!?…]*/g) ?? [dit]).slice(0, this.reste); if (!P.length) return true; this.reste -= P.length; dit = P.join('').trim(); }
+    const fr = S.getVoices().filter((v) => v.lang.replace('_', '-').startsWith('fr')), bonne = fr.find((v) => (q.femme ? FEMME : HOMME).test(v.name)), u = new SpeechSynthesisUtterance(dit);
     u.lang = 'fr-FR'; const v = bonne ?? fr[0]; if (v) u.voice = v;
-    u.pitch = Math.max(0.6, Math.min(1.5, (q.pitch / (q.femme ? 220 : 130)) * (bonne ? 1 : q.femme ? 1.25 : 0.75))); u.rate = 1.03; u.volume = Math.min(1, vol * 1.4) * (voulu || d === 0 ? 1 : 0.55);
-    this.arrete(); this.qui = q.id; this.jusqua = Math.max(this.jusqua, performance.now()) + 1500 + texte.length * 90; S.speak(u); return true;
+    u.pitch = Math.max(0.6, Math.min(1.5, (q.pitch / (q.femme ? 220 : 130)) * (bonne ? 1 : q.femme ? 1.25 : 0.75))); u.rate = 1.03; u.volume = Math.min(1, vol * 1.4);
+    if (this.qui !== q.id) this.tais(); this.qui = q.id; this.fin = performance.now() + 45000; this.jusqua = Math.max(this.jusqua, performance.now()) + 1500 + dit.length * 90; S.speak(u); return true;
   }
 
-  private ecoute() {
-    const n = this.partenaire; if (!this.R || this.rec || !n) return;
-    const r = new this.R(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = false; this.rec = r; this.avec = n; this.entendu = '';
-    r.onresult = (e: any) => { if (this.rec !== r) return; let t = '', fini = false; for (const x of e.results) { t += x[0].transcript; fini ||= x.isFinal; } this.entendu = t.trim(); if (fini && this.entendu) { const dit = this.entendu.slice(0, 120); this.arrete(); this.attente = 1.2; if (this.partenaire === n) this.g.chat.dire(n, dit); } };
-    r.onerror = (e: any) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { if (this.bloque) return; this.bloque = true; this.g.hud.toast('Touche le bouton micro et accepte. S’il reste bloqué : active la Dictée et le micro pour Safari dans les réglages.'); } else if (e.error !== 'no-speech' && e.error !== 'aborted') this.attente = 4; };
-    r.onend = () => { if (this.rec === r) { this.rec = null; this.attente = Math.max(this.attente, 0.4); } };
-    try { r.start(); if (!this.prevenu) { this.prevenu = true; this.g.hud.toast('Micro allumé : pas de vraies infos personnelles, ta phrase part vers une IA.'); } } catch { this.rec = null; this.attente = 2; }
+  /** Tu touches 🎤 : il se tait, et le micro écoute une réplique. */
+  private parler() {
+    const n = this.partenaire; if (!this.R || !n) return; this.tais(); n.tais(); this.avec(n.p.id);
+    const r = new this.R(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = false; this.rec = r; this.ecoute = n; this.entendu = '';
+    r.onresult = (e: any) => { if (this.rec !== r) return; let t = '', fini = false; for (const x of e.results) { t += x[0].transcript; fini ||= x.isFinal; } this.entendu = t.trim(); if (fini && this.entendu) { const dit = this.entendu.slice(0, 120); this.arrete(); if (this.partenaire === n) this.g.chat.dire(n, dit); } };
+    r.onerror = (e: any) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') this.g.hud.toast('Micro refusé : accepte-le, ou active la Dictée et le micro pour Safari dans les réglages.'); else if (e.error === 'no-speech') this.g.hud.toast('Je n’ai rien entendu. Touche le micro et réessaie.'); else if (e.error !== 'aborted') this.g.hud.toast('Le micro n’a pas marché. Réessaie.'); };
+    r.onend = () => { if (this.rec === r) this.rec = null; };
+    try { r.start(); if (!this.prevenu) { this.prevenu = true; this.g.hud.toast('Pas de vraies infos personnelles : ta phrase part vers une IA.'); } } catch { this.rec = null; }
   }
   private arrete() { const r = this.rec; if (!r) return; this.rec = null; try { r.abort(); } catch { /* déjà arrêté */ } }
 
-  update(dt: number) {
+  update() {
     const g = this.g, joue = g.mode === 'play' && !g.tel.ouvert && !document.hidden, n = joue ? this.partenaire : null;
-    if (g.mode !== 'play' && g.mode !== 'sleep' && this.parleEncore) { this.synth!.cancel(); this.jusqua = 0; }
-    if (this.parleEncore) this.silence = 0.6; else this.silence -= dt; this.attente -= dt;
-    const champ = document.querySelector<HTMLInputElement>('.chat input'), veut = !!n && !this.coupe && !this.bloque && this.silence <= 0 && !champ?.value;
-    if (this.rec && (!veut || this.avec !== n)) this.arrete(); else if (veut && !this.rec && this.attente <= 0) this.ecoute();
-    const b = this.bouton, vu = !!this.R && !!n; if (b.hidden === vu) b.hidden = !vu; if (!vu) return;
-    const etat = this.bloque ? 'bloque' : this.coupe ? 'coupe' : this.rec ? 'ecoute' : 'pause', texte = this.bloque ? 'Activer le micro' : this.coupe ? 'Micro coupé' : this.rec ? this.entendu || 'Je t’écoute…' : this.parleEncore ? `${n!.mem.talks ? n!.p.name : 'On'} parle…` : 'Un instant…';
-    if (b.dataset.v !== etat + texte) { b.dataset.v = etat + texte; b.dataset.etat = etat; b.textContent = '🎤 ' + texte; }
+    if (g.mode !== 'play' && g.mode !== 'sleep' && this.parleEncore) this.tais();
+    if (this.rec && this.ecoute !== n) this.arrete();
+    const B = this.barre, vu = !!n && (!!this.R || !!this.synth); if (B.hidden === vu) B.hidden = !vu; if (!vu) return;
+    const b = this.bouton, etat = this.rec ? 'ecoute' : 'pret', texte = this.rec ? '🎤 ' + (this.entendu || 'Je t’écoute…') : '🎤 Parler';
+    if (b.hidden !== !this.R) b.hidden = !this.R; if (b.dataset.v !== etat + texte) { b.dataset.v = etat + texte; b.dataset.etat = etat; b.textContent = texte; }
+    const s = this.muet ? '🔇' : '🔊'; if (this.son.textContent !== s) { this.son.textContent = s; this.son.setAttribute('aria-label', this.muet ? 'Remettre les voix' : 'Couper les voix'); }
   }
 }

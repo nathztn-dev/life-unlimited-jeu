@@ -97,7 +97,7 @@ export class School {
     if (this.late) this.speak(this.prof(c), pick(['Tu es en retard ! Assieds-toi vite, on reprend.', 'Ah, te voilà. On t’attendait.'])); else if (this.data.notes.length && this.data.notes[this.data.notes.length - 1].abs) this.speak(this.prof(c), 'Tu étais absent la dernière fois. Un contrôle réussi effacera ça.'); if (this.told || this.late) this.t = 4;
   }
   private length(s: string) { return 1.8 + s.length * 0.082; }
-  private speak(n: Npc, s: string) { this.g.hud.sub(n.p.name, s); if (!this.g.voix.parle({ id: n.p.id, pitch: n.p.pitch, femme: this.g.parole.qui(n).femme }, s, 3)) this.g.sound.voice(n.p.pitch, Math.min(12, Math.ceil(s.length / 9))); }
+  private speak(n: Npc, s: string) { this.g.hud.sub(n.p.name, s); this.g.voix.avec(n.p.id); if (!this.g.voix.parle({ id: n.p.id, pitch: n.p.pitch, femme: this.g.parole.qui(n).femme }, s, 0)) this.g.sound.voice(n.p.pitch, Math.min(12, Math.ceil(s.length / 9))); }
 
   private lesson(c: Cours, n: Npc, dt: number) {
     const b = this.board(c), E = c.lecon.etapes, live = this.phase === 'cours', near = live || this.inRoom(c);

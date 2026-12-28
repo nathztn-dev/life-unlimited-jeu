@@ -45,11 +45,6 @@ export class Parole {
       if (Po.prend) { if (vu > 9000 && n.sees(P.pos, 13)) return dit('arrete', 3); continue; }
       if (course && !P.ride) { if (vu > 25000 && d < 11) return dit('fuite', 3.5); continue; }
       if (n.act === 'work' || n.act === 'chat' || P.ride) continue;
-      if (d < 4.5 && P.running && vu > 40000 && chance(0.3)) return dit('court', 9);
-      if (d < 3.4 && vu > 55000 && P.state === 'free' && (n.act === 'walk' || n.sees(P.pos, 5)) && n.mem.relation > -10 && !n.mem.stole.length) {
-        if (!chance(0.7)) { this.vus.set(n.p.id, now - 35000); continue; } const c: Cat = this.maillot && this.neuf(n, 'maillot') ? 'plage' : g.needs.get('hygiene') < 14 && this.neuf(n, 'sale' + g.clock.day) ? 'sale' : h > 21.5 || h < 6 ? 'croiseNuit' : 'croise'; return dit(c, 7, 2.2);
-      }
-      if (d < 9 && vu > 80000 && n.char.playing === 'cell_phone_textmessage' && chance(0.03)) { this.vus.set(n.p.id, now); this.calme = 9; n.say(this.une(n, ALLO[reg(n.p.id)])); return; }
     }
   }
 

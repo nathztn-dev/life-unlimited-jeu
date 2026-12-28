@@ -68,7 +68,7 @@ export class Chat {
   private ligne(qui: string, t: string, moi = false) { const id = (this.ouvert ?? this.oral)!.p.id, P = this.passe.get(id) ?? []; P.push([qui, t, moi]); if (P.length > 16) P.shift(); this.passe.set(id, P); return this.bulle(qui, t, moi); }
 
   envoie(texte: string) {
-    const n = this.ouvert ?? this.oral; if (!n) return; this.g.defis.parle(n.p.id); this.ligne('Toi', texte, true); this.g.player.char.visage.parle = 0.4 + texte.length * 0.05;
+    const n = this.ouvert ?? this.oral; if (!n) return; this.g.defis.parle(n.p.id); this.g.voix.tais(); n.tais(); this.g.voix.avec(n.p.id); this.ligne('Toi', texte, true); this.g.player.char.visage.parle = 0.4 + texte.length * 0.05;
     this.libre = false; const L = this.reponse(n, texte), tour = ++this.tour;
     if (!this.libre || !this.ia.active) { this.repond(n, texte, L); }
     else {

@@ -253,7 +253,7 @@ export class Life {
     // Visite surprise ou nouvel invité
     this.warnT -= dt; if (!here) this.hello = false; if (here && !this.hidden && !this.asleep && this.warnT <= 0 && d < 7 && n.sees(pl.clone().setY(pl.y + 1.3), 7)) {
       if (!this.h.invited && !FREE_ENTRY) { this.warnT = 9; n.pause = 2.5; n.greet = 3; n.feel(-7); n.say(this.g.parole.dit(this.n, 'intrus')); }
-      else if (!this.hello) { this.hello = true; this.warnT = 20; n.greet = 3; n.say(this.g.parole.dit(this.n, 'coucou')); }
+      else if (!this.hello && !FREE_ENTRY) { this.hello = true; this.warnT = 20; n.greet = 3; n.say(this.g.parole.dit(this.n, 'coucou')); }
     }
     // Attitude
     const show = !this.hidden && this.h.group.visible; if (C.root.visible !== show) C.root.visible = show; n.hidden = this.hidden; n.col.setEnabled(show && this.posture === 'stand');

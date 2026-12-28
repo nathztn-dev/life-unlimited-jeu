@@ -203,7 +203,7 @@ export class Game {
 
   // ---------- Boucle ----------
   private loop(t: number) {
-    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt); this.tactile.lit(); this.voix.update(dt); if (TACTILE) this.view.decale(this.mode === 'wardrobe' ? 0.29 : this.chat.ouvert ? 0.2 : 0);
+    const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt); this.tactile.lit(); this.voix.update(); if (TACTILE) this.view.decale(this.mode === 'wardrobe' ? 0.29 : this.chat.ouvert ? 0.2 : 0);
     if (this.mode === 'title') return; // l'accueil couvre tout : on laisse la carte graphique tranquille
     if (this.mode === 'carte') { this.carte.controls(dt); this.input.endFrame(); return; } // la grande carte cache tout : rien d'autre à dessiner
     this.tick(dt); this.view.render(dt); this.input.endFrame();

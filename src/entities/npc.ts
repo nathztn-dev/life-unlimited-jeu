@@ -131,6 +131,7 @@ export class Npc {
 
   /** Phrases qui restent à dire, et temps avant la suivante. */ private file: string[] = []; private fileT = 0; /** Parle en ce moment à un ami. */ parle = 0;
   get enCours() { return this.file.length > 0; }
+  /** Tu lui coupes la parole : le reste ne sera pas dit. */ tais() { this.file = []; }
   private mot(c: Cat, objet = '') { return this.g.parole.dit(this, c, objet); }
   /** Dit plusieurs phrases, l'une après l'autre, tant que tu restes près de lui. */
   dis(L: string[], regarde: number) { const [t, ...r] = L; this.file = r; this.fileT = 1.3 + t.length * 0.05; this.greet = Math.max(regarde, r.length ? this.fileT + 1 : 0); this.say(t); }
@@ -139,7 +140,7 @@ export class Npc {
     if (this.g.jobs.give(this)) return;
     const c = this.g.school.reply(this); if (c) { this.say(c); this.greet = 3; return; }
     const i = this.g.mission.indice(this); if (i) { this.dis([i], 7); this.greet = 4; this.pause = 6; return; }
-    const m = this.mem; this.dis(this.g.parole.reponse(this), 5); if (this.act !== 'sit') { this.pause = Math.max(this.pause, 5); this.gestT = 3.5; }
+    this.g.voix.avec(this.p.id); const m = this.mem; this.dis(this.g.parole.reponse(this), 5); if (this.act !== 'sit') { this.pause = Math.max(this.pause, 5); this.gestT = 3.5; }
     if (this.g.clock.minutes - m.lastTalk > 45) { m.lastTalk = this.g.clock.minutes; if (!m.stole.length) this.feel(m.relation < -25 ? 2 : 7); this.g.needs.add('social', 14); } m.talks++; m.bumped = Math.max(0, m.bumped - 1);
   }
   bumped(hard: boolean) { this.mem.bumped++; this.feel(hard ? -6 : -2); this.pause = 2.5; this.greet = 4; if (hard) this.anger = 2.5; this.file = []; this.say(this.mot(hard ? 'bousculeFort' : 'bouscule')); }

@@ -20,7 +20,7 @@ const APPLIS: [Ecran | 'carte', string, string, string][] = [
   ['banque', 'Banque', '#2b8f86', 'M12 3 3 7.800V10h18V7.800zM5 11.500h2.600V17H5zm5.700 0h2.600V17h-2.600zm5.700 0H19V17h-2.600zM3 18.500h18V21H3z'], ['meteo', 'Météo', '#3f7fd6', 'M8 4.500a4 4 0 0 1 3.900 3.200A5.500 5.500 0 0 0 7 12.500a4 4 0 0 1 1-8zM9 20a4 4 0 0 1-.3-8 4.800 4.800 0 0 1 9.200 1.300A3.400 3.400 0 0 1 17.500 20z'], ['agenda', 'Agenda', '#d0573f', 'M7 3h2v2h6V3h2v2h3v15H4V5h3zM6 10v8h12v-8z'],
 ];
 const svg = (d: string) => `<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${d}"/></svg>`;
-const teinte = (id: string) => `hsl(${[...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)} 38% 46%)`;
+export const teinte = (id: string) => `hsl(${[...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7)} 38% 46%)`;
 const DETTES: Record<string, string> = { superette: 'Supérette du Marché', boulangerie: 'La Mie Dorée', mode: 'Fil & Coton', restaurant: 'Le Tilleul' };
 /** Où le taxi te dépose, quand la rue la plus proche n'est pas le bon côté. */
 const DEPOSE: Record<string, [number, number]> = { maison: [7.2, 20.6], ecole: [127.6, 26], boulangerie: [96.5, 34.8], superette: [98, 34.8], mode: [91.5, 34.8], restaurant: [90, 34.8], consigne: [94, 31.4], parc: [4.5, 32.2], aeroport: [12.6, 20.7] };
@@ -37,7 +37,7 @@ export class Telephone {
   /** Appareil photo ouvert : la vue change. */ get vise() { return this.ouvert && this.ecran === 'photo'; }
   private npc(id: string) { return this.g.npcs.get(id) ?? null; }
   private nom(de: string) { return this.npc(de)?.p.name ?? de; }
-  private get nonLus() { return this.data.msgs.filter((m) => !m.lu).length; }
+  get nonLus() { return this.data.msgs.filter((m) => !m.lu).length; }
 
   // ---------- Ouvrir, fermer, choisir ----------
   bascule() { if (this.ouvert) this.ferme(); else this.ouvre(); }
@@ -45,6 +45,8 @@ export class Telephone {
   ferme() { if (!this.ouvert) return; if (this.vise) this.quittePhoto(); this.ouvert = false; this.g.input.fleches = true; this.appel = null; this.el.classList.remove('on'); this.g.sound.tone(900, 0.05, 0.03, 'sine', 600); this.range(); }
   private va(e: Ecran, arg = '') { this.pile.push([this.ecran, this.arg, this.sel]); this.ecran = e; this.arg = arg; this.sel = 0; this.cle = ''; if (e === 'photo') this.entrePhoto(); }
   private retour() { this.g.sound.tone(700, 0.03, 0.02); if (this.vise) this.quittePhoto(); this.appel = null; const k = this.pile.pop(); if (!k) { this.ferme(); return; } [this.ecran, this.arg, this.sel] = k; this.cle = ''; }
+  /** La flèche du haut (retour) et la barre du bas (accueil, puis ranger). */
+  navigue(k: string) { if (k === 'retour') { this.retour(); return; } if (this.ecran === 'accueil') { this.ferme(); return; } if (this.vise) this.quittePhoto(); this.appel = null; this.pile = []; this.ecran = 'accueil'; this.arg = ''; this.sel = 0; this.cle = ''; this.g.sound.tone(700, 0.03, 0.02); }
   /** Écran tactile : on touche une ligne ou une appli. */
   touche(i: number) { const l = this.L.filter((k) => k.fait)[i]; if (!l) return; this.sel = i; this.g.sound.tone(1100, 0.04, 0.03, 'sine', 1400); this.cle = ''; l.fait!(); }
   controls() {
@@ -74,9 +76,9 @@ export class Telephone {
   }
   private lu = '';
   private page() {
-    const g = this.g, [titre, L] = this.contenu(); this.L = L; const n = L.filter((l) => l.fait).length; this.sel = Math.min(this.sel, Math.max(0, n - 1)); const haut = `<div class="barre"><b>${g.clock.label}</b><span>${g.clock.dayName}</span></div>`;
-    const lu = this.ecran + this.arg, haut0 = lu === this.lu ? this.el.querySelector('.corps')?.scrollTop ?? 0 : 0; this.lu = lu;
-    const corps = this.ecran === 'accueil' ? `<div class="applis">${L.map((l) => `<div data-i class="appli">${l.h}</div>`).join('')}</div>` : `${titre ? `<h4>${esc(titre)}</h4>` : ''}<div class="corps ${this.ecran}">${L.map((l) => `<div ${l.fait ? 'data-i' : ''} class="${l.cls ?? 'li'}">${l.h}</div>`).join('')}</div>`; this.el.innerHTML = `<div class="ecran ${this.ecran}">${haut}${corps}</div><p class="aide">${[['Molette', ''], ['Clic', 'ouvrir'], ['Clic droit', 'retour']].map(([a, b]) => g.hud.touche(a) + b).join(' ')}</p>`;
+    const g = this.g, [titre, L] = this.contenu(); this.L = L; const n = L.filter((l) => l.fait).length; this.sel = Math.min(this.sel, Math.max(0, n - 1)); const haut = `<div class="barre"><b>${g.clock.label}</b><i class="ile"></i><span>${g.clock.dayName.slice(0, 3)}.<i class="pile"></i></span></div>`;
+    const lu = this.ecran + this.arg, neuf = lu !== this.lu, haut0 = lu === this.lu ? this.el.querySelector('.corps')?.scrollTop ?? 0 : 0; this.lu = lu;
+    const corps = this.ecran === 'accueil' ? `<div class="applis">${L.map((l) => `<div data-i class="appli">${l.h}</div>`).join('')}</div>` : `<div class="tete"><button data-nav="retour" aria-label="Retour">‹</button><h4>${esc(titre)}</h4></div><div class="corps ${this.ecran}">${L.map((l) => `<div ${l.fait ? 'data-i' : ''} class="${l.cls ?? 'li'}">${l.h}</div>`).join('')}</div>`; this.el.innerHTML = `<div class="ecran ${this.ecran}${neuf ? ' entre' : ''}">${haut}${corps}<button data-nav="barre" class="maison" aria-label="Accueil"><i></i></button></div><p class="aide">${[['Molette', ''], ['Clic', 'ouvrir'], ['Clic droit', 'retour']].map(([a, b]) => g.hud.touche(a) + b).join(' ')}</p>`;
     const f = this.el.querySelector('.corps.fil'); if (f) f.scrollTop = 1e6; if (haut0 && g.input.tactile) this.el.querySelector('.corps')!.scrollTop = haut0;
   }
   private rond(id: string, nom: string) { return `<i class="rond" style="background:${teinte(id)}">${esc(nom[0])}</i>`; }

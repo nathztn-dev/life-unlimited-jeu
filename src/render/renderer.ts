@@ -53,8 +53,8 @@ export class View {
     if (TACTILE && this.avantM) { const utile = m < this.avantM * 0.93; this.avantM = 0; if (!utile) { this.finesse = Math.min(1, this.finesse + 0.2); this.repos = 25; this.resize(); return; } } if (this.repos > 0) { this.repos--; return; } if (TACTILE && m > lente && this.finesse > 0.6) this.avantM = m; if (m > lente && this.finesse > 0.6) { this.plafond = Math.max(0.6, this.finesse - 0.1); this.finesse = Math.max(0.6, this.finesse - (m > lente * 1.47 ? 0.2 : 0.1)); this.calme = 0; this.resize(); }
     else if (m < vive) { if (++this.calme > (this.finesse < this.plafond ? 8 : 40) && this.finesse < 1) { this.finesse = Math.min(1, this.finesse + 0.1); this.calme = 0; this.resize(); } } else this.calme = 0;
   }
-  /** Téléphone, armoire ouverte : le personnage passe à gauche, à côté des vêtements. */ private cote = false;
-  decale(v: boolean) { if (v === this.cote) return; this.cote = v; if (v) this.camera.setViewOffset(innerWidth, innerHeight, innerWidth * 0.29, 0, innerWidth, innerHeight); else this.camera.clearViewOffset(); }
+  /** Téléphone, armoire ouverte : le personnage passe à gauche, à côté des vêtements. */ private cote = 0;
+  decale(v: number) { if (v === this.cote) return; this.cote = v; if (v) this.camera.setViewOffset(innerWidth, innerHeight, innerWidth * v, 0, innerWidth, innerHeight); else this.camera.clearViewOffset(); }
   resize() {
     const w = innerWidth, h = innerHeight;
     // Téléphone : écran petit mais très fin, on dessine plus serré qu'en taille d'ordinateur

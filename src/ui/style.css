@@ -131,3 +131,46 @@ nav button { position: relative; padding: 5px 0; border-radius: 3px; background:
 .fill.low { background: #f2983a; } .need.zero .lbl { color: #ff6a5a; font-weight: 700; } .need.zero .bar { background: #c0392b; } .needs .need { pointer-events: auto; cursor: pointer; }
 .fatigue { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s; z-index: 1; background: radial-gradient(ellipse at center, transparent 35%, #000 100%); }
 .aide-besoin { position: fixed; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(320px, 80vw); padding: 12px 16px; border-radius: 12px; background: rgba(14, 18, 20, 0.94); color: #f3f1ea; font-size: 14px; line-height: 1.4; } .aide-besoin[hidden] { display: none; } .aide-besoin p { margin: 6px 0 10px; } .aide-besoin button { margin-right: 8px; padding: 8px 16px; border-radius: 8px; background: rgba(255, 255, 255, 0.14); color: inherit; } .aide-besoin button:first-of-type { background: var(--accent); color: #1a110a; }
+
+/* ---------- Discussion et téléphone : façon iPhone en mode sombre ---------- */
+.chat, .ecran { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; text-shadow: none; }
+.chat { width: min(420px, 46vw); max-height: min(520px, 72vh); gap: 0; padding: 0; overflow: hidden; border-radius: 22px; background: rgba(12, 12, 14, 0.92); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 18px 50px rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); animation: monte 0.25s cubic-bezier(0.2, 0.8, 0.25, 1); }
+@keyframes monte { from { opacity: 0; translate: 0 18px; } }
+.chat header { flex: none; display: flex; align-items: center; gap: 9px; padding: 8px 10px; background: rgba(38, 38, 42, 0.85); border-bottom: 1px solid rgba(255, 255, 255, 0.08); color: #fff; }
+.chat header span { flex: 1; min-width: 0; line-height: 1.2; } .chat header b { display: block; font-size: 14px; font-weight: 600; } .chat header small { font-size: 11px; color: #8e8e93; text-shadow: none; }
+.chat header .rond { flex: none; width: 32px; height: 32px; font-size: 14px; font-style: normal; color: #fff; }
+.chat button { flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; color: #fff; font: inherit; cursor: pointer; padding: 0; }
+.chat .x { width: 28px; height: 28px; font-size: 13px; background: rgba(255, 255, 255, 0.14); }
+.chat .fil { flex: 1; min-height: 0; max-height: none; overflow: hidden auto; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; scrollbar-width: none; touch-action: pan-y; }
+.chat .fil > :first-child { margin-top: auto; }
+.chat .fil p { flex: none; margin: 0; align-self: flex-start; max-width: 84%; width: fit-content; padding: 7px 12px; border-radius: 18px 18px 18px 5px; background: #2c2c2e; color: #fff; font-size: 14px; line-height: 1.3; animation: monte 0.2s; }
+.chat .fil p b { display: none; } .chat .fil p.moi { align-self: flex-end; margin-left: 0; border-radius: 18px 18px 5px 18px; background: #0a84ff; }
+.chat .fil p.avert { align-self: center; max-width: 100%; padding: 2px 6px; background: none; color: #8e8e93; font-size: 10.5px; text-align: center; }
+.chat .fil p.ecrit { display: flex; gap: 4px; padding: 12px 13px; } .chat .ecrit i { width: 7px; height: 7px; border-radius: 50%; background: #9a9aa0; animation: point 1.1s infinite; } .chat .ecrit i:nth-child(2) { animation-delay: 0.18s; } .chat .ecrit i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes point { 30% { translate: 0 -4px; background: #fff; } }
+.chat .saisie { flex: none; display: flex; align-items: center; gap: 7px; padding: 7px 9px; }
+.chat input { flex: 1; min-width: 0; padding: 8px 14px; border-radius: 20px; border: 1px solid #3a3a3c; background: #1c1c1e; }
+.chat .envoi { width: 34px; height: 34px; background: #0a84ff; font-size: 19px; font-weight: 700; }
+.chat .aide { flex: none; padding: 0 0 7px; color: #8e8e93; text-shadow: none; }
+.hud:has(.chat) .bubble { display: none; }
+.tactile .chat { left: auto; right: var(--d); top: calc(var(--vt, 0px) + 6px); bottom: auto; transform: none; width: min(300px, 44vw); height: calc(var(--vh, 100dvh) - 12px); max-height: none; z-index: 6; }
+.tactile .chat .fil { max-height: none; justify-content: flex-start; } .tactile .chat .fil p { font-size: 13px; padding: 6px 11px; } .tactile .chat input { padding: 7px 12px; } .tactile .chat .aide { display: none; }
+.tactile .chat header { padding: 5px 8px; } .tactile .chat header .rond { width: 28px; height: 28px; } .tactile .chat .saisie { padding: 5px 7px; }
+.tactile:has(.chat) .doigts .d-haut { display: none; } .tactile .hud:has(.chat) :is(.but, .notifs, .time, .place, .toasts) { display: none; } .tactile .hud:has(.chat) :is(.radar, .needs) { display: grid; } .tactile .hud:has(.chat) .radar { display: block; }
+
+/* Le téléphone */
+.ecran { border: 4px solid #1b1b1d; border-radius: 38px; padding: 7px 11px 4px; background: #000; color: #fff; box-shadow: 0 0 0 1.5px #6e6e73, 0 18px 44px rgba(0, 0, 0, 0.6); }
+.ecran.accueil { background: radial-gradient(120% 70% at 15% 10%, #3b2d6b 0%, transparent 60%), radial-gradient(110% 80% at 90% 85%, #0e5a6e 0%, transparent 65%), #07070d; }
+.barre { align-items: center; padding: 0 8px 6px; font-weight: 600; } .barre .ile { width: 62px; height: 18px; border-radius: 10px; background: #000; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07); }
+.barre span { display: flex; align-items: center; gap: 5px; } .barre .pile { width: 20px; height: 10px; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.55); box-shadow: inset 0 0 0 1px #000; background: #fff; }
+.tete { flex: none; display: flex; align-items: center; gap: 2px; min-height: 34px; } .tete button { flex: none; width: 30px; height: 32px; border: 0; background: none; padding: 0; color: #0a84ff; font-size: 32px; line-height: 28px; cursor: pointer; } .tete h4 { padding: 0; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.maison { flex: none; border: 0; background: none; padding: 7px 0 3px; margin-top: auto; cursor: pointer; } .maison i { display: block; width: 100px; height: 5px; margin: 0 auto; border-radius: 3px; background: rgba(255, 255, 255, 0.85); }
+.appli i { width: 50px; height: 50px; border-radius: 14px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 -14px 20px rgba(0, 0, 0, 0.22), 0 4px 10px rgba(0, 0, 0, 0.35); } .appli { font-size: 11.5px; } .appli u { background: #ff453a; }
+.ecran.entre .applis, .ecran.entre .corps { animation: ouvre 0.22s cubic-bezier(0.2, 0.8, 0.25, 1); } @keyframes ouvre { from { opacity: 0; scale: 0.92; } }
+.corps .li { background: #1c1c1e; border-radius: 13px; } .li small, .li em, .vide, .inter, .fiche small, .bulle em { color: #98989f; } .li strong, .prev em, .neuf small { color: #fff; } .li .plus, .neuf em { color: #30d158; }
+.corps .sel { background: #3a3a3c; } .bulle { background: #2c2c2e; border-radius: 18px 18px 18px 5px; } .bouton { background: #1c1c1e; color: #0a84ff; border-radius: 13px; } .corps .bouton.sel { background: #0a84ff; color: #fff; } .corps .rouge { color: #ff453a; } .corps .rouge.sel { background: #ff453a; color: #fff; }
+.solde { background: linear-gradient(135deg, #1f8a80, #14504c); border-radius: 18px; } .solde small { color: #cfeeea; } .ecran.meteo { background: linear-gradient(#1b3a63, #000 70%); }
+.tactile .ecran { height: min(430px, calc(100dvh - 16px)); }
+@media (max-height: 360px) { .tactile .appli i { width: 42px; height: 42px; } .tactile .appli svg { width: 25px; } .tactile .applis { gap: 6px; margin-top: 8px; } .tactile .appli { padding: 2px 0; gap: 3px; } }
+.d-haut button[data-t="tel"] { position: relative; } .d-haut button[data-t="tel"].neuf::after { content: ''; position: absolute; top: 4px; right: 4px; width: 11px; height: 11px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6); }
+.tactile .corps .li.sel { background: #1c1c1e; } .tactile .corps .bouton.sel { background: #1c1c1e; color: #0a84ff; }

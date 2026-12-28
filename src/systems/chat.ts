@@ -8,6 +8,7 @@ import type { Game } from '../game';
 import { NOMS } from './meteo';
 import { Demandes } from './demandes';
 import { Ia } from './ia';
+import { teinte } from './telephone';
 
 const JEUNES_ELEVES = ['adam', 'chloe', 'fig1', 'fig2', 'fig3', 'fig4', 'fig5', 'theo', 'sofia'];
 const LIEUX: [RegExp, string, string][] = [
@@ -26,7 +27,7 @@ const DU_JEU: Intent[] = ['partir', 'suivre', 'attendre', 'mener', 'ou_qui', 'li
 
 export class Chat {
   readonly ia: Ia; /** La réponse trouvée peut être remplacée par celle de l'IA. */ private libre = false; private tour = 0; readonly demandes: Demandes; ouvert: Npc | null = null; private el: HTMLElement | null = null; private champ!: HTMLInputElement; private fil!: HTMLElement;
-  private dernier = new Map<string, number>(); private insultes = new Map<string, { n: number; t: number }>(); private rien = 0;
+  private dernier = new Map<string, number>(); private insultes = new Map<string, { n: number; t: number }>(); private rien = 0; /** Ce qui s'est déjà dit, par personne (le temps d'une partie ouverte). */ private passe = new Map<string, [string, string, boolean][]>();
   constructor(private g: Game) { this.demandes = new Demandes(g); this.ia = new Ia(g); }
 
   /** L'habitant à qui l'on peut écrire : le plus proche, visible et réveillé. */
@@ -37,9 +38,14 @@ export class Chat {
 
   ouvre(n: Npc) {
     this.ferme(); this.ouvert = n; const g = this.g; g.input.down.clear();
-    const d = document.createElement('div'); d.className = 'chat'; d.innerHTML = '<div class="fil"></div><input type="text" maxlength="120" autocomplete="off" spellcheck="false"><small>Entrée : envoyer · Échap ou Entrée à vide : fermer' + (this.ia.url ? '<br>Une IA répond : n’écris pas de vraies infos personnelles.' : '') + '</small>'; g.hud.root.append(d); this.el = d;
-    this.fil = d.querySelector('.fil')!; this.champ = d.querySelector('input')!; this.champ.placeholder = `Écris à ${n.mem.talks ? n.p.name : 'cette personne'}…`;
-    this.champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { this.ferme(); return; } if (e.key !== 'Enter') return; e.preventDefault(); const t = this.champ.value.trim(); if (!t) { this.ferme(); return; } this.champ.value = ''; this.envoie(t); });
+    const d = document.createElement('div'); d.className = 'chat'; d.innerHTML = '<header><i class="rond"></i><span><b></b><small></small></span><button class="x" aria-label="Fermer">✕</button></header><div class="fil"></div><div class="saisie"><input type="text" maxlength="120" autocomplete="off" spellcheck="false" enterkeyhint="send"><button class="envoi" aria-label="Envoyer">↑</button></div><small class="aide">Entrée : envoyer · Échap : fermer</small>'; g.hud.root.append(d); this.el = d;
+    this.fil = d.querySelector('.fil')!; this.champ = d.querySelector('input')!; this.entete(n);
+    if (this.ia.url) { const a = document.createElement('p'); a.className = 'avert'; a.textContent = 'Une IA répond : n’écris pas de vraies infos personnelles.'; this.fil.append(a); }
+    for (const [qui, t, moi] of this.passe.get(n.p.id) ?? []) this.bulle(qui, t, moi);
+    const envoyer = () => { const t = this.champ.value.trim(); if (!t) return false; this.champ.value = ''; this.envoie(t); return true; };
+    for (const b of d.querySelectorAll('button')) b.addEventListener('pointerdown', (e) => e.preventDefault()); // le clavier reste ouvert
+    d.querySelector<HTMLElement>('.x')!.onclick = () => this.ferme(); d.querySelector<HTMLElement>('.envoi')!.onclick = envoyer;
+    this.champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { this.ferme(); return; } if (e.key !== 'Enter') return; e.preventDefault(); if (!envoyer()) this.ferme(); });
     this.champ.addEventListener('keyup', (e) => e.stopPropagation()); this.tient(n, 8); this.champ.focus(); setTimeout(() => this.champ.focus(), 30);
   }
   ferme() { if (!this.ouvert) return; this.ouvert = null; this.el?.remove(); this.el = null; this.g.input.down.clear(); }
@@ -52,17 +58,23 @@ export class Chat {
     this.tient(n, 1); if (G.input.hit('Mouse0')) this.champ.focus(); if (G.input.hitRaw('Escape')) this.ferme();
   }
 
-  private ligne(qui: string, t: string, moi = false) { const l = document.createElement('p'); if (moi) l.className = 'moi'; const b = document.createElement('b'); b.textContent = qui + ' '; l.append(b, t); this.fil.append(l); while (this.fil.children.length > 6) this.fil.firstChild!.remove(); return l; }
+  /** En haut de la fenêtre : à qui l'on écrit. Tant qu'on ne s'est jamais parlé, pas de nom. */
+  private entete(n: Npc) {
+    const d = this.el!, connu = !!n.mem.talks, r = d.querySelector<HTMLElement>('header .rond')!; r.textContent = connu ? n.p.name[0] : '?'; r.style.background = connu ? teinte(n.p.id) : '#55585e';
+    d.querySelector('header b')!.textContent = connu ? n.p.name : 'Nouvelle rencontre'; d.querySelector('header small')!.textContent = 'Juste à côté de toi'; this.champ.placeholder = `Écris à ${connu ? n.p.name : 'cette personne'}…`;
+  }
+  private bulle(qui: string, t: string, moi = false) { const l = document.createElement('p'); if (moi) l.className = 'moi'; const b = document.createElement('b'); b.textContent = qui + ' '; l.append(b, t); this.fil.append(l); while (this.fil.children.length > 30) this.fil.firstChild!.remove(); this.fil.scrollTop = 1e6; return l; }
+  private ligne(qui: string, t: string, moi = false) { const id = this.ouvert!.p.id, P = this.passe.get(id) ?? []; P.push([qui, t, moi]); if (P.length > 16) P.shift(); this.passe.set(id, P); return this.bulle(qui, t, moi); }
 
   envoie(texte: string) {
     const n = this.ouvert; if (!n) return; this.ligne('Toi', texte, true); this.g.player.char.visage.parle = 0.4 + texte.length * 0.05;
     this.libre = false; const L = this.reponse(n, texte), tour = ++this.tour;
     if (!this.libre || !this.ia.active) { this.repond(n, texte, L); }
     else {
-      const att = this.ligne(n.p.name, '…'); this.tient(n, 13);
+      const att = this.bulle(n.p.name, ''); att.className = 'ecrit'; att.innerHTML = '<i></i><i></i><i></i>'; this.tient(n, 13);
       void this.ia.demande(n, texte).then((R) => { att.remove(); if (n.hidden || n.pos.distanceTo(this.g.player.pos) > 6) return; this.repond(n, texte, R ?? L, tour !== this.tour); });
     }
-    const g = this.g, m = n.mem; if (g.clock.minutes - m.lastTalk > 45 && !m.stole.length && m.relation > -25) { m.lastTalk = g.clock.minutes; n.feel(4); g.needs.add('social', 12); } m.talks++;
+    const g = this.g, m = n.mem; queueMicrotask(() => { if (this.ouvert === n) this.entete(n); }); if (g.clock.minutes - m.lastTalk > 45 && !m.stole.length && m.relation > -25) { m.lastTalk = g.clock.minutes; n.feel(4); g.needs.add('social', 12); } m.talks++;
   }
 
   /** Il parle (bulle et fil). `tard` : tu as déjà écrit autre chose, on n'écrit que dans le fil. */

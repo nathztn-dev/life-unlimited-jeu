@@ -87,9 +87,9 @@ export class Tactile {
   // ---------- À chaque image, avant le jeu ----------
   lit() {
     if (!this.on) return; const g = this.g, X = g.contexte, H = g.hud, C = !!g.chat.ouvert, film = H.root.classList.contains('film'), vu = g.mode === 'play' && !film; if (X !== this.X) { this.X = X; this.base.classList.toggle('volant', VOLANT.includes(X)); for (const D of this.doigts.values()) if (D.role === 'stick') this.pousse(D); }
-    if (vu !== this.el.classList.contains('on')) { this.el.classList.toggle('on', vu); if (!vu) this.lacheTout(); } if (C !== !!this.chat) this.ecriture(C); if (!vu) return;
+    if (vu !== this.el.classList.contains('on')) { this.el.classList.toggle('on', vu); if (!vu) this.lacheTout(); } if (C !== !!this.chat) this.ecriture(C); if (C) this.cadre(); if (!vu) return;
     const montre = (k: string, v: boolean) => { const b = this.B[k]; if (b.hidden === v) { b.hidden = !v; if (!v) for (const D of this.doigts.values()) if (D.b === b && D.code) { g.input.relache(D.code); D.code = undefined; } } }, V = VOLANT.includes(X), tel = g.tel.ouvert, devant = DEVANT.includes(X); document.body.classList.toggle('d-tel', tel && !g.tel.vise); this.el.classList.toggle('d-devant', devant || X === 'prise' || C);
-    const agit = !C && !tel && (X === 'pied' || X === 'porte' || X === 'assis' || X === 'peche'); this.el.classList.toggle('d-pied', agit); montre('agir', agit); montre('saut', !C && !tel && (X === 'pied' || X === 'porte')); montre('gaz', V); montre('frein', V); montre('tel', !C && !devant && !tel); montre('vue', !C && !devant && !tel); montre('carte', !C && !devant && !tel); this.boutons(C, tel);
+    const agit = !C && !tel && (X === 'pied' || X === 'porte' || X === 'assis' || X === 'peche'); this.el.classList.toggle('d-pied', agit); montre('agir', agit); montre('saut', !C && !tel && (X === 'pied' || X === 'porte')); montre('gaz', V); montre('frein', V); this.B.tel.classList.toggle('neuf', g.tel.nonLus > 0); montre('tel', !C && !devant && !tel); montre('vue', !C && !devant && !tel); montre('carte', !C && !devant && !tel); this.boutons(C, tel);
     for (const [id, D] of this.doigts) if (D.role === 'regard' && devant && !D.loin && !D.tient && !this.vers && performance.now() - D.t > 230) { D.t = 1e12; this.vers = { p: this.point(D.x, D.y), n: 0, k: 0.5, avant: 1e9, x: 0, y: 0, tenir: id }; }
     this.glisse();
   }
@@ -99,7 +99,8 @@ export class Tactile {
     if (!chat) {
       if (but && !g.focus && !g.player.ride && !(g.player.held && but.id.startsWith('objet-'))) { const t = but.label(); if (t) met('Mouse0', t, but.on?.heavy ? 'maintiens : soulever' : ''); } else if (g.hud.vise && !g.focus && !g.player.held && !g.player.ride && !tel && !g.house.bath.on) met('Mouse0', 'Soulever');
       for (const [k, t] of g.hud.liste) { if (k === 'Molette') { met('+', '+'); met('-', '−'); } else if (k.startsWith('Clic sur ')) aide.push(`Touche ${k.slice(9)} : ${t.toLowerCase()}`); else if (k === 'Z Q S D' || !k) { if (!k) aide.push(t); } else met(CODES[k] ?? 'Key' + k, t); }
-      if (tel) { if (!g.tel.vise) met('Backspace', 'Retour'); met('KeyT', 'Ranger le téléphone'); }
+      // Le téléphone ouvert a sa barre en bas et sa flèche retour : des boutons à côté seulement pour l'appareil photo
+      if (tel) { if (g.tel.vise) met('KeyT', 'Ranger le téléphone'); else { L.delete('KeyT'); L.delete('Backspace'); } }
     }
     // Le gros bouton à la main : toujours au même endroit, il fait ce que vise le point au centre
     if (this.el.classList.contains('d-pied')) { const a = this.B.agir, c = ['Mouse0', 'KeyE', 'Enter'].find((k) => L.has(k)), [t, m] = (c && L.get(c)) || ['', '']; if (c) L.delete(c); const tient = [...this.doigts.values()].some((D) => D.b === a); if (!tient) { if (c) a.dataset.c = c; else delete a.dataset.c; } const cle = t + '|' + m; if (a.dataset.v !== cle) { a.dataset.v = cle; const s = a.querySelector('span')!; s.textContent = t; if (m) { const k = document.createElement('small'); k.textContent = m; s.append(k); } } a.classList.toggle('vide', !c); }
@@ -109,16 +110,15 @@ export class Tactile {
   }
 
   // ---------- Écrire, téléphone, grande carte ----------
-  /** La zone de saisie passe en haut (le clavier prend le bas), avec Envoyer et Fermer. */
-  private ecriture(v: boolean) {
-    if (!v) { this.chat = null; scrollTo(0, 0); return; } const c = document.querySelector<HTMLElement>('.chat'); if (!c) return; this.chat = c; const i = c.querySelector('input')!; i.enterKeyHint = 'send'; { const s = c.querySelector('small'), a = s?.querySelector('br'); /* l'aide du clavier ne sert pas ici */ if (a) while (s!.firstChild !== a.nextSibling) s!.firstChild!.remove(); else s?.remove(); } const L = document.createElement('div'); L.className = 'd-ligne'; i.before(L);
-    const bouton = (t: string, f: () => void) => { const b = document.createElement('button'); b.textContent = t; b.addEventListener('pointerdown', (e) => e.preventDefault()); b.onclick = f; return b; }, tape = (key: string) => i.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })); const actif = document.activeElement === i; L.append(i, bouton('Envoyer', () => { if (i.value.trim()) tape('Enter'); }), bouton('Fermer', () => tape('Escape'))); if (actif) i.focus();
-  }
+  /** La fenêtre de discussion prend la hauteur laissée par le clavier. */
+  private ecriture(v: boolean) { if (!v) { this.chat = null; scrollTo(0, 0); return; } this.chat = document.querySelector<HTMLElement>('.chat'); }
+  private cadre() { const c = this.chat, v = visualViewport; if (!c || !v) return; const t = `${Math.round(v.height)}px`, o = `${Math.round(v.offsetTop)}px`; if (c.style.getPropertyValue('--vh') !== t) { c.style.setProperty('--vh', t); const f = c.querySelector('.fil')!; f.scrollTop = 1e6; } if (c.style.getPropertyValue('--vt') !== o) c.style.setProperty('--vt', o); }
+
   private telephone() {
     let y0 = 0, s0 = 0, loin = false, id = -1; const T = () => document.querySelector<HTMLElement>('.tel')!, corps = () => T().querySelector<HTMLElement>('.corps');
     addEventListener('pointerdown', (e) => { if (!this.g.tel?.ouvert || !(e.target as HTMLElement).closest?.('.tel')) return; id = e.pointerId; y0 = e.clientY; s0 = corps()?.scrollTop ?? 0; loin = false; });
     addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; if (Math.abs(e.clientY - y0) > 8) loin = true; const c = corps(); if (loin && c) c.scrollTop = s0 + y0 - e.clientY; });
-    addEventListener('pointerup', (e) => { if (e.pointerId !== id) return; id = -1; if (loin || !this.g.tel.ouvert) return; const l = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-i]'); if (l) this.g.tel.touche([...T().querySelectorAll('[data-i]')].indexOf(l)); }); addEventListener('pointercancel', () => (id = -1));
+    addEventListener('pointerup', (e) => { if (e.pointerId !== id) return; id = -1; if (loin || !this.g.tel.ouvert) return; const el = document.elementFromPoint(e.clientX, e.clientY), nav = el?.closest<HTMLElement>('[data-nav]'); if (nav) { this.g.tel.navigue(nav.dataset.nav!); return; } const l = el?.closest('[data-i]'); if (l) this.g.tel.touche([...T().querySelectorAll('[data-i]')].indexOf(l)); }); addEventListener('pointercancel', () => (id = -1));
   }
   /** Grande carte : un doigt pour la déplacer, deux pour zoomer, un appui pour choisir. */
   private grandeCarte() {

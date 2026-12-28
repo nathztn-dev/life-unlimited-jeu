@@ -27,7 +27,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.20.1 | iPhone : maison toute noire corrigée, rendu allégé | remplacée par la 1.21.0 |
 | 1.21.0 | iPhone : images en nombres (objets argentés), bouton d'action à la main, menus et messages compacts | remplacée par la 1.22.0 |
 | 1.22.0 | 4 appartements du 2e étage ouverts, 10 nouveaux habitants à phrases préparées | remplacée par la 1.23.0 |
-| 1.23.0 | les besoins comptent vraiment (`src/systems/besoins.ts`) : gênes sous 30, crises à 0, recharges faciles chez soi | **en ligne** (`main`) depuis le 28 décembre 2026 |
+| 1.23.0 | les besoins comptent vraiment (`src/systems/besoins.ts`) : gênes sous 30, crises à 0, recharges faciles chez soi | remplacée par la 1.24.0 |
+| 1.24.0 | discussion et téléphone façon iPhone sombre (affichage seulement, réponses et IA inchangées) | **en ligne** (`main`) depuis le 28 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 

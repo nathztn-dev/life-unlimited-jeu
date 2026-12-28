@@ -9,14 +9,14 @@ const AIR: Record<Humeur, [number, number, number, number, number]> = { neutre: 
 /** Centre (x du côté gauche, y), étendue, déplacement (x vers l'extérieur, y, z), dans le repère de la tête. */
 type Bosse = [x: number, y: number, rx: number, ry: number, dx: number, dy: number, dz: number];
 const FORMES = (c: number): Bosse[][] => [
-  [[c, 0.796, 0.013, 0.012, 0.0065, 0.0085, -0.002], [0.044, 0.83, 0.017, 0.015, 0.002, 0.005, 0.005], [0, 0.79, 0.014, 0.01, 0, -0.0012, -0.001]],
-  [[c, 0.795, 0.012, 0.012, 0.001, -0.0065, 0], [0.017, 0.893, 0.013, 0.012, -0.001, 0.0065, 0], [0.055, 0.893, 0.014, 0.012, 0, -0.003, 0]],
+  [[c + 0.002, 0.798, 0.0165, 0.015, 0.0066, 0.0088, -0.0026], [0.044, 0.83, 0.018, 0.017, 0.002, 0.0055, 0.005], [0, 0.793, 0.0125, 0.012, 0, -0.0008, -0.001], [0.02, 0.893, 0.016, 0.012, 0, 0.0028, 0]],
+  [[c, 0.795, 0.014, 0.013, 0.0005, -0.0042, 0], [0.017, 0.893, 0.013, 0.012, -0.001, 0.0065, 0], [0.055, 0.893, 0.014, 0.012, 0, -0.003, 0]],
   [[0.018, 0.893, 0.016, 0.012, -0.003, -0.0065, 0.001], [c, 0.796, 0.012, 0.01, -0.001, -0.002, 0]],
   [[c, 0.796, 0.012, 0.012, -0.0085, 0, 0.003], [0, 0.796, 0.02, 0.013, 0, 0, 0.007]],
 ];
 /** Ajoute les formes au visage, une seule fois par modèle. */
 function formes(m: THREE.SkinnedMesh, homme: boolean) {
-  const g = m.geometry, M = g.morphAttributes.position!; if (g.userData.visage) return; g.userData.visage = true; sculpte(g, homme); const p = g.attributes.position, n = p.count, v = new THREE.Vector3(), F = FORMES(homme ? 0.031 : 0.027);
+  const g = m.geometry, M = g.morphAttributes.position!; if (g.userData.visage) return; g.userData.visage = true; sculpte(g, homme); const p = g.attributes.position, n = p.count, v = new THREE.Vector3(), F = FORMES(homme ? 0.031 : 0.0255);
   const A = [...F, null].map((f) => {
     const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) {
       v.fromBufferAttribute(p, i); const av = THREE.MathUtils.smoothstep(v.z, 0.02, 0.06); if (!av || v.y < 0.74) continue; const s = Math.sign(v.x), x = Math.abs(v.x);

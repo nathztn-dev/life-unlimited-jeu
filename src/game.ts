@@ -38,6 +38,7 @@ import { Mission } from './systems/mission';
 import { Rencontre } from './systems/rencontre';
 import { Couple } from './systems/couple';
 import { Destins } from './systems/destins';
+import { Figurants } from './systems/figurants';
 import { Braquage } from './systems/braquage';
 import { Evenements } from './systems/evenements';
 import { Parole } from './entities/parole';
@@ -63,7 +64,7 @@ export class Game {
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
   readonly chat: Chat = new Chat(this); meteo = new Meteo(); private pluie!: Pluie; private eclair = 8; /** Pluie qui tombe en ce moment, de 0 à 1. */ mouille = 0;
   school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
-  /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; evenements!: Evenements; braquage!: Braquage; mission!: Mission; rencontre = new Rencontre(this); couple = new Couple(this); destins = new Destins(this); parole = new Parole(this); finesses = new Finesses(); private tri!: Tri;
+  /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; evenements!: Evenements; braquage!: Braquage; mission!: Mission; rencontre = new Rencontre(this); couple = new Couple(this); figurants!: Figurants; destins = new Destins(this); parole = new Parole(this); finesses = new Finesses(); private tri!: Tri;
   /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
   needs = new Needs((t) => this.hud.toast(t));
   look: Look = { avatar: AVATARS[0], top: null, bottom: null, height: 1 };
@@ -94,7 +95,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
+    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -215,7 +216,7 @@ export class Game {
     this.frame++; const live = this.mode === 'play' || force, p = this.player;
     if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, { ...(p.running ? { energie: 3 } : {}), ...(this.loin ? { faim: 0, vessie: 0, hygiene: 0 } : {}) }); this.restock(); if (this.loin) { this.school.conge(); if (this.ile.on) this.hud.money('', false); } else { this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.agenda.update(dt); } this.controls(); }
     if (this.mode === 'title') { this.yaw += dt; }
-    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin; if (ville) { this.cars.update(dt); this.trafic.update(dt); this.police.update(dt); this.evenements.update(dt); this.braquage.update(dt); } else if (live && this.ile.on) this.ile.engins?.update(dt); p.update(dt); if (ville) { this.jobs.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } if (this.calme(dt)) this.things.update(dt, p.pos); if (live) { this.mission.update(dt); this.rencontre.update(dt); this.couple.update(dt); this.destins.update(dt); } }
+    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin; if (ville) { this.cars.update(dt); this.figurants.update(dt); this.trafic.update(dt); this.police.update(dt); this.evenements.update(dt); this.braquage.update(dt); } else if (live && this.ile.on) this.ile.engins?.update(dt); p.update(dt); if (ville) { this.jobs.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } if (this.calme(dt)) this.things.update(dt, p.pos); if (live) { this.mission.update(dt); this.rencontre.update(dt); this.couple.update(dt); this.destins.update(dt); } }
     p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, this.house.bath.on ? 0.09 : p.pos.y);
     if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
     if (this.tri && !this.loin) { this.tri.update(dt, this.view.camera, !this.room); this.finesses.update(this.view.camera.position); }
@@ -277,7 +278,7 @@ export class Game {
   /** Taille (en mètres) de la zone à viser autour de chaque chose. */
   private aimSize(t: Interactable) {
     const id = t.id; if (id.startsWith('objet-')) return Math.max(0.09, this.things.items.find((i) => 'objet-' + i.id === id)?.radius ?? 0.1);
-    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'cannes' || id === 'cuisine-hotel') return 0.55; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-') || id.startsWith('engin-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
+    if (/^(lampe-|robinet-|chasse)/.test(id)) return 0.1; if (id.startsWith('rideau')) return 0.25; if (/^(lit|armoire)/.test(id)) return 0.8; if (id === 'rayon') return 0.12; if (/^caisse-/.test(id)) return 0.3; if (id !== 'vol-bagage' && /^(porte-|palier-|frigo|toquer-|npc-|voisin-bonjour-|tv|douche|banc|limite|navette-|vol-|assise-serviette|assise-echelle|assise-bord)/.test(id)) return 0.5; if (id === 'vol-bagage') return 0.42; if (id === 'cannes' || id === 'cuisine-hotel') return 0.55; if (id === 'coffre') return 0.7; if (/^(plan-travail|four-pain|paniers-pain|poste-caisse|tablier-)/.test(id)) return 0.35; if (id.startsWith('livrer-')) return 0.6; if (id.startsWith('voiture-') || id.startsWith('engin-')) return 0.75; if (id.startsWith('assise-') || id.startsWith('toilettes')) return 0.35;
     return 0.22;
   }
 

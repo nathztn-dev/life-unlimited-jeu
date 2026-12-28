@@ -8,7 +8,7 @@ import { chair, doux } from './chair';
 import { Visage } from './visage';
 import { TETE } from './sculpte';
 
-export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; /** Pantalon coupé en short (vacanciers). */ court?: boolean; robe?: string | null; /** Vêtements choisis (personnages principaux) ; rien = tenue d'origine. */ tenue?: Tenue | null };
+export type Look = { avatar: string; top: string | null; bottom: string | null; height: number; /** Pantalon coupé en short (vacanciers). */ court?: boolean; robe?: string | null; /** Blouse de travail : la forme du peignoir, par-dessus les habits. */ blouse?: string | null; /** Vêtements choisis (personnages principaux) ; rien = tenue d'origine. */ tenue?: Tenue | null };
 /** Personnages faits d'après les planches de référence : leur texture contient un masque des vêtements (haut = 1, bas = 0,5). */
 const OWN = /_Perso$/;
 /** Cheveux : même éclairage des deux côtés, sinon l'envers des mèches devient noir. */
@@ -63,9 +63,9 @@ export class Character {
     const same = this.look?.avatar === look.avatar; this.look = { ...look };
     if (!same) this.build();
     this.body.scale.setScalar(look.height);
-    const top = look.robe ?? look.top, bottom = look.robe ?? look.bottom;
+    const gown = look.robe ?? look.blouse, top = look.robe ?? look.top, bottom = look.robe ?? look.bottom;
     this.uOn.value.set(top ? 1 : 0, bottom ? 1 : 0); if (top) this.uTop.value.set(top); if (bottom) this.uBot.value.set(bottom);
-    this.uFlat.value = look.robe ? 0.8 : 0; this.uPuff.value = look.robe && !OWN.test(look.avatar) ? 0.016 : 0; if (this.gown) { this.gown.visible = !!look.robe; if (look.robe) (this.gown.material as THREE.MeshStandardMaterial).color.set(look.robe); } this.uRobe.value = look.robe ? 1 : 0; this.wear(); this.refresh();
+    this.uFlat.value = look.robe ? 0.8 : 0; this.uPuff.value = look.robe && !OWN.test(look.avatar) ? 0.016 : 0; if (this.gown) { this.gown.visible = !!gown; if (gown) (this.gown.material as THREE.MeshStandardMaterial).color.set(gown); } this.uRobe.value = look.robe ? 1 : 0; this.wear(); this.refresh();
   }
 
   /** Enfile la tenue choisie : pièces chargées à la demande, attachées au squelette, corps caché dessous. */
@@ -248,7 +248,7 @@ export class Character {
   }
 
   /** Première personne : on ne dessine que les mains et les avant-bras. */
-  armsOnly(on: boolean) { this.arms = on; this.uArms.value = on ? 1 : 0; this.uFoam.value.set(0, 0); this.body.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.castShadow = !on && !(m.material as THREE.Material).transparent; m.visible = m.geometry.getAttribute('aArm') ? true : m === this.gown ? !!this.look.robe && !on : !on; }); this.refresh(); }
+  armsOnly(on: boolean) { this.arms = on; this.uArms.value = on ? 1 : 0; this.uFoam.value.set(0, 0); this.body.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isSkinnedMesh) return; m.castShadow = !on && !(m.material as THREE.Material).transparent; m.visible = m.geometry.getAttribute('aArm') ? true : m === this.gown ? !!(this.look.robe ?? this.look.blouse) && !on : !on; }); this.refresh(); }
   /** Regard vers le sol : les avant-bras s'effacent (0 à 1). */
   armsFade(k: number) { this.uArms.value = 1 + k; }
   /** Mousse sur les bras (0 à 1). */

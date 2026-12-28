@@ -83,6 +83,11 @@ export class Sound {
   /** Sirène à deux tons : vol = 0 à 1, cote = -1 à 1. */
   sirene(vol: number, cote: number) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime; if (!this.pinpon) { if (!vol) return; const g = c.createGain(), p = c.createStereoPanner(), f = c.createBiquadFilter(), o = c.createOscillator(), o2 = c.createOscillator(); f.type = 'lowpass'; f.frequency.value = 1500; o.type = 'square'; o2.type = 'triangle'; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g).connect(p).connect(this.master); o.start(); o2.start(); this.pinpon = { o, o2, g, p }; } const s = this.pinpon, k = Math.floor(t / 0.55) % 2; if (k !== this.ton) { this.ton = k; const hz = k ? 435 : 580; s.o.frequency.setTargetAtTime(hz, t, 0.008); s.o2.frequency.setTargetAtTime(hz * 1.004, t, 0.008); } s.g.gain.setTargetAtTime(vol * 0.075, t, 0.12); s.p.pan.setTargetAtTime(cote, t, 0.1); }
   /** Déclencheur d'appareil photo. */ declic() { this.burst(3400, 1.5, 0.035, 0.4); this.burst(1800, 1.5, 0.05, 0.35, 'bandpass', 0.07); }
+  /** Un battement de cœur, comme au stéthoscope : « poum », puis « ta ». */
+  battement(v = 1) { this.tone(62, 0.13, 0.5 * v, 'sine', 40); this.burst(90, 1, 0.1, 0.5 * v, 'lowpass'); this.tone(78, 0.09, 0.32 * v, 'sine', 52, 0.27); }
+  /** Une respiration entendue au stéthoscope. */
+  poumon(quoi: 'normal' | 'siffle' | 'crepite') { this.burst(520, 0.5, 1.1, 0.34); this.burst(380, 0.5, 1.3, 0.22, 'bandpass', 1.25); if (quoi === 'siffle') { this.tone(610, 1.1, 0.045, 'sine', 430, 1.2); this.tone(820, 0.9, 0.03, 'sine', 640, 1.3); this.tone(540, 0.7, 0.02, 'sine', 600, 0.2); } if (quoi === 'crepite') for (let i = 0; i < 16; i++) this.burst(1500 + Math.random() * 1400, 3, 0.018, 0.4, 'bandpass', 0.35 + i * 0.055 + Math.random() * 0.03); }
+  /** Poire du tensiomètre. */ burstPompe() { this.burst(700, 0.8, 0.16, 0.22, 'lowpass'); }
   beep() { this.tone(1760, 0.07, 0.05, 'square', 1760); }
   coins() { for (let i = 0; i < 4; i++) this.tone(3100 + Math.random() * 1600, 0.16, 0.035, 'triangle', 2900, i * 0.055 + Math.random() * 0.02); }
   bell() { this.tone(2093, 0.9, 0.06, 'sine', 2080, 0.05); this.tone(1568, 1.1, 0.05, 'sine', 1560, 0.22); }

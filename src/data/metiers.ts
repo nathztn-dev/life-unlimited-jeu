@@ -40,6 +40,6 @@ export const FICHES5: Record<Metier5, Fiche5> = {
   },
 };
 /** Métiers déjà jouables ; les autres s'affichent « bientôt ». */
-export const PRETS: Metier5[] = ['web', 'video'];
+export const PRETS: Metier5[] = ['web', 'video', 'medecin'];
 /** Expérience à atteindre pour chaque niveau. */
 export const SEUILS = [0, 40, 140, 340, 700];

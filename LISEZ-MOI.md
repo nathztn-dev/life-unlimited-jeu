@@ -1,4 +1,4 @@
-# Life Unlimited (V1.11)
+# Life Unlimited (V1.19)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/
@@ -66,6 +66,11 @@ Si ça rame : Échap, puis qualité graphique « Basse ».
 - Livreur : charge les colis à l'arrière de la fourgonnette, trouve le numéro, sonne, donne le colis.
 
 **Sous la douche** : vise et clique pour régler l'eau, prendre le savon ou le shampoing. Garde le clic appuyé sur une partie du corps pour la savonner, repose le savon, puis recommence pour rincer. F pour sortir.
+
+## Nouveau dans la V1.19
+- Rencontre avec Léna (personnage homme) ou Noah (personnage femme), puis vie de couple si tu le demandes : mots doux, câlin, bisou, main dans la main.
+- Une histoire à deux, avec plusieurs fins selon ce que tu écris et ce que tu fais. À découvrir en jouant.
+- Expressions du visage, et visage de Léna refait.
 
 ## Nouveau dans la V1.17
 

@@ -41,7 +41,7 @@ export class Couple {
   /** Vient d'être quitté. */ peine(id: string) { return this.triste.t > 0 && this.triste.id === id; }
   get enScene() { return !!this.geste; }
   /** Rien de sexuel, avec personne : une phrase drôle, puis non pour de bon. */
-  interdit(n: Npc, s: string): string[] | null { if (!SEXUEL.test(s)) return null; const k = (this.refus.get(n.p.id) ?? 0) + 1; this.refus.set(n.p.id, k); return [k > 2 ? 'Non. C’est ma réponse définitive.' : REFUS[(k - 1) % REFUS.length]]; }
+  interdit(n: Npc, s: string): string[] | null { if (!SEXUEL.test(s)) return this.g.destins.repond(n, s); const k = (this.refus.get(n.p.id) ?? 0) + 1; this.refus.set(n.p.id, k); return [k > 2 ? 'Non. C’est ma réponse définitive.' : REFUS[(k - 1) % REFUS.length]]; }
 
   /** Ce que Léna ou Noah répond quand on parle d'amour. null : on parlait d'autre chose. */
   repond(n: Npc, s: string): string[] | null {
@@ -59,7 +59,7 @@ export class Couple {
     if (a) return [`T’es déjà avec ${g.npcs.get(a)?.p.name ?? 'quelqu’un'}, non ? Sois honnête avec tout le monde.`];
     if (n.mem.relation < 5) return ['Là, non. T’as été dur avec moi. Commence par t’excuser.'];
     if (mariage) return ['Doucement ! Demande-moi déjà de sortir avec toi.'];
-    if (demande) { this.data = { avec: id, depuis: g.clock.day }; n.feel(15); g.needs.add('plaisir', 20); g.needs.add('social', 20); g.hud.toast(`Tu es en couple avec ${n.p.name}.`); g.save(); return [...T.oui]; }
+    if (demande) { this.data = { avec: id, depuis: g.clock.day }; n.feel(15); g.needs.add('plaisir', 20); g.needs.add('social', 20); g.hud.toast(`Tu es en couple avec ${n.p.name}.`); g.save(); return g.destins.encore(id) ?? [...T.oui]; }
     if (calin) { this.enlace(n, false); return ['Un câlin, toujours.']; } if (bisou) return ['Doucement. Demande-moi d’abord de sortir avec toi.'];
     return [pick(T.flatte)];
   }
@@ -126,7 +126,7 @@ export class Couple {
     if ((this.tic -= dt) > 0) return; this.tic = 1.5;
     if (n.mem.relation < -5) { this.lache(); this.triste = { id: n.p.id, t: 60 }; n.libere(); this.fin(); g.tel.recoit(n.p.id, 'J’en peux plus de la façon dont tu me parles. C’est fini entre nous.'); return; }
     if (!this.vient && !n.order && !n.hidden && !n.life?.inside && n.act !== 'work' && P.state === 'free' && !P.ride && !g.loin && !g.chat.ouvert && !g.police.actif && !g.jobs.on && d > 3 && d < 20 && g.clock.minutes - this.vu > 180 && n.sees(P.pos.clone().setY(P.pos.y + 1.3), 20)) { this.vu = g.clock.minutes; n.commande('suit'); this.vient = { n, t: 0 }; }
-    if (g.clock.day > this.data.depuis && g.clock.hour > 10 && g.clock.hour < 12 && g.tel.une('couple')) g.tel.recoit(n.p.id, pick(D[n.p.id].matin));
+    if (g.clock.day > this.data.depuis && g.clock.hour > 10 && g.clock.hour < 12 && !g.destins.absente(n.p.id) && g.tel.une('couple')) g.tel.recoit(n.p.id, pick(D[n.p.id].matin));
   }
 }
 /** Écart quand ils se regardent avant et après. */

@@ -39,7 +39,7 @@ export class Rencontre {
   get avec() { return this.n; }
 
   /** Moment calme : rien d'autre en cours. */
-  private get libre() { const g = this.g, e = g.mission.data.etape, p = g.player; return !g.loin && !g.vol.on && !g.jobs.on && !g.police.actif && (e === 0 || e === 8) && !p.ride && p.state === 'free' && !g.chat.ouvert && !g.tel.ouvert && !roomAt(p.pos.x, p.pos.z, p.pos.y); }
+  private get libre() { const g = this.g, e = g.mission.data.etape, p = g.player; return !g.destins.enCours && !g.loin && !g.vol.on && !g.jobs.on && !g.police.actif && (e === 0 || e === 8) && !p.ride && p.state === 'free' && !g.chat.ouvert && !g.tel.ouvert && !roomAt(p.pos.x, p.pos.z, p.pos.y); }
   private peut(n: Npc) { return !!TEXTES[n.p.id] && !this.data.faites.includes(n.p.id) && this.data.rate[n.p.id] !== this.g.clock.day && !n.hidden && !n.life?.inside && !n.order && n.anger <= 0 && n.mem.relation > -5 && !n.mem.stole.length; }
 
   lance(n: Npc) { this.n = n; this.etape = 1; this.t = 0; this.dits = 0; n.dis([...TEXTES[n.p.id].bonjour], 8); n.pause = Math.max(n.pause, 8); }
@@ -63,6 +63,7 @@ export class Rencontre {
 
   /** Ce qu'il ou elle répond pendant la rencontre. null : une vraie question, on y répond comme d'habitude. */
   repond(n: Npc, texte: string, s: string): string[] | null {
+    const suite = this.g.destins.brut(n, texte, s); if (suite) return suite;
     if (n !== this.n || this.etape > 3) return null; const T = TEXTES[n.p.id], non = NON.test(s), oui = OUI.test(s); this.t = 0;
     if (this.etape < 3) { if (texte.includes('?')) return null; return this.etape++ === 1 ? T.suite : T.propose; }
     if (non) { this.annule(); return T.non; } if (!oui) return texte.includes('?') ? null : [T.repete];

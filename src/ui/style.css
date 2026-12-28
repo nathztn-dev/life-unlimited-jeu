@@ -87,3 +87,7 @@ nav button { position: relative; padding: 5px 0; border-radius: 3px; background:
 .chat .fil b { color: #ffd25e; font-weight: 600; }
 .chat input { padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,.35); background: rgba(10,12,15,.85); color: #fff; font: inherit; font-size: 16px; outline: none; }
 .chat small { color: #e8e8e8; font-size: 11px; text-align: center; text-shadow: 0 1px 3px #000; }
+/* Le récit d'une fin */
+.destin { position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 2.1vh; padding: 5vh 8vw; background: #07090a; color: #efe9dc; opacity: 0; transition: opacity 1.1s; text-align: center; font: 500 clamp(19px, 3vh, 27px) / 1.35 Cormorant, Georgia, serif; } .destin.on { opacity: 1; }
+.destin > * { max-width: 780px; opacity: 0; transform: translateY(9px); transition: opacity 1.5s, transform 1.5s; text-wrap: balance; } .destin > .vu { opacity: 1; transform: none; } .destin h2 { margin-top: 3.4vh; font: italic 500 clamp(36px, 7vh, 64px) / 1.1 Cormorant, Georgia, serif; color: #f0c987; }
+.hud.film > *:not(.sub):not(.chat) { opacity: 0 !important; } .hud:has(.chat) .sub { bottom: 128px; }

@@ -196,7 +196,7 @@ export class Game {
     await new Promise((r) => setTimeout(r, Math.max(0, 1600 - (performance.now() - t0)))); this.mode = 'play'; this.input.enabled = true; this.save(); this.hud.fade(false); if (mot) this.hud.toast(mot);
   }
   /** Arrive à la maison ou sur la plage. */
-  chez(z: 'ville' | Loin) { const p = this.player; p.stand(); this.robe(false); this.decor(z); if (z === 'ville') { this.parole.retour = this.clock.minutes; p.warp(new THREE.Vector3(7.2, 0.05, 13), 0); this.school.conge(); this.npcs.sync(); this.restock(); } else p.warp((this.autres[z] ?? this.ile).arrivee, 0); p.camYaw = Math.PI; p.camPitch = 0.08; p.zoom = 1; p.char.play('idle_breathe_01', 0); }
+  chez(z: 'ville' | Loin) { const p = this.player; p.stand(); this.robe(false); this.decor(z); if (z === 'ville') { this.parole.retour = this.clock.minutes; p.warp(new THREE.Vector3(7.2, 0.05, 13), 0); this.school.conge(); this.npcs.sync(); this.restock(); } else p.warp((this.autres[z] ?? this.ile).arrivee, this.la?.cap ?? 0); p.camYaw = (this.la?.cap ?? 0) + Math.PI; p.camPitch = 0.08; p.zoom = 1; p.char.play('idle_breathe_01', 0); }
   /** Ce qui empêche de partir maintenant, ou null. */ private retenu() { return this.jobs.on ? 'Termine ton service avant de partir.' : this.focus ? 'Termine ce que tu fais avant de partir.' : null; }
   /** Départ payé, depuis l'arrêt de bus ou le téléphone. */
   async pars(ou: Loin) { const D = DESTINATIONS[ou]!, non = this.loin ? 'Rentre d’abord en ville.' : this.retenu(); if (non) { this.hud.toast(non); return; } if (this.money < D.prix) { this.hud.toast(`Il te manque ${D.prix - Math.floor(this.money)} €.`); return; } if (this.cars.mine) this.cars.leave(true); await this.passe(D.route, async () => { await (this.autres[ou] ?? this.ile).prepare(); this.shops.pay(D.prix, 'Voyage : ' + D.nom); this.skip(90); this.chez(ou); }, D.accueil); }
@@ -256,7 +256,7 @@ export class Game {
 
   private temps(dt: number, inside: boolean) {
     const d = this.clock.day, h = this.clock.hour, ile: Climat = this.mont.on ? 'mont' : !!this.loin, M = this.meteo, avion = this.loin === this.vol; this.mouille = avion ? 0 : M.pluie(d, h, ile); this.sky.temps = avion ? null : M.ciel(d, h, ile);
-    this.hud.temps = avion ? '' : `${M.degres(d, h, ile)} °C  ·  ${M.nom(M.maintenant(d, h, ile), ile)}`; const neige = this.mont.on; this.pluie.update(dt, this.view.camera.position, neige || inside || this.ile.engins?.sousMarin ? 0 : this.mouille); this.flocons.update(dt, this.view.camera, this.view.gl.domElement.height, neige && !inside ? this.mouille : 0, 0.18 + Math.min(1, this.sky.sun.intensity / 3) * 0.75); this.sound.pluie(neige ? 0 : this.mouille * (inside ? 0.3 : 1));
+    this.hud.temps = avion ? '' : `${M.degres(d, h, ile)} °C  ·  ${M.nom(M.maintenant(d, h, ile), ile)}`; const neige = this.mont.on; this.pluie.update(dt, this.view.camera.position, neige || inside || this.ile.engins?.sousMarin ? 0 : this.mouille); this.flocons.update(dt, this.view.camera, this.view.gl.domElement.height, neige && !inside ? this.mouille : 0, 0.18 + Math.min(1, this.sky.sun.intensity / 3) * 0.75); if (neige) (this.view.scene.fog as THREE.FogExp2).density = 0.00042 + this.mouille * 0.0026; this.sound.pluie(neige ? 0 : this.mouille * (inside ? 0.3 : 1));
     if (this.mouille > 0.5 && M.jour(d, ile).temps === 'orage' && (this.eclair -= dt) < 0) { this.eclair = 9 + Math.random() * 18; this.sound.tonnerre(inside ? 0.35 : 0.9); }
   }
 

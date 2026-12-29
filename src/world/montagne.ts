@@ -70,7 +70,7 @@ export class Montagne extends Ailleurs {
     return { img, x0: this.o.x + ZONE.x0, z0: this.o.z + ZONE.z0, k, fond: '#8d9db3' };
   }
   private arbres: Arbre[] = [];
-  get arrivee() { return this.at(-58, 222, 0.05); }
+  get arrivee() { return this.at(-58, 214, 0.05); } cap = 2.2;
   /** 1 au milieu d'une piste, 0 dans la poudreuse. */
   dame(x: number, z: number) { const R = this.relief, i = Math.round(clamp((x - R.x0) / R.pas, 0, R.nx)), j = Math.round(clamp((z - R.z0) / R.pas, 0, R.nz)); return this.dam[j * (R.nx + 1) + i]; }
   surface(p: THREE.Vector3): Sol { return this.village?.surface(p) ?? (p.y > this.sol(p.x, p.z) + 0.2 ? 'wood' : 'neige'); }

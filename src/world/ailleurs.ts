@@ -72,6 +72,7 @@ export abstract class Ailleurs {
   /** Repère du lieu → monde. */ at(x: number, z: number, dy = 0) { return new THREE.Vector3(this.o.x + x, this.relief.y(x, z) + dy, this.o.z + z); }
   sol(x: number, z: number) { return this.relief.y(x - this.o.x, z - this.o.z); }
   plancher(x: number, z: number) { return this.sol(x, z) + 0.2; }
+  /** De quel côté on regarde en arrivant. */ cap = 0;
   /** À l'abri de la neige ou de la pluie. */ abri(_p: THREE.Vector3) { return false; }
   /** Grandes montagnes tout autour, en gros morceaux : anneaux posés au bord du terrain. */
   protected horizon(R: Relief, haut: (x: number, z: number) => number, couleur: (x: number, z: number, y: number, ny: number, c: THREE.Color) => void, mat: THREE.Material, larges = [0, 12, 26, 42, 60, 82, 108, 138, 172, 210, 252, 298, 348, 402, 460, 522, 590, 664, 744, 830, 924, 1026, 1138, 1260, 1395, 1545, 1715, 1910, 2140, 2420]) {

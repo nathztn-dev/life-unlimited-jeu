@@ -32,7 +32,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.25.0 | voix des habitants et micro mains libres (`src/systems/voix.ts`), missions du jour (`src/systems/defis.ts`), besoins 4 fois plus lents | remplacée par la 1.26.0 |
 | 1.26.0 | micro « Parler » à toucher, coupe la parole, voix seulement en conversation et coupable, plus de bonjours dans la rue | remplacée par la 1.27.0 |
 | 1.27.0 | temps deux fois plus lent, Maison de l'emploi et cabinet médical, ordinateur du jeu, métiers développeur web et monteur vidéo | remplacée par la 1.28.0 |
-| 1.28.0 | trois métiers sur place : médecin au cabinet, cuisinier au Tilleul, artisan chez les habitants (8 pannes) | **en ligne** (`main`) depuis le 29 décembre 2026 |
+| 1.28.0 | trois métiers sur place : médecin au cabinet, cuisinier au Tilleul, artisan chez les habitants (8 pannes) | remplacée par la 1.29.0 |
+| 1.29.0 | voyage à la montagne : ski, luge, télésiège, école de ski, village, départ par le menu, le téléphone ou l'arrêt de bus | **en ligne** (`main`) depuis le 29 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -128,6 +129,8 @@ Testé sur la 1.27.0 (navigateur sans écran, ordinateur et format iPhone) : cho
 
 Testé sur la 1.28.0 (navigateur sans écran, ordinateur et format iPhone) : médecin (23 cas, consultation entière, radio, 15, malaise, allergie, patient suivant, blouse rendue) ; cuisinier (les 8 recettes, un service entier jusqu'à la paie, couper et battre à la souris et au doigt) ; artisan (les 8 pannes réparées dans le bon ordre et ratées exprès, une panne entière avec de vrais gestes à la souris et au doigt, appel et GPS). Pas vérifié : vrai iPhone (toucher, fluidité), sons, manette (il faut une souris ou le doigt), niveaux 3 et 4 du cuisinier joués à la main avec trois tickets à la fois, viser les étiquettes « Examiner » au réticule.
 
+Testé sur la 1.29.0 (navigateur sans écran, ordinateur et format iPhone, joueur conduit par programme) : départ par le menu, le téléphone et l'arrêt de bus (payé, ou refusé s'il manque de l'argent), retour en ville ; les 4 pistes descendues à ski, la bleue en luge, sauts, chutes, slalom ; télésiège (montée et descente) et tapis, aussi skis aux pieds ; les 4 leçons de Bastien ; plats du Refuge, boules de neige, bonhomme, chalet (se coucher), nuit, neige qui tombe, carte ; sauvegarde rechargée sur place. La montagne demande environ 6 fois moins de triangles que la place du marché. Pas vérifié : vrai iPhone (fluidité, toucher), sons à l'oreille, vraie manette, une nuit entière au chalet.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -138,6 +141,7 @@ Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul 
 - Graphismes réalistes.
 - Homme = personnage de départ ; femme = Léna, colocataire de Karim. Les deux sont jouables via l'armoire.
 - Douche : personnage jamais nu ni dévêtu. Ombre noire et floue, serviette sur la silhouette de Léna, sortie en peignoir.
+- Voyages : la plage, le ski et la jungle, chacun ailleurs que dans la ville.
 - La plage n'est pas en ville : on y va en avion depuis l'aéroport. Une petite île suffit, avec peu d'arbres : elle doit rester légère pour l'ordinateur.
 - 2 ou 3 voitures à conduire suffisent ; en plus, un peu de circulation.
 - On reprend les idées de GTA (carte, téléphone, police), jamais ses logos, noms, musiques ni sa carte.
@@ -172,6 +176,8 @@ Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul 
 ## Repères dans le code
 
 - **Métiers à choisir** : `src/data/metiers.ts` (`FICHES5`, `PRETS` : jouables, `SEUILS` : niveaux) ; `src/systems/carriere.ts` (`g.carriere` : expérience, gains `gagne()`, avis au joueur `notif()`) ; `src/ui/agence.ts` (fiches de la Maison de l'emploi).
+- **Destinations de voyage** : `src/data/destinations.ts` (nom, prix, textes). `src/world/ailleurs.ts` : base commune (`Relief` : grille de hauteurs, la même pour l'image, les pas et les skis ; `Trace` : piste ou sentier ; `horizon()` : montagnes au loin). `g.la` : la destination où l'on est (hors île), `g.autres` : toutes. `g.pars('mont')` : voyage payé, `g.voyage('mont')` : raccourci gratuit du menu et retour.
+- **Montagne** : `src/world/montagne.ts` (`g.mont`, `PISTES`, `TREMPLINS`, neige), `village.ts` (chalets, plats, jeux), `telesiege.ts`, `src/systems/glisse.ts` (skis et luge : physique, posture, `chausse()`), `ecoleski.ts` (leçons, slalom), `src/entities/skieurs.ts`, `src/render/sapins.ts`, `src/render/neige.ts`. Posture à ski : `char.ski` dans `character.ts`. Habits chauds prêtés avec le matériel, jamais ajoutés à l'armoire.
 - **Médecin** : `src/data/cas.ts` (cas, questions, soins), `src/systems/docteur.ts` (`g.docteur`, `Dossier.bilan()` : la note), `src/ui/consultation.ts` (écran), `src/ui/examens.ts` (images). `Look.blouse` : blouse par-dessus les habits.
 - **Cuisinier** : `src/data/cuisine.ts` (recettes, cuissons), `src/world/aliments.ts` (aliments entiers, coupés, cuits), `src/systems/cuistot.ts` (`g.cuistot`, `juge()` : la note). Plan de travail : repères `chef` et `chef-debout` dans `places.ts`.
 - **Artisan** : `src/systems/artisan.ts` (`g.artisan`, `sonne('prise')` pour essayer une panne), `src/systems/banc.ts` (outils, gestes, eau, courant ; petite pièce fermée sous le logement), `src/systems/chantiers.ts` (les 8 pannes, une fonction chacune).

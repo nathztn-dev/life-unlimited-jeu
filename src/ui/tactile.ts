@@ -98,7 +98,7 @@ export class Tactile {
     const g = this.g, L = new Map<string, [string, string]>(), aide: string[] = [], but = g.target, met = (c: string, t: string, m = '') => { if (!L.has(c)) L.set(c, [t, m]); };
     if (!chat) {
       if (but && !g.focus && !g.player.ride && !(g.player.held && but.id.startsWith('objet-'))) { const t = but.label(); if (t) met('Mouse0', t, but.on?.heavy ? 'maintiens : soulever' : ''); } else if (g.hud.vise && !g.focus && !g.player.held && !g.player.ride && !tel && !g.house.bath.on) met('Mouse0', 'Soulever');
-      for (const [k, t] of g.hud.liste) { if (k === 'Molette') { met('+', '+'); met('-', '−'); } else if (k.startsWith('Clic sur ')) aide.push(`Touche ${k.slice(9)} : ${t.toLowerCase()}`); else if (k === 'Z Q S D' || !k) { if (!k) aide.push(t); } else met(CODES[k] ?? 'Key' + k, t); }
+      for (const [k, t] of g.hud.liste) { if (k === 'Molette') { met('+', '+'); met('-', '−'); } else if (k.startsWith('Clic sur ')) aide.push(`Touche ${k.slice(9)} : ${t.toLowerCase()}`); else if (k === 'Z Q S D' || !k || (g.contexte === 'glisse' && 'ZQ DS'.includes(k))) { if (!k) aide.push(t); } else met(CODES[k] ?? 'Key' + k, t); }
       // Le téléphone ouvert a sa barre en bas et sa flèche retour : des boutons à côté seulement pour l'appareil photo
       if (tel) { if (g.tel.vise) met('KeyT', 'Ranger le téléphone'); else { L.delete('KeyT'); L.delete('Backspace'); } }
     }

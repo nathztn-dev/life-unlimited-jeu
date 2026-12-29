@@ -3,6 +3,7 @@
 import { eur } from '../data/articles';
 import type { Carriere } from '../systems/carriere';
 import { BESOINS, squelette, type Cle, type Maquette, type Regle } from './besoins';
+import { moderne } from './modele';
 import { des, invente, VOISINS, type Faits } from './clients';
 import type { Bilan, Fichiers } from './page';
 import { audience, brief, critique, premiere, range, STYLES, type Montage, type Style } from './video';
@@ -23,6 +24,8 @@ const BUDGET: [number, number][] = [[60, 90], [120, 180], [250, 350], [450, 700]
 const PAR_NIV = (n: number) => (Object.keys(BESOINS) as Cle[]).filter((k) => BESOINS[k].niv === n && k !== 'titre');
 const SALUT: Record<Faits['caractere'], string> = { cool: 'Salut !', presse: 'Bonjour, je fais court.', exigeant: 'Bonjour,', perdu: 'Bonjour ! Alors moi, l’informatique, je n’y connais rien…' };
 const FIN: Record<Faits['caractere'], string> = { cool: 'Voilà, amuse-toi bien !', presse: 'J’attends ton retour. Vite.', exigeant: 'Je relirai chaque mot. Merci d’avance.', perdu: 'Si je dis une bêtise, corrige-moi !' };
+/** Ce que le client aime, quand c'est réussi. */
+const BRAVO: Partial<Record<Cle, string>> = { slogan: 'Mon slogan est bien mis en valeur.', horaires: 'On trouve les horaires tout de suite.', prix: 'Les prix sont très clairs.', photo: 'La photo donne envie !', adresse: 'L’adresse est là.', tel: 'Toucher le numéro pour appeler, génial.', bouton: 'Le bouton marche, j’adore.', menu: 'Le menu est super pratique.', mobile: 'Sur mon téléphone c’est parfait.', aime: 'Le compteur de « J’aime », je vais cliquer toute la journée.', formulaire: 'Les gens vont pouvoir me laisser leur mail.', faq: 'La question qui se déplie, très malin.', sombre: 'Le mode sombre, la classe.', hasard: 'Le bouton « Surprise » m’amuse beaucoup.', calcul: 'Le calcul du total tombe juste.', liste: 'La liste se remplit bien.', filtre: 'La recherche trie comme il faut.', rebours: 'Le compte à rebours met la pression !' };
 const passe = (a: Affaire) => a.etape === 'fini' || a.etape === 'perdu';
 
 export class Affaires {
@@ -69,6 +72,31 @@ export class Affaires {
   private briefe(a: Affaire) {
     const f = a.f, tete = `${f.caractere === 'cool' ? 'Super !' : 'Bonjour,'} c’est d’accord pour ${eur(a.prix)}, on y va ensemble.`; if (a.m === 'web') return `${tete}\n\nCe qu’il me faut :\n${a.cles.map((k) => '• ' + BESOINS[k].dit(f)).join('\n')}\n\nPour le style : ${f.gout} Montre-moi d’abord une maquette.\n\nIl me le faut pour ${this.quand(a.limite)}. ${FIN[f.caractere]}\n${f.patron}`;
     const B = a.montage!.brief; return `${tete}\n\nJe t’ai mis ${a.montage!.rushs.length} rushs dans le dossier. Le sujet : ${B.sujet}.\n\n• Entre ${B.min} et ${B.max} secondes, ${B.format === 'vertical' ? 'en vertical (pour les téléphones)' : 'à l’horizontale'}.\n• On doit absolument voir « ${a.montage!.rushs[B.garde].nom} ».\n• Le texte « ${B.titre} » à un moment.${B.fin ? `\n• À la fin, on lit « ${B.fin} ».` : ''}\n• Une musique ${STYLES[B.musique].mot}.\n\nAttention, certains passages sont ratés, je filme avec mon téléphone. Coupe-les.\n\nIl me la faut pour ${this.quand(a.limite)}. ${FIN[f.caractere]}\n${f.patron}`;
+  }
+
+  // ---------- Tout de suite : des clients qui attendent, on accepte, on livre ----------
+  /** L'ordinateur s'allume : au moins trois clients attendent. */
+  attente(m: Bureau) { const n = this.c.niveau(m); for (let k = 0; k < 6 && this.offres.filter((o) => o.m === m && o.etat === 'libre').length < 3; k++) this.d.offres.push(this.offre(m, Math.max(1, Math.min(4, n + (k === 2 ? 1 : 0))))); }
+  accepte(o: Offre): Affaire {
+    const i = this.d.offres.indexOf(o); if (i >= 0) this.d.offres.splice(i, 1); const f = structuredClone(o.f), t = this.now;
+    const a: Affaire = { id: o.id, m: o.m, niv: o.niv, f, f0: structuredClone(f), cles: o.cles, prix: o.budget, limite: (Math.floor(t / JOUR) + o.jours + 1) * JOUR + 20 * 60, etape: 'travail', prochain: 0, mails: [], vus: 0, humeur: 4, tours: 0, coche: [], surprise: null, surpriseT: 0, montage: o.montage, code: o.m === 'web' ? moderne(f) : undefined };
+    a.mails.push({ t, txt: o.m === 'web' ? `Merci ! Ce qu’il me faut :\n${a.cles.map((k) => '• ' + BESOINS[k].dit(f)).join('\n')}\n\n${f.gout}\n${f.patron}` : this.briefe(a) }); a.vus = a.mails.length; this.d.affaires.unshift(a); this.c.g.save(); return a;
+  }
+  /** Ce que le client dit de ton site, et ce qu'il paie. */
+  juge2(a: Affaire, b: Bilan): { dit: string; prix: number; note: number; manque: number } {
+    const ko = a.cles.filter((k) => !b.res[k]), A = b.allure, illisible = !A || A.contraste < 2.6, fait = a.cles.filter((k) => b.res[k] && k !== 'titre');
+    if (ko.length || illisible) {
+      const L = ko.slice(0, 2).map((k) => BESOINS[k].rate(a.f)); if (!A) L.unshift('La page ne s’ouvre pas chez moi.'); else if (illisible) L.push('Il y a un texte que je n’arrive pas à lire : sa couleur se confond avec le fond.');
+      const part = Math.max(0.25, 1 - (ko.length / Math.max(1, a.cles.length)) * 0.8 - (illisible ? 0.15 : 0)); return { dit: `${fait.length ? `${BRAVO[fait[0]] ?? 'C’est un bon début.'} Mais… ` : ''}${L.join(' ')}`, prix: Math.round(a.prix * part), note: Math.max(1, Math.min(4, 5 - ko.length)), manque: ko.length || 1 };
+    }
+    const extras = (['photo', 'menu', 'sombre', 'faq'] as Cle[]).filter((k) => !a.cles.includes(k) && b.res[k]), tard = this.now > a.limite;
+    const mots = fait.slice(-2).map((k) => BRAVO[k]).filter(Boolean).join(' '), plus = extras.length ? ` Et tu as ajouté ${extras.map((k) => BESOINS[k].nom.toLowerCase()).join(' et ')} sans que je le demande : je rajoute un petit bonus !` : '';
+    return { dit: `Tout y est ! ${mots}${plus}${A!.contraste < 4 ? ' Juste un texte un peu pâle.' : ''}${tard ? ' Dommage pour le retard.' : ''}`, prix: Math.round(a.prix * (1 + Math.min(2, extras.length) * 0.1) * (tard ? 0.85 : 1)), note: A!.contraste < 4 || tard ? 4 : 5, manque: 0 };
+  }
+  livreVite(a: Affaire, b: Bilan) {
+    const J = this.juge2(a, b); a.etape = 'fini'; a.enPanne = false; a.question = undefined; a.prochain = a.surpriseT = 0; a.note = J.note; a.avis = J.dit.slice(0, 120); a.fin = this.now; a.prix = J.prix;
+    this.info(a, `Payé : ${eur(J.prix)}. ${a.f.patron} : « ${J.dit} »`); this.c.gagne('web', J.prix, Math.round(XP[a.niv - 1] * (0.6 + J.note / 8)), `Site : ${a.f.nom}`);
+    for (const x of this.liste.filter(passe).slice(14)) this.d.affaires.splice(this.d.affaires.indexOf(x), 1); this.c.g.save(); return J;
   }
 
   // ---------- Les mails ----------
@@ -145,7 +173,7 @@ export class Affaires {
 
   // ---------- Le temps qui passe (une fois par minute du jeu) ----------
   minute() {
-    const t = this.now, h = this.c.g.clock.hour, m = this.d.m; if ((m === 'web' || m === 'video') && this.d.jour !== this.c.g.clock.day && h >= 8) { this.d.jour = this.c.g.clock.day; const premier = !this.d.offres.length && !this.liste.length; this.annonces(m); if (!premier) this.notif('Trouve-Client', 'De nouvelles annonces ce matin.'); }
+    const t = this.now, h = this.c.g.clock.hour, m = this.d.m; if ((m === 'web' || m === 'video') && this.d.jour !== this.c.g.clock.day && h >= 8) { this.d.jour = this.c.g.clock.day; const premier = !this.d.offres.length && !this.liste.length; this.annonces(m); if (!premier) this.notif('Clients', 'De nouveaux clients ce matin.'); }
     for (const o of [...this.d.offres]) { if (o.etat === 'envoyee') { if (t >= o.repT!) this.repond(o); } else if (t > o.exp) this.d.offres.splice(this.d.offres.indexOf(o), 1); }
     for (const a of [...this.liste]) {
       if (a.etape === 'attente' && t >= a.prochain) this.regarde(a); else if (a.etape === 'paiement') { if (a.prochain && t >= a.prochain) this.paie(a); else if (!a.prochain && !a.question && t > a.surpriseT) { a.question = 'retard'; this.info(a, `${a.f.patron} n’a toujours pas payé les ${eur(a.prix)}.`); this.notif(a.f.nom, `${a.f.patron} n’a toujours pas payé.`); } }

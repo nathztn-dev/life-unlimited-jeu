@@ -5,7 +5,7 @@ import { FICHES5, SEUILS, type Metier5 } from '../data/metiers';
 import { Affaires, type Affaire, type Offre } from '../ordi/affaires';
 import { teinte } from './telephone';
 
-export type DonneesCarriere = { m: Metier5 | null; xp: Partial<Record<Metier5, number>>; gains: Partial<Record<Metier5, number>>; affaires: Affaire[]; offres: Offre[]; /** Démarches faites sur place. */ demarches: string[]; graine: number; jour: number; jourEntretien: number; lecons: string[]; record: number; /** Suivi des métiers sur place. */ suivi: Record<string, number> };
+export type DonneesCarriere = { m: Metier5 | null; xp: Partial<Record<Metier5, number>>; gains: Partial<Record<Metier5, number>>; affaires: Affaire[]; offres: Offre[]; /** Démarches faites sur place. */ demarches: string[]; graine: number; jour: number; jourEntretien: number; lecons: string[]; record: number; /** Le site à soi. */ perso?: { html: string; css: string; js: string }; /** Suivi des métiers sur place. */ suivi: Record<string, number> };
 const VIDE = (): DonneesCarriere => ({ m: null, xp: {}, gains: {}, affaires: [], offres: [], demarches: [], graine: Math.floor(Math.random() * 9e5) + 100, jour: 0, jourEntretien: 0, lecons: [], record: 0, suivi: {} });
 
 export class Carriere {

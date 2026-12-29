@@ -26,10 +26,12 @@ export function freine(js: string) {
 const photos = (s: string) => s.replace(/src\s*=\s*(["']?)photos\/([\w-]+)\.\w+\1/gi, (_, _q, n) => `src="${photo(n)}" data-photo="${n}"`);
 /** La page complète. ligne : où commence le JavaScript, pour retrouver la ligne d'une erreur. */
 export function assemble(f: Fichiers, essai = false) {
-  const tete = `<script>${apercu}</script>`; let h = photos(f.html).replace(/<link[^>]*href\s*=\s*["']?style\.css["']?[^>]*>/i, () => `<style>${f.css.replace(/<\/style/gi, '').replace(/url\((["']?)photos\/([\w-]+)\.\w+\1\)/g, (_, _q, n) => `url("${photo(n)}")`)}</style>`);
+  // La page du joueur ne va rien chercher sur internet : images et code viennent d'ici
+  const tete = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"><script>${apercu}</script>`; let h = photos(f.html).replace(/<link[^>]*href\s*=\s*["']?style\.css["']?[^>]*>/i, () => `<style>${f.css.replace(/<\/style/gi, '').replace(/url\((["']?)photos\/([\w-]+)\.\w+\1\)/g, (_, _q, n) => `url("${photo(n)}")`)}</style>`);
   h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, (m) => m + tete) : tete + h; let ligne = 0;
   h = h.replace(/<script[^>]*src\s*=\s*["']?script\.js["']?[^>]*>\s*<\/script>/i, (_m, at: number, s: string) => { ligne = s.slice(0, at).split('\n').length; return `<script>\n${freine(f.js).replace(/<\/script/gi, '<\\/script')}\n</script>`; });
-  return { doc: h + (essai ? `<script>${banc}</script>` : ''), ligne };
+  // À l'essai, tout est en place tout de suite : une apparition en fondu, hors écran, resterait invisible
+  return { doc: h + (essai ? `<style>*,*::before,*::after{animation:none!important;transition:none!important}</style><script>${banc}</script>` : ''), ligne };
 }
 let jeton = 0;
 /** Essaie la page sur un écran de téléphone, hors de la vue, et renvoie ce qui marche. */

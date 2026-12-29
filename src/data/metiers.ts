@@ -8,14 +8,14 @@ export const FICHES5: Record<Metier5, Fiche5> = {
     resume: 'Tu trouves des clients, tu écris leur site avec du vrai code, et tu gères les surprises.',
     fait: ['Chercher des clients et proposer ton prix', 'Choisir le style avec le client, puis coder la page', 'Livrer à temps, réparer les bugs, relancer ceux qui ne paient pas'],
     niveaux: ['Débutant', 'Développeur junior', 'Développeur confirmé', 'Freelance reconnu', 'Patron de ton agence web'],
-    conseil: 'Tout se passe sur un ordinateur : celui de ton bureau, à la maison, ou celui d’ici.', debut: 'Assieds-toi à ton ordinateur et ouvre « Trouve-Client ». Ton premier client est peut-être déjà là.',
+    conseil: 'Tout se passe sur un ordinateur : celui de ton bureau, à la maison, ou celui d’ici.', debut: 'Assieds-toi à ton ordinateur et ouvre « Clients » : des gens t’attendent déjà.',
   },
   video: {
     nom: 'Monteur vidéo', icone: '🎬', couleur: '#a04fe0', lieu: 'Sur ton ordinateur', gps: 'maison',
     resume: 'On t’envoie des images brutes. Tu coupes, tu mets la musique et tu en fais une vidéo qu’on regarde jusqu’au bout.',
     fait: ['Regarder les rushs et garder les bons moments', 'Couper sur la musique, ajouter les titres', 'Publier, puis voir où les gens décrochent'],
     niveaux: ['Débutant', 'Monteur junior', 'Monteur confirmé', 'Monteur recherché', 'Réalisateur'],
-    conseil: 'Même ordinateur, autre logiciel : « Montage ». Les trois premières secondes font tout.', debut: 'Assieds-toi à ton ordinateur et ouvre « Trouve-Client » : des gens cherchent un monteur.',
+    conseil: 'Même ordinateur, dans « Créer ». Les trois premières secondes font tout.', debut: 'Assieds-toi à ton ordinateur et ouvre « Clients » : des gens cherchent un monteur.',
   },
   medecin: {
     nom: 'Médecin', icone: '🩺', couleur: '#2f9f8f', lieu: 'Cabinet médical, juste à côté', gps: 'cabinet',

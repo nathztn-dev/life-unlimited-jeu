@@ -44,11 +44,12 @@ export class Sound {
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
-  step(surface: 'wood' | 'tile' | 'grass' | 'street' | 'sable', run: boolean) {
+  step(surface: 'wood' | 'tile' | 'grass' | 'street' | 'sable' | 'neige', run: boolean) {
     const v = run ? 0.3 : 0.16;
     if (surface === 'wood') { this.burst(170, 1.2, 0.12, v * 1.6); this.burst(900, 1, 0.04, v * 0.3); }
     else if (surface === 'tile') { this.burst(520, 1, 0.07, v); this.burst(2400, 1, 0.03, v * 0.4); }
     else if (surface === 'grass') this.burst(2600, 0.6, 0.16, v * 0.45);
+    else if (surface === 'neige') { this.burst(520, 1.6, 0.13, v * 0.9); this.burst(1900, 2.2, 0.09, v * 0.5, 'bandpass', 0.05); this.burst(3400, 1.4, 0.05, v * 0.16, 'bandpass', 0.09); }
     else if (surface === 'sable') { this.burst(700, 0.5, 0.17, v * 0.5); this.burst(4200, 0.5, 0.1, v * 0.12); }
     else { this.burst(320, 0.8, 0.09, v); this.burst(3000, 0.8, 0.05, v * 0.25); }
   }

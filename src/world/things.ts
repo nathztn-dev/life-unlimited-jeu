@@ -63,7 +63,7 @@ export class Door {
 }
 
 export type ItemKind = {
-  label: string; mass?: number; food?: number; drink?: boolean; round?: boolean; play?: 'ukulele' | 'duck'; owner?: string; price?: number;
+  label: string; mass?: number; food?: number; drink?: boolean; round?: boolean; /** Se lance là où l'on vise, à cette vitesse (m/s). */ jet?: number; play?: 'ukulele' | 'duck'; owner?: string; price?: number;
   /** Récipient : seul le fond est solide, on peut mettre des choses dedans. */
   hollow?: boolean;
   /** Forme de disque (assiette, tasse) : s'empile sans trembler. */

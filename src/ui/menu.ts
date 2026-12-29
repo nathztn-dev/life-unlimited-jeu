@@ -1,4 +1,5 @@
 // Écran titre, pause et armoire (personnalisation).
+import { DESTINATIONS, type Loin } from '../data/destinations';
 import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
 import { enfile, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
@@ -13,8 +14,8 @@ const seg = (k: string, list: string[]) => `<div class="seg">${list.map((q) => `
 
 export class Menu {
   private el: HTMLElement; private ward: HTMLElement; private sheet: HTMLElement; private home = new Home();
-  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; carte: () => void; /** Aller sur l'île ou en revenir. */ voyage: () => void; /** Bouton d'essai : de l'argent facile. */ argent: () => void; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
-    this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-carte>Carte</button><button data-tidy>Tout ranger et réparer</button><button data-ile>Partir sur l’île</button><button data-argent>Recevoir 500 € (essai)</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
+  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; carte: () => void; /** Aller sur l'île ou en revenir. */ voyage: (ou?: Loin) => void; /** Bouton d'essai : de l'argent facile. */ argent: () => void; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
+    this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-carte>Carte</button><button data-tidy>Tout ranger et réparer</button><button data-ile>Partir en voyage</button><button data-argent>Recevoir 500 € (essai)</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
     this.sheet = html(`<div class="sheet" role="dialog" aria-label="Réglages"><div class="page"><header><h2 class="script">Réglages</h2><button data-back>Retour</button></header>
       <div class="set"><label>Qualité graphique</label>${seg('q', ['basse', 'moyenne', 'haute'])}<label>Douche</label>${seg('s', ['manuelle', 'automatique'])}
       <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="${s.volume}"><label for="sens">Sensibilité (souris, stick)</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="${s.sens}"></div>
@@ -24,14 +25,15 @@ export class Menu {
       <div class="rail" data-rail></div>
       <div class="teintes"><h3>Haut</h3><div class="sw" data-k="top"></div><h3>Bas</h3><div class="sw" data-k="bottom"></div></div>
       <footer><label for="hgt">Taille</label><input id="hgt" type="range" min="0.92" max="1.06" step="0.01"><button class="main" data-ok>C'est moi</button></footer></div>`);
-    document.body.append(this.el, this.ward, this.sheet);
+    this.choix = html(`<div class="sheet choix" role="dialog" aria-label="Partir en voyage"><div class="page"><header><h2 class="script">Où veux-tu partir ?</h2><button data-back>Retour</button></header><div class="lieux">${Object.entries(DESTINATIONS).map(([id, d]) => `<button data-ou="${id}" style="--t:${d.teinte}"><b>${d.nom}</b><small>${d.sous}</small></button>`).join('')}</div></div></div>`);
+    document.body.append(this.el, this.ward, this.sheet, this.choix);
     const $ = (q: string, r = this.el) => r.querySelector(q) as HTMLElement;
     for (const r of [document.getElementById('home')!, this.el]) {
       $('[data-play]', r).onclick = () => cb.play(); $('[data-set]', r).onclick = () => this.settings(true); let sure = 0;
       $('[data-new]', r).onclick = (e) => { const b = e.currentTarget as HTMLElement; if (!sure) { b.textContent = 'Effacer ta partie ?'; sure = window.setTimeout(() => { sure = 0; b.textContent = 'Nouvelle vie'; }, 3500); } else { clearTimeout(sure); cb.reset(); } };
     }
-    $('[data-tidy]').onclick = () => cb.tidy(); $('[data-carte]').onclick = () => cb.carte(); $('[data-ile]').onclick = () => cb.voyage(); $('[data-argent]').onclick = () => cb.argent(); $('[data-back]', this.sheet).onclick = () => this.settings(false); this.sheet.onclick = (e) => { if (e.target === this.sheet) this.settings(false); };
-    addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.sheet.classList.contains('on')) this.settings(false); });
+    $('[data-tidy]').onclick = () => cb.tidy(); $('[data-carte]').onclick = () => cb.carte(); $('[data-ile]').onclick = () => (this.parti ? cb.voyage() : this.part(true)); this.choix.querySelectorAll<HTMLElement>('[data-ou]').forEach((b) => (b.onclick = () => { this.part(false); cb.voyage(b.dataset.ou as Loin); })); $('[data-back]', this.choix).onclick = () => this.part(false); this.choix.onclick = (e) => { if (e.target === this.choix) this.part(false); }; $('[data-argent]').onclick = () => cb.argent(); $('[data-back]', this.sheet).onclick = () => this.settings(false); this.sheet.onclick = (e) => { if (e.target === this.sheet) this.settings(false); };
+    addEventListener('keydown', (e) => { if (e.code !== 'Escape') return; if (this.sheet.classList.contains('on')) this.settings(false); if (this.choix.classList.contains('on')) this.part(false); });
     this.sheet.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => { this.s.quality = b.dataset.q as Quality; this.marks(); cb.settings(this.s); }));
     this.sheet.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => (b.onclick = () => { this.s.shower = b.dataset.s as Settings['shower']; this.marks(); cb.settings(this.s); }));
     ($('#vol', this.sheet) as HTMLInputElement).oninput = (e) => { this.s.volume = +(e.target as HTMLInputElement).value; cb.settings(this.s); }; ($('#sens', this.sheet) as HTMLInputElement).oninput = (e) => { this.s.sens = +(e.target as HTMLInputElement).value; cb.settings(this.s); };
@@ -42,7 +44,7 @@ export class Menu {
   }
   /** Pour la manette : l'écran ouvert, comment en sortir. */
   get ouvert() {
-    const R = this.sheet.classList.contains('on') ? { racine: this.sheet, retour: () => this.settings(false), reprendre: () => this.settings(false) } : this.ward.classList.contains('on') ? { racine: this.ward, retour: () => this.cb.closeWardrobe(), reprendre: () => this.cb.closeWardrobe(), onglet: (d: number) => (this.ward.querySelector(d < 0 ? '[data-prev]' : '[data-next]') as HTMLElement).click() } : this.el.classList.contains('on') ? { racine: this.el, retour: () => this.cb.play(), reprendre: () => this.cb.play() } : null; return R;
+    const R = this.choix.classList.contains('on') ? { racine: this.choix, retour: () => this.part(false), reprendre: () => this.part(false) } : this.sheet.classList.contains('on') ? { racine: this.sheet, retour: () => this.settings(false), reprendre: () => this.settings(false) } : this.ward.classList.contains('on') ? { racine: this.ward, retour: () => this.cb.closeWardrobe(), reprendre: () => this.cb.closeWardrobe(), onglet: (d: number) => (this.ward.querySelector(d < 0 ? '[data-prev]' : '[data-next]') as HTMLElement).click() } : this.el.classList.contains('on') ? { racine: this.el, retour: () => this.cb.play(), reprendre: () => this.cb.play() } : null; return R;
   }
   /** Page des réglages, commune à l'accueil et à la pause. */
   private settings(v: boolean) { this.sheet.classList.toggle('on', v); if (v) (this.sheet.querySelector('[data-back]') as HTMLElement).focus({ preventScroll: true }); }
@@ -73,7 +75,8 @@ export class Menu {
     const H = this.home, play = H.$('[data-play]') as HTMLButtonElement; play.textContent = saved ? 'Continuer' : 'Commencer'; (H.$('[data-new]') as HTMLButtonElement).hidden = !saved; H.$('nav').querySelectorAll('button').forEach((b) => (b.disabled = false)); H.$('.load').classList.add('done'); H.$('[data-when]').textContent = saved ? when : ''; (this.sheet.querySelector('[data-gpu]') as HTMLElement).textContent = ' · ' + gpu;
   }
   /** Libellé du bouton de voyage. */
-  surIle(v: boolean) { (this.el.querySelector('[data-ile]') as HTMLElement).textContent = v ? 'Rentrer en ville' : 'Partir sur l’île'; }
-  show(v: boolean, pause = false, when = '') { if (!v) { this.home.leave(); this.settings(false); } if (pause || !v) this.el.classList.toggle('on', v); if (pause) (this.el.querySelector('[data-when]') as HTMLElement).textContent = when; }
+  private choix: HTMLElement; private parti = false; private part(v: boolean) { this.choix.classList.toggle('on', v); if (v) (this.choix.querySelector('[data-ou]') as HTMLElement).focus({ preventScroll: true }); }
+  surIle(v: boolean) { this.parti = v; (this.el.querySelector('[data-ile]') as HTMLElement).textContent = v ? 'Rentrer en ville' : 'Partir en voyage'; }
+  show(v: boolean, pause = false, when = '') { if (!v) { this.home.leave(); this.settings(false); this.part(false); } if (pause || !v) this.el.classList.toggle('on', v); if (pause) (this.el.querySelector('[data-when]') as HTMLElement).textContent = when; }
   wardrobe(v: boolean, look?: Look) { if (look) { this.look = { ...look }; this.change(false); } this.ward.classList.toggle('on', v); }
 }

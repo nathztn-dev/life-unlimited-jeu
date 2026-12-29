@@ -5,7 +5,7 @@ import type { Contexte } from '../core/manette';
 import type { Game } from '../game';
 import type { Interactable } from '../world/things';
 
-const MARCHE: Contexte[] = ['pied', 'porte', 'telephone', 'peche', 'assis'], VOLANT: Contexte[] = ['volant', 'telvolant', 'jet', 'sousmarin'], DEVANT: Contexte[] = ['devant', 'douche'];
+const MARCHE: Contexte[] = ['pied', 'porte', 'telephone', 'peche', 'assis'], VOLANT: Contexte[] = ['volant', 'telvolant', 'jet', 'glisse', 'sousmarin'], DEVANT: Contexte[] = ['devant', 'douche'];
 const CODES: Record<string, string> = { Clic: 'Mouse0', 'Clic maintenu': 'Mouse0', Maintenir: 'Mouse0', Appuyer: 'Mouse0', Relâcher: 'Mouse0', Relâche: 'Mouse0', 'Clic droit': 'Mouse2', Espace: 'Space', Maj: 'ShiftLeft', Entrée: 'Enter' };
 const R = 50; // rayon du pouce gauche, en points
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;

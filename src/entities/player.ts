@@ -96,7 +96,8 @@ export class Player {
       search: for (const r of [0, 0.25, 0.5, 0.75, 1, 1.3]) for (let k = 0; k < 12; k++) for (const up of [0, 0.25, -0.25]) { const a = this.facing + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.52, c = chest.clone().add(new THREE.Vector3(Math.sin(a) * r, up, Math.cos(a) * r)); if (T.fits(i, c, q, chest)) { i.place(c.sub(i.center.clone().applyQuaternion(q)), q.clone()); break search; } }
     }
     this.held = null; i.setHeld(false);
-    const d = this.camDir(); if (throwIt) { const m = i.mass, p = m < 4 ? Math.min(9, 5 + 2.2 / m) : THREE.MathUtils.clamp(6.8 - m * 0.055, 3.6, 6.4); i.body.setLinvel({ x: d.x * p, y: d.y * p + (i.heavy ? 1.7 : 2), z: d.z * p }, true); const w = i.heavy ? THREE.MathUtils.clamp(4 - m * 0.05, 1.2, 4) : 5; i.body.setAngvel({ x: d.z * w, y: w * 0.2, z: -d.x * w }, true); this.g.sound.whoosh(); this.g.onThrow(i); }
+    const d = this.camDir(); if (throwIt) { const m = i.mass, p = m < 4 ? Math.min(9, 5 + 2.2 / m) : THREE.MathUtils.clamp(6.8 - m * 0.055, 3.6, 6.4); i.body.setLinvel({ x: d.x * p, y: d.y * p + (i.heavy ? 1.7 : 2), z: d.z * p }, true); const w = i.heavy ? THREE.MathUtils.clamp(4 - m * 0.05, 1.2, 4) : 5; i.body.setAngvel({ x: d.z * w, y: w * 0.2, z: -d.x * w }, true); if (i.kind.jet) { // boule de neige : elle part vers le point visé
+        const cam = this.g.view.camera.position, ici = i.center.clone().applyQuaternion(q).add(i.obj.position), av = Math.max(0.5, d.dot(ici.clone().sub(cam)) + 0.6), but = cam.clone().addScaledVector(d, av), l = this.g.physics.ray(but, d, 40, G.STATIC | G.DOOR | G.ITEM) ?? 40; but.addScaledVector(d, l); const t = Math.min(1.6, but.distanceTo(ici) / i.kind.jet), v = but.sub(ici).divideScalar(t); v.y += 0.5 * 9.81 * t; i.body.setLinvel(v, true); } this.g.sound.whoosh(); this.g.onThrow(i); }
     else i.body.setLinvel({ x: this.vel.x * 0.5, y: 0, z: this.vel.z * 0.5 }, true);
   }
   camDir() { const c = Math.cos(this.camPitch); return new THREE.Vector3(-Math.sin(this.camYaw) * c, -Math.sin(this.camPitch), -Math.cos(this.camYaw) * c); }
@@ -209,7 +210,7 @@ export class Player {
     }
   }
 
-  surface(): 'wood' | 'tile' | 'grass' | 'street' | 'sable' { const r = this.g.room; if (r) return r.floor; if (this.g.loin) return this.g.loin.surface(this.pos); if (this.pos.y < GROUND - 0.06 || (this.pos.z > 19 && this.pos.z < 32.6)) return 'street'; return Math.abs(this.pos.x - 7.2) < 0.8 && this.pos.z > 10 && this.pos.z < 19 ? 'street' : 'grass'; }
+  surface(): 'wood' | 'tile' | 'grass' | 'street' | 'sable' | 'neige' { const r = this.g.room; if (r) return r.floor; if (this.g.loin) return this.g.loin.surface(this.pos); if (this.pos.y < GROUND - 0.06 || (this.pos.z > 19 && this.pos.z < 32.6)) return 'street'; return Math.abs(this.pos.x - 7.2) < 0.8 && this.pos.z > 10 && this.pos.z < 19 ? 'street' : 'grass'; }
 
   /** Caméra 3e personne : derrière l'épaule, évite les murs, se rapproche dans les petites pièces. */
   updateCamera(dt: number) {

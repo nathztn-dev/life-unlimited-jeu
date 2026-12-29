@@ -1,4 +1,5 @@
 // La carte : mini-carte en bas à gauche (elle tourne avec le regard), grande carte (M), repères des lieux, point à placer et trajet GPS.
+import type { Loin } from '../data/destinations';
 import * as THREE from 'three';
 import type { Game } from '../game';
 import { BLOCKS, HOMES } from '../data/plans';
@@ -6,10 +7,10 @@ import { longueur, NOEUDS, type P2, RUES, surRue, trajet } from '../data/routes'
 import { BUREAUX, SHOPS } from '../world/town';
 import { auSud, ILE, rivage } from '../world/relief';
 
-export type Icone = 'maison' | 'ecole' | 'panier' | 'pain' | 'haut' | 'couverts' | 'avion' | 'voiture' | 'colis' | 'arbre' | 'lit' | 'verre' | 'poisson' | 'jet' | 'sousmarin' | 'gens' | 'point' | 'police' | 'piscine' | 'sac' | 'croix';
+export type Icone = 'maison' | 'ecole' | 'panier' | 'pain' | 'haut' | 'couverts' | 'avion' | 'voiture' | 'colis' | 'arbre' | 'lit' | 'verre' | 'poisson' | 'jet' | 'sousmarin' | 'gens' | 'point' | 'police' | 'piscine' | 'sac' | 'croix' | 'ski' | 'telesiege' | 'montagne';
 export type Repere = { id: string; nom: string; x: number; z: number; icone: Icone; teinte: string; /** Toujours montré au bord de la mini-carte. */ bord?: boolean };
 type But = { x: number; z: number; nom: string; id?: string };
-type Lieu = 'ville' | 'ile';
+type Lieu = 'ville' | Loin;
 
 const GPS = '#c58bff', JAUNE = '#ffd34d', CLAIR = '#f3f1ea';
 /** Dessins des repères, dans une case de 24 × 24 : [plein, trait]. */
@@ -21,6 +22,7 @@ const DESSINS: Record<Icone, [string, string]> = {
   colis: ['M12 2.8 3.8 6.6 12 10.4l8.2-3.8zM3.2 8.2v8.6l8 4v-8.8zM20.8 8.2v8.6l-8 4v-8.8z', ''], arbre: ['M12 2.6 6.4 10H9l-4.6 6.4h6.4v4.8h2.4v-4.8h6.4L15 10h2.6z', ''], lit: ['M2.6 5h2v7.2h7V8.4h7.2c1.6 0 2.6 1 2.6 2.6v8h-2v-3H4.6v3h-2zM8 7.4a2 2 0 1 0 .02 0z', ''], verre: ['M4 4.4h16l-7 8v6h3.6v1.8H7.4v-1.8H11v-6z', ''],
   poisson: ['M2.6 12c3-4.6 9.6-6 14-1.6L21 6.8c-.8 3.4-.8 7 0 10.4l-4.4-3.6c-4.4 4.4-11 3-14-1.6zm4.6-1.4a1.2 1.2 0 1 0 .02 0z', ''], jet: ['M3 14.4 7.6 9h5l2.6 3.4L21.4 13c-1 2.6-2.8 3.8-5.6 3.8H6.4c-1.800 0-3-.8-3.400-2.4z', 'M10 9 8.600 5.600h3M3 20c2-1.600 4-1.600 6 0s4 1.600 6 0 4-1.600 6 0'], sousmarin: ['M3 14c0-3 3.400-4.600 9-4.600s9 1.600 9 4.600-3.400 4.600-9 4.600S3 17 3 14zM10 9V6h4v3z', 'M12 6V3.600h3'],
   sac: ['M3.400 8h17.200c.8 0 1.400.6 1.400 1.400v3.200l-8 1.800v-1.200h-4v1.200l-8-1.800V9.400C2 8.600 2.600 8 3.400 8zM2 14.400l8 1.800v1.200h4v-1.200l8-1.800v4.200c0 .8-.6 1.400-1.400 1.400H3.400c-.8 0-1.400-.6-1.400-1.400z', 'M8.600 7.400V5.200h6.800v2.200'], croix: ['M9 3.400h6V9h5.600v6H15v5.600H9V15H3.400V9H9z', ''],
+  ski: ['M17.400 3.400a2 2 0 1 0 .02 0zM10.200 6.600l4.600 2.200c.8.4 1.100 1.300.7 2.100l-1.700 3.200 2.300 3.200-1.700 1.200-3-4.200 1.400-3-2.900-1.300-2.600 1.400-.9-1.700z', 'M3.400 15.800 19 21.400c1 .3 1.800 0 2.400-.8'], telesiege: ['M6.400 13.400h11.200v2.200H6.400zM6.400 9.600h2.200v5H6.400zM15.400 9.600h2.200v5h-2.200z', 'M2.600 5.600 21.400 3.400M12 4.600v9M8.600 18.800h6.800'], montagne: ['M2 19.400 9 6.600l3.600 6 2.200-3.400 7.200 10.200z', ''],
   gens: ['M12 3.600a4 4 0 1 0 .02 0zM4.600 20.400c0-4.600 3-7 7.400-7s7.400 2.400 7.400 7z', ''], point: ['M12 2.200a7 7 0 0 0-7 7c0 5 7 12.600 7 12.600s7-7.600 7-12.600a7 7 0 0 0-7-7zm0 4.400a2.700 2.700 0 1 1-.02 0z', ''], police: ['M12 2.400 4 5.400v6c0 5 3.400 8.600 8 10.200 4.600-1.600 8-5.200 8-10.200v-6z', ''], piscine: ['', 'M3 13c2-1.600 4-1.600 6 0s4 1.600 6 0 4-1.600 6 0M3 18c2-1.600 4-1.600 6 0s4 1.600 6 0 4-1.600 6 0M8 10V5.600c0-2 3-2 3 0M15 10V5.600c0-2 3-2 3 0'],
 };
 const chemins = new Map<Icone, [Path2D, Path2D]>();
@@ -49,11 +51,12 @@ export class Carte {
   }
   get objets(): THREE.Object3D[] { return [this.balise]; }
   /** Où l'on est, si une carte existe : pas dans l'aéroport ni dans l'avion. */
-  get lieu(): Lieu | null { return this.g.vol?.on ? null : this.g.ile?.on ? 'ile' : 'ville'; }
+  get lieu(): Lieu | null { return this.g.vol?.on ? null : this.g.ile?.on ? 'ile' : ((Object.entries(this.g.autres).find(([, a]) => a?.on)?.[0] as Loin | undefined) ?? 'ville'); }
 
   // ---------- Repères ----------
   reperes(): Repere[] {
-    const g = this.g, W = this.lieu; if (!W) return []; const R: Repere[] = [], put = (id: string, nom: string, x: number, z: number, i: Icone, teinte: string, bord = false) => R.push({ id, nom, x, z, icone: i, teinte, bord });
+    const g = this.g, W = this.lieu; if (!W) return []; const la = g.la, R: Repere[] = [], put = (id: string, nom: string, x: number, z: number, i: Icone, teinte: string, bord = false) => R.push({ id, nom, x, z, icone: i, teinte, bord });
+    if (la) { la.reperes(put); return R; }
     if (W === 'ville') {
       put('maison', 'Chez toi', 7.2, 9.4, 'maison', '#3f8fd0', true); put('aeroport', 'Aéroport (arrêt de la navette)', 11.9, 21.6, 'avion', '#2f9fb5', true); put('ecole', 'École des Tilleuls', 129.6, 26, 'ecole', '#6f63c9');
       put('boulangerie', 'La Mie Dorée, boulangerie', 99.5, 57, 'pain', '#c98a2e'); put('superette', 'Supérette du Marché', 109.5, 57, 'panier', '#3b9460'); put('mode', 'Fil & Coton, vêtements', 89.5, 57, 'haut', '#c25d86'); put('restaurant', 'Le Tilleul, restaurant', 78, 57, 'couverts', '#b8504a');
@@ -107,9 +110,11 @@ export class Carte {
     c.fillStyle = '#4f8fa8'; c.beginPath(); c.arc(94, 44.5, 2.6, 0, 7); c.fill(); c.fillStyle = 'rgba(96,140,84,.9)'; for (const [x, z, r] of [[-0.8, 45.6, 2.6], [-10.6, 14.6, 2.2], [13.6, 44.5, 2.4], [17.9, 14, 2], [-22.6, 37.4, 2.4], [32, 40, 2.2], [80, 35.6, 1.8], [87, 35.6, 1.8], [101, 35.6, 1.8], [108, 35.6, 1.8], [80, 47.5, 2], [108, 47.5, 2], [94, 9.5, 2.6], [90, -7, 2.4], [99, -8, 2.4], [110, -6, 2.2], [57, -4, 2.2], [45.2, -5, 2.2], [-30, -4, 2.4], [24, -6, 2.2]]) { c.beginPath(); c.arc(x, z, r, 0, 7); c.fill(); }
     if (detail) { c.fillStyle = 'rgba(16,20,22,.92)'; c.textAlign = 'center'; c.textBaseline = 'middle'; const T = (t: string, x: number, z: number, r = 0, s = 2.7) => { c.save(); c.translate(x, z); c.rotate(r); c.font = `600 ${s}px system-ui, sans-serif`; c.fillText(t, 0, 0.1); c.restore(); }; T('Rue des Tilleuls', 34, 25.9); T('Rue du Moulin', 66.1, 0, -Math.PI / 2); T('Rue de l’École', 122.1, 2, -Math.PI / 2); T('Rue du Nord', 94, -21.9); T('Rue du Lavoir', 94, 77.1); }
   }
+  private autour = '#2c3b31';
   private fond(W: Lieu) {
     const deja = this.fonds[W]; if (deja) return deja; const img = document.createElement('canvas'), c = img.getContext('2d')!;
     if (W === 'ville') { const k = 5, x0 = -72, z0 = -52; img.width = 226 * k; img.height = 158 * k; c.scale(k, k); c.translate(-x0, -z0); this.ville(c, false); return (this.fonds.ville = { img, x0, z0, k }); }
+    if (W !== 'ile') { const { img, x0, z0, k, fond } = this.g.la!.plan(); this.autour = fond; return (this.fonds[W] = { img, x0, z0, k }); }
     const N = 400, pas = 1, im = c.createImageData(N, N), x0 = -200, z0 = -190; img.width = img.height = N; const col = (d: number): [number, number, number] => (d > 26 ? [58, 92, 58] : d > 1.5 ? [196, 172, 124] : d > 0 ? [168, 148, 108] : d > -9 ? [74, 146, 158] : d > -30 ? [44, 112, 132] : d > -62 ? [30, 84, 108] : [22, 62, 86]);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = x0 + i * pas, z = z0 + j * pas, d = rivage(x, z), [r, g, b] = col(z < -14 && d > 12 ? 40 : d); im.data.set([r, g, b, 255], (j * N + i) * 4); } c.putImageData(im, 0, 0); c.translate(-x0, -z0); const pz = this.ponz; c.fillStyle = '#a9855a'; c.fillRect(-31.2, pz, 2.4, 24); c.fillStyle = '#ddd2bd'; c.fillRect(-21.4, -13.4, 26, 20); c.fillRect(4.6, -13.4, 19.8, 9.5); c.fillStyle = '#7d6a58'; c.fillRect(-20.8, -13.2, 13.7, 7); c.fillRect(1, -13.2, 23.4, 7); c.fillStyle = '#4fb3cf'; c.fillRect(-17, -2.6, 14, 6.2); c.fillStyle = '#9a7a4e'; c.fillRect(-17.3, this.pailz - 2.6, 6.6, 5.2);
     return (this.fonds.ile = { img, x0: x0 + ILE.x, z0: z0 + ILE.z, k: 1 / pas });
@@ -121,7 +126,7 @@ export class Carte {
     const g = this.g, c = this.c, q = Math.min(1.5, devicePixelRatio || 1); if (!this.taille || this.mini.width !== Math.round(this.taille * q)) { this.taille = this.boite.clientWidth || 236; this.mini.width = Math.round(this.taille * q); this.mini.height = Math.round((this.boite.clientHeight || 150) * q); }
     const w = this.mini.width / q, h = this.mini.height / q, p = g.player, f = this.fond(W), v = g.cars.mine ? Math.abs(g.cars.mine.v) : W === 'ile' && g.ile.engins?.mien ? 14 : 0, but = v > 1 ? 1.75 - Math.min(0.55, v * 0.035) : g.room ? 3.1 : 2.35; this.zoom += (but - this.zoom) * 0.05; const k = this.zoom, cx = w / 2, cy = h * 0.6, a = p.camYaw, co = Math.cos(a), si = Math.sin(a), X = p.pos.x, Z = p.pos.z;
     const at = (x: number, z: number): P2 => { const rx = (x - X) * k, rz = (z - Z) * k; return [cx + rx * co - rz * si, cy + rx * si + rz * co]; };
-    c.setTransform(q, 0, 0, q, 0, 0); c.fillStyle = W === 'ile' ? 'rgb(22,62,86)' : '#2c3b31'; c.fillRect(0, 0, w, h); c.save(); c.translate(cx, cy); c.rotate(a); c.scale(k, k); c.translate(-X, -Z); c.imageSmoothingEnabled = true; c.drawImage(f.img, f.x0, f.z0, f.img.width / f.k, f.img.height / f.k);
+    c.setTransform(q, 0, 0, q, 0, 0); c.fillStyle = W === 'ile' ? 'rgb(22,62,86)' : W === 'ville' ? '#2c3b31' : this.autour; c.fillRect(0, 0, w, h); c.save(); c.translate(cx, cy); c.rotate(a); c.scale(k, k); c.translate(-X, -Z); c.imageSmoothingEnabled = true; c.drawImage(f.img, f.x0, f.z0, f.img.width / f.k, f.img.height / f.k);
     const S = this.suivi; if (S && this.route.length > 1) this.trace(c, this.route, S.teinte, 5 / k); c.restore();
     const r = 8.5, m = r + 3, bord = (x: number, y: number): P2 => { if (x > m && x < w - m && y > m && y < h - m) return [x, y]; const dx = x - cx, dy = y - cy, t = Math.min(dx > 0 ? (w - m - cx) / dx : dx < 0 ? (m - cx) / dx : 9, dy > 0 ? (h - m - cy) / dy : dy < 0 ? (m - cy) / dy : 9); return [cx + dx * t, cy + dy * t]; };
     for (const R of this.L) { const [x, y] = at(R.x, R.z), dedans = x > -r && x < w + r && y > -r && y < h + r; if (!dedans && !R.bord) continue; const [u, b] = R.bord ? bord(x, y) : [x, y]; c.globalAlpha = dedans ? 1 : 0.8; icone(c, R.icone, u, b, R.icone === 'voiture' ? 6.5 : dedans ? r : r - 1.5, R.teinte); } c.globalAlpha = 1;
@@ -136,10 +141,11 @@ export class Carte {
 
   // ---------- Grande carte ----------
   /** Milieu de la partie visible, à gauche de la liste. */ private get mx() { return (innerWidth - Math.min(300, innerWidth * 0.36)) / 2; }
-  ouvre() { if (!this.lieu) { this.g.hud.toast('Pas de carte ici : suis la flèche jaune.'); return false; } this.ouverte = true; const p = this.g.player.pos, ile = this.lieu === 'ile'; this.L = this.reperes(); this.vue = ile ? { x: ILE.x, z: ILE.z + 12, k: Math.min(this.mx / 150, innerHeight / 210) } : { x: 44, z: 28, k: Math.min(this.mx / 96, innerHeight / 118) }; this.cur = { x: this.mx, y: innerHeight / 2 }; if (!ile) { this.cur.x += (p.x - this.vue.x) * this.vue.k; this.cur.y += (p.z - this.vue.z) * this.vue.k; } this.plein.classList.add('on'); this.liste(true); this.sale = true; this.g.sound.brush(1.8); return true; }
+  ouvre() { if (!this.lieu) { this.g.hud.toast('Pas de carte ici : suis la flèche jaune.'); return false; } this.ouverte = true; const p = this.g.player.pos, la = this.g.la, C = la?.cadre, ile = this.lieu === 'ile' || !!la; this.L = this.reperes(); this.vue = la && C ? { x: la.o.x + C.x, z: la.o.z + C.z, k: Math.min((this.mx * 2) / C.w, innerHeight / C.h) } : ile ? { x: ILE.x, z: ILE.z + 12, k: Math.min(this.mx / 150, innerHeight / 210) } : { x: 44, z: 28, k: Math.min(this.mx / 96, innerHeight / 118) }; this.mini0 = Math.min(1.6, this.vue.k * 0.95); this.cur = { x: this.mx, y: innerHeight / 2 }; if (!ile || la) { this.cur.x += (p.x - this.vue.x) * this.vue.k; this.cur.y += (p.z - this.vue.z) * this.vue.k; } this.plein.classList.add('on'); this.liste(true); this.sale = true; this.g.sound.brush(1.8); return true; }
   ferme() { this.ouverte = false; this.plein.classList.remove('on'); this.g.sound.click(); }
-  glisse(dx: number, dy: number) { this.vue.x += dx / this.vue.k; this.vue.z += dy / this.vue.k; const ile = this.lieu === 'ile'; this.vue.x = THREE.MathUtils.clamp(this.vue.x, ile ? ILE.x - 190 : -45, ile ? ILE.x + 190 : 140); this.vue.z = THREE.MathUtils.clamp(this.vue.z, ile ? -180 : -35, ile ? 200 : 92); this.sale = true; }
-  zoome(s: number, x0 = this.cur.x, y0 = this.cur.y) { this.cur.x = x0; this.cur.y = y0; const v = this.vue, k = THREE.MathUtils.clamp(v.k * 1.18 ** s, 1.6, 22), x = v.x + (this.cur.x - this.mx) / v.k, z = v.z + (this.cur.y - innerHeight / 2) / v.k; v.x = x - (this.cur.x - this.mx) / k; v.z = z - (this.cur.y - innerHeight / 2) / k; v.k = k; this.glisse(0, 0); }
+  private mini0 = 1.6;
+  glisse(dx: number, dy: number) { this.vue.x += dx / this.vue.k; this.vue.z += dy / this.vue.k; const la = this.g.la; if (la) { const C = la.cadre; this.vue.x = THREE.MathUtils.clamp(this.vue.x, la.o.x + C.x - C.w / 2, la.o.x + C.x + C.w / 2); this.vue.z = THREE.MathUtils.clamp(this.vue.z, la.o.z + C.z - C.h / 2, la.o.z + C.z + C.h / 2); this.sale = true; return; } const ile = this.lieu === 'ile'; this.vue.x = THREE.MathUtils.clamp(this.vue.x, ile ? ILE.x - 190 : -45, ile ? ILE.x + 190 : 140); this.vue.z = THREE.MathUtils.clamp(this.vue.z, ile ? -180 : -35, ile ? 200 : 92); this.sale = true; }
+  zoome(s: number, x0 = this.cur.x, y0 = this.cur.y) { this.cur.x = x0; this.cur.y = y0; const v = this.vue, k = THREE.MathUtils.clamp(v.k * 1.18 ** s, this.mini0, 22), x = v.x + (this.cur.x - this.mx) / v.k, z = v.z + (this.cur.y - innerHeight / 2) / v.k; v.x = x - (this.cur.x - this.mx) / k; v.z = z - (this.cur.y - innerHeight / 2) / k; v.k = k; this.glisse(0, 0); }
   /** Clic : sur un repère, sur un nom de la liste, ou n'importe où. */
   private clic() {
     const e = document.elementFromPoint(this.cur.x, this.cur.y)?.closest<HTMLElement>('[data-r]'); let r = e ? this.L.find((k) => k.id === e.dataset.r) : this.sous; if (e?.dataset.r === '-') { this.efface(); return; }
@@ -162,8 +168,8 @@ export class Carte {
     if ((this.listeT -= dt) <= 0) { this.listeT = 0.5; if (this.suivi) this.route = this.chemin([g.player.pos.x, g.player.pos.z], [this.suivi.x, this.suivi.z]); else this.route = []; this.sale = true; } if (this.sale) this.peint(r);
   }
   private peint(vu: Repere | null | undefined) {
-    this.sale = false; const q = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, c = this.G, v = this.vue, ile = this.lieu === 'ile'; if (this.grand.width !== Math.round(W * q) || this.grand.height !== Math.round(H * q)) { this.grand.width = Math.round(W * q); this.grand.height = Math.round(H * q); } c.setTransform(q, 0, 0, q, 0, 0); c.fillStyle = ile ? 'rgb(22,62,86)' : '#2c3b31'; c.fillRect(0, 0, W, H);
-    c.save(); c.translate(this.mx, H / 2); c.scale(v.k, v.k); c.translate(-v.x, -v.z); if (ile) { const f = this.fond('ile'); c.drawImage(f.img, f.x0, f.z0, f.img.width / f.k, f.img.height / f.k); } else this.ville(c, true); const S = this.suivi; if (S && this.route.length < 2) this.route = this.chemin([this.g.player.pos.x, this.g.player.pos.z], [S.x, S.z]); if (S) this.trace(c, this.route, S.teinte, 6 / v.k); c.restore();
+    this.sale = false; const q = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, c = this.G, v = this.vue, W0 = this.lieu, ile = W0 === 'ile', la = this.g.la; if (la) this.fond(W0!); if (this.grand.width !== Math.round(W * q) || this.grand.height !== Math.round(H * q)) { this.grand.width = Math.round(W * q); this.grand.height = Math.round(H * q); } c.setTransform(q, 0, 0, q, 0, 0); c.fillStyle = ile ? 'rgb(22,62,86)' : la ? this.autour : '#2c3b31'; c.fillRect(0, 0, W, H);
+    c.save(); c.translate(this.mx, H / 2); c.scale(v.k, v.k); c.translate(-v.x, -v.z); if (ile || la) { const f = this.fond(W0!); c.drawImage(f.img, f.x0, f.z0, f.img.width / f.k, f.img.height / f.k); } else this.ville(c, true); const S = this.suivi; if (S && this.route.length < 2) this.route = this.chemin([this.g.player.pos.x, this.g.player.pos.z], [S.x, S.z]); if (S) this.trace(c, this.route, S.teinte, 6 / v.k); c.restore();
     const at = (x: number, z: number): P2 => [this.mx + (x - v.x) * v.k, H / 2 + (z - v.z) * v.k]; for (const r of this.L) { const [x, y] = at(r.x, r.z); icone(c, r.icone, x, y, r === vu ? 16 : r.icone === 'voiture' ? 10 : 13, r.teinte); } if (S) { const [x, y] = at(S.x, S.z); icone(c, 'point', x, y - 13, 17, S.teinte, true); } const p = this.g.player; this.fleche(c, ...at(p.pos.x, p.pos.z), Math.PI - p.facing, 13);
     const nom = vu?.nom; if (nom && vu) { const [x, y] = at(vu.x, vu.z); c.font = '600 14px system-ui, sans-serif'; const l = c.measureText(nom).width; c.fillStyle = 'rgba(14,19,21,.9)'; c.beginPath(); c.roundRect(x - l / 2 - 10, y - 47, l + 20, 26, 6); c.fill(); c.fillStyle = CLAIR; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nom, x, y - 34); }
   }

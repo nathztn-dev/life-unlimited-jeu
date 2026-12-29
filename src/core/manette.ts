@@ -3,7 +3,7 @@
 import type { Input } from './input';
 
 /** Ce que fait le joueur : la même touche n'a pas le même rôle partout. */
-export type Contexte = 'rien' | 'menu' | 'carte' | 'pied' | 'porte' | 'assis' | 'volant' | 'jet' | 'sousmarin' | 'telephone' | 'telvolant' | 'devant' | 'douche' | 'peche' | 'ligne' | 'prise';
+export type Contexte = 'rien' | 'menu' | 'carte' | 'pied' | 'porte' | 'assis' | 'volant' | 'jet' | 'glisse' | 'sousmarin' | 'telephone' | 'telvolant' | 'devant' | 'douche' | 'peche' | 'ligne' | 'prise';
 export type Marque = 'ps' | 'xbox';
 type Code = string;
 // Numéros du standard : 0 ✕/A, 1 ◯/B, 2 □/X, 3 △/Y, 4 L1, 5 R1, 6 L2, 7 R2, 8 Create/View, 9 Options/Menu, 10 et 11 clics des sticks, 12 à 15 croix (haut, bas, gauche, droite), 17 pavé tactile
@@ -15,6 +15,7 @@ const TOUCHES: Record<Contexte, Record<number, Code[]>> = {
   assis: { 12: ['KeyT'], 0: ['KeyP'], 1: ['KeyE'], 2: ['KeyF'], 3: ['KeyE'], 7: ['Mouse0'] },
   volant: { 12: ['KeyT'], 0: ['Space'], 1: ['KeyF'], 3: ['KeyE'], 10: ['KeyH'] },
   jet: { 12: ['KeyT'], 3: ['KeyE'] },
+  glisse: { 12: ['KeyT'], 0: ['Space'], 1: ['KeyP'], 3: ['KeyE'] },
   sousmarin: { 12: ['KeyT'], 0: ['Space'], 1: ['KeyF'], 3: ['KeyE'], 5: ['ShiftLeft'] },
   telephone: { 0: ['Enter'], 1: ['Backspace'], 2: ['KeyT'], 3: ['KeyR'], 7: ['Enter'], 12: ['ArrowUp'], 13: ['ArrowDown'], 14: ['ArrowLeft'], 15: ['ArrowRight'] },
   telvolant: { 0: ['Enter'], 1: ['Backspace'], 2: ['KeyT'], 12: ['ArrowUp'], 13: ['ArrowDown'], 14: ['ArrowLeft'], 15: ['ArrowRight'] },
@@ -56,9 +57,9 @@ export class Manette {
     if (M) { this.navigue(M, neuf, bas, G, dt); if (D[1]) M.racine.scrollTop += D[1] * 1100 * dt; }
     else if (X !== 'rien') for (let i = 0; i < bas.length; i++) if (neuf(i)) { if (i === 10 && (X === 'pied' || X === 'porte' || X === 'telephone')) { this.course = !this.course; continue; } const L = i === 2 && bas[13] ? ['KeyV'] : TOUCHES[X][i] ?? PARTOUT[i]; if (L) { L.forEach((k) => I.enfonce(k)); this.tenus.set(i, L); } }
     // Croix bas toute seule : la grande carte (avec □ / X, c'est le changement de vue)
-    if (neuf(13)) this.croix = /^(pied|porte|assis|volant|jet|sousmarin)$/.test(X); if (bas[13] && bas[2]) this.croix = false; if (this.croix && !bas[13]) { this.croix = false; if (!M) { I.enfonce('KeyM'); I.relache('KeyM'); } }
+    if (neuf(13)) this.croix = /^(pied|porte|assis|volant|jet|glisse|sousmarin)$/.test(X); if (bas[13] && bas[2]) this.croix = false; if (this.croix && !bas[13]) { this.croix = false; if (!M) { I.enfonce('KeyM'); I.relache('KeyM'); } }
     // Courir : un clic, jusqu'à ce qu'on lâche le stick
-    const marche = X === 'pied' || X === 'telephone' || X === 'porte' || X === 'peche' || X === 'assis', volant = X === 'volant' || X === 'telvolant' || X === 'jet' || X === 'sousmarin'; this.lache = G[2] < 0.3 ? this.lache + dt : 0; if (this.course && (this.lache > 0.25 || !marche)) { this.course = false; I.relache('ShiftLeft'); } if (this.course) I.down.add('ShiftLeft');
+    const marche = X === 'pied' || X === 'telephone' || X === 'porte' || X === 'peche' || X === 'assis', volant = X === 'volant' || X === 'telvolant' || X === 'jet' || X === 'glisse' || X === 'sousmarin'; this.lache = G[2] < 0.3 ? this.lache + dt : 0; if (this.course && (this.lache > 0.25 || !marche)) { this.course = false; I.relache('ShiftLeft'); } if (this.course) I.down.add('ShiftLeft');
     I.stick.x = marche || volant ? G[0] : 0; I.contre = X === 'ligne' ? G[0] : 0; I.stick.z = marche ? G[1] : 0; I.stick.gaz = volant ? (b[7] ?? 0) - (b[6] ?? 0) : 0; if (Math.abs(I.stick.gaz) < 0.05) I.stick.gaz = 0; if (volant) I.stick.x = Math.sign(G[0]) * Math.abs(G[0]) ** 1.4;
     // Stick droit : le regard, plus lent quand on vise quelque chose ; ligne à l'eau, c'est le moulinet
     if (X === 'ligne') this.bloque = true; else if (D[2] < 0.2) this.bloque = false; const tourne = X === 'ligne', u = Math.atan2(D[1], D[0]); let w = 0; if (tourne && D[2] > 0.45) { if (this.angle !== null) w = Math.abs(Math.atan2(Math.sin(u - this.angle), Math.cos(u - this.angle))) / (Math.PI * 2 * Math.max(dt, 0.004)); this.angle = u; } else this.angle = null; I.moulin += (w - I.moulin) * (1 - Math.exp(-dt * 7)); if (I.moulin < 0.01) I.moulin = 0;

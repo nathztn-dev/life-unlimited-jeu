@@ -230,7 +230,7 @@ export class Character {
     this.mixer.update(dt);
     this.lift = this.offset + (this.uWear.value ? this.heel : 0); b.position.y += this.lift;
     this.root.updateMatrixWorld(true);
-    if (this.nage && this.nage.k > 0.01) this.brasse(this.nage); this.gaze(dt); this.incline(dt); if (this.pedals) this.stretch(); if (this.selle) this.cheval();
+    if (this.nage && this.nage.k > 0.01) this.brasse(this.nage); this.gaze(dt); this.incline(dt); if (this.pedals) this.stretch(); if (this.selle) this.cheval(); if (this.ski) this.skie(this.ski);
     // Assise, la joueuse a les mains trop basses pour ses cuisses : on les pose dessus.
     this.lapW += ((this.look?.avatar === 'Female_Perso' && this.current === 'sit_chair_idle_neutral_01' ? 1 : 0) - this.lapW) * (1 - Math.exp(-dt * 6));
     if (this.lapW > 0.01) for (const s of ['r', 'l'] as const) if (this.reachW[s] < 0.5) { const S = s === 'r' ? 'R' : 'L'; this.ik(S, this.joint(`Bip01_${S}_Hand`).add(new THREE.Vector3(s === 'r' ? -0.012 : 0.012, s === 'r' ? 0.035 : 0.07, 0.12).applyQuaternion(this.body.getWorldQuaternion(new THREE.Quaternion()))), this.lapW); }
@@ -265,6 +265,13 @@ export class Character {
     const wq = this.body.getWorldQuaternion(new THREE.Quaternion()), axe = (x: number, y: number, z: number, a: number) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z).applyQuaternion(wq), a);
     const dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(wq), h = this.joint('Bip01_Pelvis'); for (const [s, e] of [['L', 1], ['R', -1]] as const) { const f = this.bones[`Bip01_${s}_Foot`]; this.membre(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, h.clone().add(dir(e * 0.35, -0.4, 0.27)), 1, dir(e * 0.75, 0.5, 1)); const t = this.joint(`Bip01_${s}_Toe0`).sub(this.joint(`Bip01_${s}_Foot`)).normalize(); this.spin(f, new THREE.Quaternion().setFromUnitVectors(t, dir(e * 0.12, -0.42, 1).normalize())); }
     this.spin(this.bones['Bip01_Spine'], axe(1, 0, 0, 0.42)); this.spin(this.bones['Bip01_Neck'], axe(1, 0, 0, -0.35));
+  }
+  /** À skis : chevilles posées sur les fixations (monde), genoux pliés vers l'avant, buste penché. */
+  ski: { r: THREE.Vector3; l: THREE.Vector3; dr: THREE.Vector3; dl: THREE.Vector3; up: THREE.Vector3; buste: number; tete: number } | null = null;
+  private skie(k: NonNullable<Character['ski']>) {
+    const wq = this.body.getWorldQuaternion(new THREE.Quaternion()), dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(wq), axe = (a: number) => new THREE.Quaternion().setFromAxisAngle(dir(1, 0, 0), a);
+    for (const [s, e] of [['L', 1], ['R', -1]] as const) { this.membre(`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`, s === 'L' ? k.l : k.r, 1, dir(e * 0.12, 0.25, 1)); const f = this.bones[`Bip01_${s}_Foot`], t = this.joint(`Bip01_${s}_Toe0`).sub(this.joint(`Bip01_${s}_Foot`)).normalize(); this.spin(f, new THREE.Quaternion().setFromUnitVectors(t, (s === 'L' ? k.dl : k.dr).clone().addScaledVector(k.up, -0.42).normalize())); }
+    this.spin(this.bones['Bip01_Spine'], axe(k.buste)); this.spin(this.bones['Bip01_Neck'], axe(k.tete));
   }
   private gaze(dt: number) {
     const head = this.bones['Bip01_Head'], neck = this.bones['Bip01_Neck']; let ty = 0, tp = 0;

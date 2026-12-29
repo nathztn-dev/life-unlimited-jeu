@@ -8,6 +8,7 @@ import type { Game } from '../game';
 import { NOMS } from './meteo';
 import { Demandes } from './demandes';
 import { Ia } from './ia';
+import type { Causeur } from './causeurs';
 import { teinte } from './telephone';
 
 const JEUNES_ELEVES = ['adam', 'chloe', 'fig1', 'fig2', 'fig3', 'fig4', 'fig5', 'theo', 'sofia'];
@@ -33,9 +34,16 @@ export class Chat {
 
   /** L'habitant à qui l'on peut écrire : le plus proche, visible et réveillé. */
   get proche(): Npc | null {
-    const p = this.g.player.pos; let best: Npc | null = null, d0 = 2.8; if (this.g.loin) return null;
-    for (const n of this.g.npcs.list) { if (n.hidden || n.life?.asleep) continue; const d = n.pos.distanceTo(p); if (d < d0) { d0 = d; best = n; } } return best;
+    const p = this.g.player.pos; let best: Npc | null = null, d0 = 2.8;
+    if (!this.g.loin) for (const n of this.g.npcs.list) { if (n.hidden || n.life?.asleep) continue; const d = n.pos.distanceTo(p); if (d < d0) { d0 = d; best = n; } }
+    for (const c of this.g.causeurs) { const d = c.pos.distanceTo(p); if (d < d0 && !c.hidden && c.libre) { d0 = d; best = c as unknown as Npc; } } return best;
   }
+  /** La personne que désigne cette chose « Parler à… » (null si elle propose autre chose). */
+  parleur(aim: unknown): Npc | null {
+    const n = this.g.npcs.list.find((k) => k.aim === aim); if (n) return n.hidden || n.life?.asleep || this.g.mission.data.etape === 1 ? null : n;
+    const c = this.g.causeurs.find((k) => k.aim === aim); return c && !c.hidden && c.libre ? (c as unknown as Npc) : null;
+  }
+  /** Celui qu'on a visé, avant le plus proche. */ vise: Npc | null = null;
 
   ouvre(n: Npc) {
     this.ferme(); this.ouvert = n; const g = this.g; g.input.down.clear();
@@ -55,13 +63,13 @@ export class Chat {
   /** Appelé à chaque image tant que la zone est ouverte. */
   controls() {
     const n = this.ouvert!, G = this.g; G.hud.setAim(false); G.hud.setKeys([]);
-    if (n.hidden || n.pos.distanceTo(G.player.pos) > 4.6 || G.loin) { this.ferme(); return; }
+    if (n.hidden || n.pos.distanceTo(G.player.pos) > 4.6 || (G.loin && !(n as unknown as Causeur).simple)) { this.ferme(); return; }
     this.tient(n, 1); if (G.input.hit('Mouse0')) this.champ.focus(); if (G.input.hitRaw('Escape')) this.ferme();
   }
 
   /** En haut de la fenêtre : à qui l'on écrit. Tant qu'on ne s'est jamais parlé, pas de nom. */
   private entete(n: Npc) {
-    const d = this.el!, connu = !!n.mem.talks, r = d.querySelector<HTMLElement>('header .rond')!; r.textContent = connu ? n.p.name[0] : '?'; r.style.background = connu ? teinte(n.p.id) : '#55585e';
+    const d = this.el!, connu = !!n.mem.talks, r = d.querySelector<HTMLElement>('header .rond')!; r.textContent = connu ? n.p.name.replace(/^l[ae] /, '')[0].toUpperCase() : '?'; r.style.background = connu ? teinte(n.p.id) : '#55585e';
     d.querySelector('header b')!.textContent = connu ? n.p.name : 'Nouvelle rencontre'; d.querySelector('header small')!.textContent = 'Juste à côté de toi'; this.champ.placeholder = `Écris à ${connu ? n.p.name : 'cette personne'}…`;
   }
   private bulle(qui: string, t: string, moi = false) { const l = document.createElement('p'); if (moi) l.className = 'moi'; const b = document.createElement('b'); b.textContent = qui + ' '; l.append(b, t); this.fil.append(l); while (this.fil.children.length > 30) this.fil.firstChild!.remove(); this.fil.scrollTop = 1e6; return l; }
@@ -69,7 +77,7 @@ export class Chat {
 
   envoie(texte: string) {
     const n = this.ouvert ?? this.oral; if (!n) return; this.g.defis.parle(n.p.id); this.g.voix.tais(); n.tais(); this.g.voix.avec(n.p.id); this.ligne('Toi', texte, true); this.g.player.char.visage.parle = 0.4 + texte.length * 0.05;
-    this.libre = false; const L = this.reponse(n, texte), tour = ++this.tour;
+    this.libre = false; const L = (n as unknown as Causeur).simple ? this.simple(n as unknown as Causeur, texte) : this.reponse(n, texte), tour = ++this.tour;
     if (!this.libre || !this.ia.active) { this.repond(n, texte, L); }
     else {
       const att = this.bulle(n.p.name, ''); att.className = 'ecrit'; att.innerHTML = '<i></i><i></i><i></i>'; this.tient(n, 13);
@@ -82,6 +90,15 @@ export class Chat {
   private repond(n: Npc, texte: string, L: string[], tard = false) {
     this.ia.retient(n, texte, L.join(' ')); if (!tard) { this.tient(n, 6); if (n.act !== 'sit') n.gestT = 2.5; n.dis([...L], 6); }
     if ((this.ouvert ?? this.oral) === n) for (const t of L) this.ligne(n.p.name, this.g.hud.mots(t));
+  }
+
+  /** Les autres visages : l'IA répond ; le jeu garde seulement ce qui ne doit pas déraper, et les au revoir. */
+  private simple(c: Causeur, texte: string): string[] {
+    const s = simplifie(texte), k = MOTIFS.filter(([, r]) => r.test(s)).map(([i]) => i)[0], n = c as unknown as Npc;
+    if (k === 'age') return ['J’ai la vingtaine.'];
+    if (k === 'drague' || k === 'couple') return [this.dit(n, 'drague_jeune')];
+    if (k === 'bye') { setTimeout(() => { if (this.ouvert === n) this.ferme(); }, 1800); return [this.dit(n, 'bye')]; }
+    this.libre = true; return [c.mots[Math.floor(Math.random() * c.mots.length)]];
   }
 
   private une(n: Npc, L: string[]) {

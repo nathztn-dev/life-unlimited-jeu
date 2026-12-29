@@ -5,6 +5,7 @@ import type { Island } from '../world/island';
 import { G, groups, RAPIER } from '../core/physics';
 import { auSud, ILE, sol } from '../world/relief';
 import { Character, wrap, type Look } from './character';
+import { Causeur } from '../systems/causeurs';
 
 /** Place où s'installer : transat ou serviette. */
 export type Coin = { type: 'transat' | 'serviette'; id: string; p: THREE.Vector3; face: number; pris: boolean };
@@ -36,12 +37,15 @@ export class Vacancier {
     this.p = { name }; this.mots = mots ?? MOTS[role]; this.char = new Character(g.assets, look); parent.add(this.char.root);
     if (role !== 'transat' && role !== 'serviette' && role !== 'table') { this.body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -80, 0)); g.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.62, 0.23).setCollisionGroups(groups(G.NPC, 0xffff)), this.body); }
     g.things.add({ id: 'npc-ile-' + i, pos: this.aim, reach: 2.4, sight: false, label: () => (!this.ile.on || this.hidden || g.player.state === 'lie' ? null : role === 'poste' ? (this.p.name.startsWith('le ') ? 'Parler au ' + this.p.name.slice(3) : 'Parler à ' + this.p.name) : 'Parler à ' + (this.mem.talks ? this.p.name : 'ce vacancier')), use: () => { if (!this.recoit?.()) this.talk(); } });
+    new Causeur(g, { id: 'ile-' + i, nom: () => this.p.name, avatar: look.avatar, pitch, pos: () => this.pos, aim: this.aim, char: this.char, mots: this.mots,
+      visible: () => this.ile.on && !this.hidden && this.char.root.visible, role: () => (role === 'poste' ? 'Tu travailles sur l’île du Lagon, au bord de la mer.' : 'Tu es en vacances sur l’île du Lagon.'),
+      salue: (s) => { this.greet = Math.max(this.greet, s); this.wait = Math.max(this.wait, Math.min(s, 4)); }, geste: (s) => (this.gest = s) });
   }
   place(x: number, z: number, face: number, y?: number) { this.pos.set(ILE.x + x, y ?? sol(x, z), ILE.z + z); this.facing = face; }
-  private talk() { this.mem.talks++; this.greet = 5; this.gest = 3; const h = this.g.clock.hour; this.say(this.mem.talks === 1 && this.role !== 'poste' ? `Salut, moi c’est ${this.p.name}. ` + pick(this.mots) : h > 19.5 || h < 6 ? pick(['T’as vu ces étoiles ? En ville, on voit que les lampadaires.', 'On devrait dormir ici, direct sur la plage.', ...this.mots]) : pick(this.mots)); this.g.needs.add('social', 5); }
+  private talk() { this.mem.talks++; this.greet = 5; this.gest = 3; this.g.voix.avec('ile-' + this.i); const h = this.g.clock.hour; this.say(this.mem.talks === 1 && this.role !== 'poste' ? `Salut, moi c’est ${this.p.name}. ` + pick(this.mots) : h > 19.5 || h < 6 ? pick(['T’as vu ces étoiles ? En ville, on voit que les lampadaires.', 'On devrait dormir ici, direct sur la plage.', ...this.mots]) : pick(this.mots)); this.g.needs.add('social', 5); }
   /** On sonne à l'accueil. */
   bonjour() { this.greet = 5; this.gest = 2.5; this.say('Bonjour ! Chambre 2, première porte du couloir.'); }
-  say(t: string) { this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.pitch, Math.min(9, Math.ceil(t.length / 6))); }
+  say(t: string) { this.g.hud.bubble(this, t); const d = this.pos.distanceTo(this.g.player.pos); this.g.voix.parle({ id: 'ile-' + this.i, pitch: this.pitch, femme: this.pitch > 160 }, t, d); if (d < 14) this.g.sound.voice(this.pitch, Math.min(9, Math.ceil(t.length / 6))); }
 
   update(dt: number, cam: THREE.Vector3, F: THREE.Frustum) {
     const pl = this.g.player.pos, dc = cam.distanceTo(this.pos), d = Math.hypot(pl.x - this.pos.x, pl.z - this.pos.z), C = this.char, r = C.root; this.greet -= dt; this.gest -= dt; let v = 0; const vu = F.intersectsSphere(new THREE.Sphere(new THREE.Vector3(this.pos.x, this.pos.y + 0.8, this.pos.z), 1.5));

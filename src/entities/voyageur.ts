@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import { G, groups, RAPIER } from '../core/physics';
 import { Character, wrap } from './character';
+import { Causeur } from '../systems/causeurs';
 
 const V = THREE.Vector3, pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 export type Zone = 'rue' | 'hall' | 'surete' | 'police' | 'salle' | 'piste' | 'bagages' | 'bord' | 'halle' | 'route';
@@ -21,9 +22,16 @@ export class Personne {
     const [avatar, top, bottom] = allure; this.p = { name }; this.mots = mots ?? MOTS; this.char = new Character(g.assets, { avatar, top, bottom, height: 0.97 + (i % 5) * 0.013 }); parent.add(this.char.root); this.char.root.visible = false; this.char.mats.forEach((m) => g.light.bindInside(m, true)); // éclairés comme en intérieur : visibles la nuit
     this.body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -80, 0)); g.physics.world.createCollider(RAPIER.ColliderDesc.capsule(0.62, 0.22).setCollisionGroups(groups(G.NPC, 0xffff)), this.body);
     g.things.add({ id: 'npc-vol-' + i, pos: this.aim, reach: agent ? 3.4 : 2.3, sight: false, label: () => (this.hidden || !this.char.root.visible || g.player.state === 'lie' || g.player.state === 'busy' ? null : this.action ? this.action.label : g.player.state === 'sit' && !agent && this.etat !== 'assis' ? null : 'Parler à ' + (agent || this.mem.talks ? this.p.name : this.inconnu)), use: () => (this.action ? this.action.use() : this.parle()) });
+    new Causeur(g, { id: 'vol-' + i, nom: () => (agent || this.mem.talks ? this.p.name : name), avatar, pitch: allure[3] * (avatar.startsWith('Female') ? 190 : 128), pos: () => this.pos, aim: this.aim, char: this.char, mots: this.mots,
+      visible: () => !this.hidden && this.char.root.visible, libre: () => !this.action, role: () => `${agent ? 'Tu travailles ici.' : 'Tu es là en voyage.'} Tu es ${g.ou}.`,
+      salue: (s) => { this.greet = Math.max(this.greet, s); this.wait = Math.max(this.wait, Math.min(s, 4)); }, geste: (s) => (this.gest = s) });
   }
-  parle() { this.mem.talks++; this.greet = 5; this.gest = 3; this.say((this.mem.talks === 1 && !this.agent ? `Salut, moi c’est ${this.p.name}. ` : '') + pick(this.mots)); this.g.needs.add('social', 4); }
-  say(t: string) { this.greet = Math.max(this.greet, 4); this.g.hud.bubble(this, t); if (this.pos.distanceTo(this.g.player.pos) < 14) this.g.sound.voice(this.allure[3] * (this.allure[0].startsWith('Female') ? 190 : 128), Math.min(9, Math.ceil(t.length / 6))); }
+  parle() { this.mem.talks++; this.greet = 5; this.gest = 3; this.g.voix.avec('vol-' + this.i); this.say((this.mem.talks === 1 && !this.agent ? `Salut, moi c’est ${this.p.name}. ` : '') + pick(this.mots)); this.g.needs.add('social', 4); }
+  say(t: string) {
+    this.greet = Math.max(this.greet, 4); this.g.hud.bubble(this, t); const d = this.pos.distanceTo(this.g.player.pos), femme = this.allure[0].startsWith('Female'), q = { id: 'vol-' + this.i, pitch: this.allure[3] * (femme ? 190 : 128), femme };
+    // Les agents se font entendre ; les passagers seulement si c'est toi qui leur parles
+    if (this.agent && d < 7) { if (!this.g.voix.annonce(q, t)) this.g.sound.voice(q.pitch, Math.min(9, Math.ceil(t.length / 6))); } else { this.g.voix.parle(q, t, d); if (d < 14) this.g.sound.voice(q.pitch, Math.min(9, Math.ceil(t.length / 6))); }
+  }
   /** Installe la personne quelque part. */
   poste(zone: Zone, p: THREE.Vector3, face: number, etat: 'debout' | 'assis' = 'debout') { this.zone = zone; this.pos.copy(p); this.facing = face; this.k = face; this.etat = etat; this.hidden = false; this.chemin = []; this.boucle = false; this.ami = null; this.action = null; this.arrive = null; if (etat === 'assis') this.pos.y -= 0.47; this.corps(); }
   range() { this.hidden = true; this.action = null; this.char.root.visible = false; this.body.setTranslation({ x: 0, y: -80, z: 0 }, true); this.body.setNextKinematicTranslation({ x: 0, y: -80, z: 0 }); }
@@ -54,7 +62,7 @@ export class Guide extends Personne {
   constructor(g: Game, parent: THREE.Object3D) { super(g, 0, 'Salomé', ['Female_Adult_09', '#12405a', '#1b2830', 1.15], parent, ['Prends ton temps.', 'T’inquiète, l’avion t’attend.', 'Par ici.'], true); this.vite = 1.75; this.loin = 60; }
   /** Dit plusieurs phrases à la suite, en sous-titre. « § » au début : c'est le commandant, dans le haut-parleur. */
   dit(L: string[], fini: (() => void) | null = null) { this.file = [...L]; this.fini = fini; this.t = 0; this.suivante(); }
-  private suivante() { const s = this.file.shift(); if (!s) { const f = this.fini; this.fini = null; f?.(); return; } this.t = 1.6 + s.length * 0.052; if (s.startsWith('§')) { this.g.hud.sub('Commandant', s.slice(1)); this.g.sound.voice(112, Math.min(12, Math.ceil(s.length / 7))); return; } this.gest = 2.6; this.greet = 5; this.g.hud.sub('Salomé', s); this.g.sound.voice(215, Math.min(10, Math.ceil(s.length / 7))); }
+  private suivante() { const s = this.file.shift(); if (!s) { const f = this.fini; this.fini = null; f?.(); return; } this.t = 1.6 + s.length * 0.052; if (s.startsWith('§')) { const t = s.slice(1); this.g.hud.sub('Commandant', t); if (!this.g.voix.annonce({ id: 'commandant', pitch: 112, femme: false }, t)) this.g.sound.voice(112, Math.min(12, Math.ceil(s.length / 7))); return; } this.gest = 2.6; this.greet = 5; this.g.hud.sub('Salomé', s); if (!this.g.voix.annonce({ id: 'salome', pitch: 215, femme: true }, s)) this.g.sound.voice(215, Math.min(10, Math.ceil(s.length / 7))); }
   coupe() { this.file = []; this.t = 0; this.fini = null; }
   /** Marche jusqu'au bout du trajet en t'attendant, puis fait la suite. */
   mene(L: THREE.Vector3[], fini: () => void) { this.va(L, fini); }

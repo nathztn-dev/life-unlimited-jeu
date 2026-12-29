@@ -25,6 +25,9 @@ export class Voix {
 
   /** Tu t'adresses à quelqu'un : lui seul peut répondre tout haut (deux phrases par réplique). */
   avec(id: string) { this.conv = id; this.fin = performance.now() + 45000; this.reste = 2; }
+  /** Haut-parleur : la prof, l'avion, le guide, la radio. Pas besoin d'avoir engagé la conversation. Faux si l'appareil ne sait pas parler. */
+  annonce(q: Parleur, texte: string): boolean { if (!this.synth) return false; this.avec(q.id); return this.parle(q, texte, 0); }
+  /** Quelqu'un est en train de parler. */ get parlant() { return this.parleEncore; }
   /** Coupe la parole. */
   tais() { this.synth?.cancel(); this.jusqua = 0; }
 

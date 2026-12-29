@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Character } from '../entities/character';
 import type { Game } from '../game';
+import { Causeur } from './causeurs';
 
 type Fiche = { id: string; nom: string; avatar: string; haut: string; bas: string; taille: number; heures: [number, number]; ou: (g: Game) => THREE.Vector3; face: number; phrases: string[]; /** Ce qui se passe après sa phrase (guichet). */ suite?: (g: Game) => void; mot?: string };
 const chez = (id: string) => (g: Game) => g.homes.of(id).spots.find((s) => s.id === 'causer-a')!.pos;
@@ -27,13 +28,16 @@ const FICHES: Fiche[] = [
   { id: 'gerard', nom: 'Gérard', avatar: 'Male_Adult_14', haut: '#7a4a4a', bas: '#3a3d46', taille: 0.97, heures: [8, 19], ou: lieu('cabinet-visiteur'), face: Math.PI, phrases: ['Je viens pour mon genou. Et pour discuter, un peu.', 'Les magazines ont dix ans. Moi aussi, j’ai l’impression.', 'J’ai regardé mes symptômes sur internet. Mauvaise idée.'] },
 ];
 
+const ROLES: Record<string, string> = { nathalie: 'Tu es conseillère à la Maison de l’emploi des Tilleuls : tu aides à choisir un métier.', didier: 'Tu cherches un nouveau métier à la Maison de l’emploi.', solange: 'Tu es secrétaire au cabinet médical.', gerard: 'Tu attends ton tour au cabinet médical.', bernard: 'Tu es un habitué de la boulangerie.', oceane: 'Tu fais tes courses à la supérette.', sami: 'Tu regardes les vêtements à la boutique.', agnes: 'Tu attends une table au restaurant Le Tilleul.', julien: 'Tu reprends tes études et tu révises à la bibliothèque.' };
+
 export class Figurants {
   private L: { f: Fiche; c: Character; n: number; who: { char: Character; hidden: boolean; p: { name: string }; mem: { talks: number } } }[] = [];
   constructor(private g: Game) {
     for (const f of FICHES) {
       const c = new Character(g.assets, { avatar: f.avatar, top: f.haut, bottom: f.bas, height: f.taille }); const p = f.ou(g); c.root.position.copy(p); c.root.rotation.y = f.face; c.root.visible = false; c.update(0); g.view.scene.add(c.root);
       const e = { f, c, n: 0, who: { char: c, hidden: true, p: { name: f.nom }, mem: { talks: 1 } } }; this.L.push(e);
-      g.things.add({ id: 'voisin-bonjour-' + f.id, pos: p.clone().setY(p.y + 1.2), reach: 2, sight: false, label: () => (e.who.hidden || !g.player.free ? null : f.mot ?? 'Parler à ' + f.nom), use: () => { if (f.suite) setTimeout(() => { if (g.mode === 'play' && g.player.free) f.suite!(g); }, 1300); c.visage.parle = 1.6; g.needs.add('social', 12); g.defis.parle(f.id); g.voix.tais(); g.voix.avec(f.id); const t = f.phrases[e.n++ % f.phrases.length]; g.hud.bubble(e.who, t); g.voix.parle({ id: f.id, pitch: f.avatar.startsWith('Female') ? 225 : 125, femme: f.avatar.startsWith('Female') }, t, 0); } });
+      const aim = p.clone().setY(p.y + 1.2); new Causeur(g, { id: 'fig-' + f.id, nom: () => f.nom, avatar: f.avatar, pitch: f.avatar.startsWith('Female') ? 210 : 125, pos: () => c.root.position, aim, char: c, visible: () => !e.who.hidden, mots: f.phrases, role: () => (ROLES[f.id] ?? 'Tu habites la ville des Tilleuls.') });
+      g.things.add({ id: 'voisin-bonjour-' + f.id, pos: aim, reach: 2, sight: false, label: () => (e.who.hidden || !g.player.free ? null : f.mot ?? 'Parler à ' + f.nom), use: () => { if (f.suite) setTimeout(() => { if (g.mode === 'play' && g.player.free) f.suite!(g); }, 1300); c.visage.parle = 1.6; g.needs.add('social', 12); g.defis.parle(f.id); g.voix.tais(); g.voix.avec(f.id); const t = f.phrases[e.n++ % f.phrases.length]; g.hud.bubble(e.who, t); g.voix.parle({ id: f.id, pitch: f.avatar.startsWith('Female') ? 225 : 125, femme: f.avatar.startsWith('Female') }, t, 0); } });
     }
   }
   update(dt: number) {

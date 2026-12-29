@@ -46,6 +46,8 @@ import { Destins } from './systems/destins';
 import { Besoins } from './systems/besoins';
 import { Voix } from './systems/voix';
 import { Defis } from './systems/defis';
+import type { Causeur } from './systems/causeurs';
+import { Radio } from './systems/radio';
 import { Carriere } from './systems/carriere';
 import { Docteur } from './systems/docteur';
 import { Cuistot } from './systems/cuistot';
@@ -81,6 +83,8 @@ export class Game {
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
   readonly chat: Chat = new Chat(this); meteo = new Meteo(); private pluie!: Pluie; private eclair = 8; /** Pluie qui tombe en ce moment, de 0 à 1. */ mouille = 0;
   school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
+  radio!: Radio;
+  /** Ceux à qui parler en plus des habitants (s'inscrivent tout seuls). */ causeurs: Causeur[] = [];
   /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; evenements!: Evenements; braquage!: Braquage; mission!: Mission; rencontre = new Rencontre(this); couple = new Couple(this); figurants!: Figurants; besoins!: Besoins; voix!: Voix; defis!: Defis; /** Métier choisi, projets et clients. */ carriere!: Carriere; docteur!: Docteur; cuistot!: Cuistot; artisan!: Artisan; ordi!: Ordi; agence!: Agence; /** Écran posé par-dessus le jeu (ordinateur, agence…). */ ecran: Ecran | null = null; destins = new Destins(this); parole = new Parole(this); finesses = new Finesses(); private tri!: Tri;
   /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
   /** La montagne, construite au premier voyage. */ mont!: Montagne; /** La jungle, construite au premier voyage. */ jungle!: Jungle; private flocons!: Flocons;
@@ -117,7 +121,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.besoins = new Besoins(this); this.voix = new Voix(this); this.defis = new Defis(this); this.carriere = new Carriere(this); this.ordi = new Ordi(this); this.agence = new Agence(this); this.docteur = new Docteur(this); this.cuistot = new Cuistot(this); this.artisan = new Artisan(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.mont = new Montagne(this); this.jungle = new Jungle(this); this.flocons = new Flocons(scene); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
+    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.besoins = new Besoins(this); this.voix = new Voix(this); this.radio = new Radio(this); this.defis = new Defis(this); this.carriere = new Carriere(this); this.ordi = new Ordi(this); this.agence = new Agence(this); this.docteur = new Docteur(this); this.cuistot = new Cuistot(this); this.artisan = new Artisan(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.mont = new Montagne(this); this.jungle = new Jungle(this); this.flocons = new Flocons(scene); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -183,6 +187,7 @@ export class Game {
   private restock() { if (this.clock.day !== this.foodDay && this.clock.hour >= 5) { this.foodDay = this.clock.day; for (const i of this.things.items) if (i.kind.food && i.eaten && !i.broken) i.restore(); this.shops.restock(); } }
 
   /** Hors de la ville : l'île, ou la zone de l'aéroport et de l'avion. */
+  /** Où l'on est, pour l'IA. */ get ou() { return this.vol?.on ? 'dans l’avion' : this.ile.on ? 'sur l’île du Lagon' : this.autres.mont?.on ? 'à la station de ski de Val-Blanc' : this.autres.jungle?.on ? 'à Ribeira, dans la jungle' : 'en ville, aux Tilleuls'; }
   get loin(): { update(dt: number, live: boolean): void; lieu(p: THREE.Vector3): string; surface(p: THREE.Vector3): Sol; plancher(x: number, z: number): number; arrivee: THREE.Vector3 } | null { return this.vol?.on ? this.vol : this.ile.on ? this.ile : this.la; }
   /** L'eau sous un point, là où l'on est. */ eau(x: number, z: number) { return this.la ? this.la.eau(x, z) : this.ile.eau(x, z); } eclabousse(v: number) { if (this.la) this.la.eclabousse(v); else this.ile.eclabousse(v); }
   private lieu: 'ville' | 'aero' | Loin = 'ville'; private caches: THREE.Object3D[] = [];
@@ -282,7 +287,7 @@ export class Game {
     const inside = !!this.room; if (inside !== this.inside) { this.inside = inside; this.bindChar(p.char.mats, inside); }
     this.temps(dt, inside); this.sky.dedans = inside; this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.loin) this.loin.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
     if (this.house.music.on && inside) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon'))) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' || p.state === 'lie') this.needs.add('energie', dt * 3);
-    const md = p.pos.distanceTo(this.house.music.pos); this.sound.update(dt, this.clock.hour, inside, this.house.music.on ? Math.max(0, 1 - md / 11) : 0, this.sky.cloud);
+    const md = p.pos.distanceTo(this.house.music.pos); this.radio.update(dt); if (this.input.hit('KeyB') && this.cars.mine) this.radio.bascule(); this.sound.update(dt, this.clock.hour, inside, Math.max(this.radio.musique, this.house.music.on ? Math.max(0, 1 - md / 11) : 0), this.sky.cloud);
     this.besoins.update(dt); this.defis.update(dt); if (live) { this.carriere.update(); this.ordi.update(dt); } if (this.input.hit('KeyJ')) this.tel.missions(); this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
     if (live && (this.saveT += dt) > (this.journal.recents ? 8 : 20)) { this.saveT = 0; this.save(); }
     if (this.frame % 30 === 0) this.checkReturn();

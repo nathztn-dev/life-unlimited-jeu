@@ -109,7 +109,7 @@ export class School {
     if (this.asked === 1) { this.solve(c, null); return; }
     if (this.asked === 2) { this.asked = 3; b.turn(); }
     if (++this.step >= E.length) { if (live) this.exam(c, n); else { this.step = E.length; this.t = 1e9; } return; }
-    const [dit, ecrit, art] = E[this.step]; b.add(ecrit, art); this.t = this.length(dit); if (live) this.speak(n, dit); else if (near) { n.say(dit); this.t = Math.max(this.t, 3); }
+    const [dit, ecrit, art] = E[this.step]; b.add(ecrit, art); this.t = this.length(dit); if (live) this.speak(n, dit); else if (near) { n.say(dit); this.g.voix.annonce({ id: n.p.id, pitch: n.p.pitch, femme: this.g.parole.qui(n).femme }, dit); this.t = Math.max(this.t, 3); }
   }
   /** Réponse à la question du prof (null = personne ne répond : un élève s'en charge). */
   private solve(c: Cours, i: number | null) {

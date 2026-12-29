@@ -194,3 +194,5 @@ nav button { position: relative; padding: 5px 0; border-radius: 3px; background:
 .tactile .sub { font-size: 13px; line-height: 1.3; width: 54vw; bottom: 8px; }
 .d-conduit .d-agir { bottom: calc(var(--b) + 78px); } .d-conduit .d-actions { bottom: calc(var(--b) + 152px); }
 .tactile .hud .speed { right: calc(var(--d) + 84px); bottom: calc(var(--b) + 86px); }
+.d-haut [data-t='radio'] svg { stroke-width: 1.8; } .d-haut [data-t='radio'].coupee { opacity: 0.45; } .d-haut button[hidden] { display: none; }
+.tactile .hud:has(~ .doigts [data-t='radio']:not([hidden])) :is(.time, .place) { right: calc(var(--d) + 166px); }

@@ -27,14 +27,14 @@ export class Player {
   /** Ce qu'on conduit. */ pilote: Pilote | null = null;
   /** En train de nager. */
   nage = false; private nk = 0; private go = 0; private nt = 0; private crie = 0;
-  drive(quoi: Pilote) { this.pilote = quoi; this.nage = false; this.drop(); this.exit.copy(this.pos); this.state = 'drive'; this.vel.set(0, 0, 0); this.col.setEnabled(false); this.char.play('sit_chair_idle_neutral_01', 0); this.char.pedals = true; }
+  drive(quoi: Pilote) { this.vole = false; this.pilote = quoi; this.nage = false; this.drop(); this.exit.copy(this.pos); this.state = 'drive'; this.vel.set(0, 0, 0); this.col.setEnabled(false); this.char.play('sit_chair_idle_neutral_01', 0); this.char.pedals = true; }
   exitTo(p: THREE.Vector3) { this.exit.copy(p); }
   /** Descend du véhicule ; eau : dans la mer, à la hauteur donnée. */
   alight(p: THREE.Vector3, eau = false) { this.ride = this.pilote = null; this.char.pedals = false; this.char.reach.r = this.char.reach.l = this.char.prise.r = this.char.prise.l = null; this.char.opacity(1); if (eau) { this.col.setEnabled(true); this.state = 'free'; this.warp(p); this.char.play('idle_breathe_01', 0.12); } else this.leave(p); if (this.zoom < 0.62) this.zoom = 0.8; }
   /** Où l'on se retrouvera en se levant. */
   get safePos() { return this.free ? this.pos : this.state === 'busy' ? this.pos : this.exit; }
   get free() { return this.state === 'free'; }
-  get running() { return this.speed > 2.6; }
+  get running() { return this.speed > 2.6 && !this.vole; }
   get speed() { return Math.hypot(this.vel.x, this.vel.z); }
 
   constructor(private g: Game) {
@@ -48,15 +48,15 @@ export class Player {
   warp(p: THREE.Vector3, facing?: number) { this.pos.copy(p); this.y = p.y; this.vel.set(0, 0, 0); if (facing !== undefined) this.facing = facing; this.body.setTranslation({ x: p.x, y: p.y + 0.88, z: p.z }, true); this.body.setNextKinematicTranslation({ x: p.x, y: p.y + 0.88, z: p.z }); }
 
   sit(p: THREE.Vector3, face: number, id: string) {
-    if (!this.free) return; this.drop(); this.exit.copy(this.pos); this.state = 'sit'; this.seatId = id; this.warp(new THREE.Vector3(p.x, p.y - 0.47, p.z), face); this.col.setEnabled(false);
+    if (!this.free) return; this.vole = false; this.drop(); this.exit.copy(this.pos); this.state = 'sit'; this.seatId = id; this.warp(new THREE.Vector3(p.x, p.y - 0.47, p.z), face); this.col.setEnabled(false);
     this.char.play('sit_down_chair_01', 0.2, { once: true, speed: 1.5, done: () => { if (this.state === 'sit') this.char.play('sit_chair_idle_neutral_01', 0.3); } });
   }
   /** p = position de la tête sur le lit, yaw = orientation du lit. */
   lie(p: THREE.Vector3, yaw = 0, instant?: THREE.Vector3) {
-    this.drop(); this.exit.copy(instant ?? this.pos); this.state = 'lie'; this.lieYaw = yaw; this.warp(p, yaw); this.col.setEnabled(false); this.char.play('idle_breathe_01', instant ? 0 : 0.3, { speed: 0.6 });
+    this.vole = false; this.drop(); this.exit.copy(instant ?? this.pos); this.state = 'lie'; this.lieYaw = yaw; this.warp(p, yaw); this.col.setEnabled(false); this.char.play('idle_breathe_01', instant ? 0 : 0.3, { speed: 0.6 });
   }
   /** Animation pendant laquelle on attend (douche, dents...). */
-  timed(anim: string, secs: number, done: () => void) { this.drop(); this.state = 'busy'; this.busyT = secs; this.busyDone = done; this.vel.set(0, 0, 0); this.char.play(anim, 0.3); }
+  timed(anim: string, secs: number, done: () => void) { this.vole = false; this.drop(); this.state = 'busy'; this.busyT = secs; this.busyDone = done; this.vel.set(0, 0, 0); this.char.play(anim, 0.3); }
   /** Garde la caméra dans un endroit étroit (cabine de l'avion). */ borne: ((c: THREE.Vector3) => void) | null = null;
   /** Ce qui empêche de se lever (ceinture attachée), ou null. */ retenu: string | null = null;
   getUp() {
@@ -71,7 +71,7 @@ export class Player {
   /** Remet le personnage debout tout de suite, quoi qu'il fasse. */
   /** Immobile, sans lâcher ce qu'on tient (lire l'agenda). */
   freeze(on: boolean) { if (on) { this.state = 'busy'; this.busyT = 1e9; this.busyDone = () => {}; this.vel.set(0, 0, 0); this.char.play('idle_breathe_01', 0.3); } else if (this.state === 'busy') { this.state = 'free'; this.busyT = 0; } }
-  stand() { if (this.state === 'drive') this.pilote?.leave(true); this.drop(); this.state = 'free'; this.busyT = 0; this.col.setEnabled(true); }
+  stand() { this.vole = false; if (this.state === 'drive') this.pilote?.leave(true); this.drop(); this.state = 'free'; this.busyT = 0; this.col.setEnabled(true); }
   private leave(p: THREE.Vector3) { const gy = this.g.physics.groundY(p.x, p.z, 0.6 + Math.max(0, p.y)) ?? 0; this.col.setEnabled(true); this.state = 'free'; this.warp(new THREE.Vector3(p.x, gy + 0.02, p.z)); this.char.play('idle_breathe_01', 0.12); }
   private fits(p: THREE.Vector3) {
     const f = this.exit.y, gy = this.g.physics.groundY(p.x, p.z, f + 0.45); if (gy === null || Math.abs(gy - f) > 0.2) return false;
@@ -133,15 +133,45 @@ export class Player {
     const wantMove = I.marche.k > 0.5;
     if ((this.state === 'sit' && this.char.playing === 'sit_chair_idle_neutral_01' || this.state === 'lie') && wantMove && !this.g.focus) this.getUp();
     const W = this.state === 'free' ? this.g.eau(this.pos.x, this.pos.z) : null, H = this.char.look.height; // l'eau, s'il y en a ici
-    if (this.nage) { if (!W || W.calme - W.fond < 1.1 * H || this.pos.y > W.y + 0.1) this.nage = false; } else if (W && W.y - this.pos.y > 1.22 * H && W.calme - W.fond > 1.16 * H) { this.nage = true; if (this.held) this.drop(); if (this.vel.y < -2.2) this.g.eclabousse(-this.vel.y); }
-    if (this.state === 'free') { if (this.nage && W) this.swim(dt, W); else this.walk(dt, W ? Math.max(0, W.y - this.pos.y) : 0); }
+    if (this.vole) this.nage = false; else if (this.nage) { if (!W || W.calme - W.fond < 1.1 * H || this.pos.y > W.y + 0.1) this.nage = false; } else if (W && W.y - this.pos.y > 1.22 * H && W.calme - W.fond > 1.16 * H) { this.nage = true; if (this.held) this.drop(); if (this.vel.y < -2.2) this.g.eclabousse(-this.vel.y); }
+    if (this.state !== 'free') this.vole = false;
+    if (this.state === 'free') { if (this.vole) this.fly(dt, W); else if (this.nage && W) this.swim(dt, W); else this.walk(dt, W ? Math.max(0, W.y - this.pos.y) : 0); }
     // Position lissée en hauteur (marches)
     this.y += (this.pos.y - this.y) * (this.state === 'free' && this.grounded ? 1 - Math.exp(-dt * 16) : 1);
     const r = this.char.root; r.position.set(this.pos.x, this.y, this.pos.z); r.rotation.set(0, this.facing, 0, 'XYZ');
     if (this.state === 'lie') { const l = 1.68 * this.char.look.height - 0.12; r.rotation.set(-Math.PI / 2, this.lieYaw, 0, 'YXZ'); r.position.set(this.pos.x + Math.sin(this.lieYaw) * l, this.pos.y + 0.12, this.pos.z + Math.cos(this.lieYaw) * l); }
     if (this.state === 'sit' && this.seatId.startsWith('transat')) this.char.installe(new THREE.Vector3(this.pos.x, this.pos.y + 0.47, this.pos.z), this.facing, this.char.playing === 'sit_chair_idle_neutral_01' ? (this.rec = Math.min(1, this.rec + dt * 2.2)) : (this.rec = 0));
     this.nk += ((this.nage ? 1 : 0) - this.nk) * (1 - Math.exp(-dt * 6)); if (this.nk > 0.01) { this.nt += dt * (0.55 + 0.45 * Math.min(1.5, this.speed / 1.1)); const roll = Math.sin(this.nt * 4.1) * 0.3 * this.go; this.char.nage = { go: this.go, t: this.nt, k: this.nk }; if (W) this.char.flotte(this.pos.x, this.pos.z, W.y - this.sous, this.facing, this.go, this.nk, roll); } else this.char.nage = null;
-    if (this.ride) { r.position.copy(this.ride.pos); r.quaternion.copy(this.ride.quat); } else this.carry(dt); this.gestures?.(dt); this.char.update(dt);
+    // En vol : le corps se couche dans le sens où l'on file, les deux poings devant
+    this.penche += ((this.vole ? Math.min(1, this.speed / 9) : 0) - this.penche) * (1 - Math.exp(-dt * 5)); const k = this.penche, t = k * THREE.MathUtils.clamp(Math.PI / 2 - Math.atan2(this.vel.y, Math.max(0.1, this.speed)), 0.35, 2.5), sf = Math.sin(this.facing), cf = Math.cos(this.facing);
+    if (k > 0.02 && this.state === 'free') { r.rotation.set(t, this.facing, 0, 'YXZ'); r.position.set(this.pos.x - sf * 0.9 * Math.sin(t), this.y + 0.9 * (1 - Math.cos(t)), this.pos.z - cf * 0.9 * Math.sin(t)); }
+    if (this.ride) { r.position.copy(this.ride.pos); r.quaternion.copy(this.ride.quat); } else this.carry(dt);
+    if (this.vole && k > 0.3) { const a = new THREE.Vector3(sf * Math.sin(t), Math.cos(t), cf * Math.sin(t)), c = new THREE.Vector3(this.pos.x, this.y + 0.9, this.pos.z).addScaledVector(a, 1.35), d = new THREE.Vector3(cf, 0, -sf).multiplyScalar(0.15); this.char.reach.r = c.clone().sub(d); this.char.reach.l = c.add(d); }
+    this.gestures?.(dt); this.char.update(dt);
+  }
+
+  // ---------- Vol ----------
+  /** Mode vol (réglages) : on file comme un super-héros. */ vole = false; private penche = 0; private toit = 0; /** On redescend doucement après avoir volé. */ private douce = false;
+  /** Décolle, ou redescend. */
+  envol(v = !this.vole) {
+    if (v === this.vole) return;
+    if (!v) { this.vole = false; this.douce = true; this.vel.x *= 0.3; this.vel.z *= 0.3; this.vel.y = Math.min(0, this.vel.y); this.g.sound.embruns(0); return; }
+    if (this.state !== 'free') this.stand(); this.drop(); this.nage = false; this.col.setEnabled(true); this.vole = true; this.grounded = false; this.vel.y = 7; this.g.sound.whoosh();
+  }
+  /** On avance vers là où l'on regarde : lève la tête pour monter, baisse-la pour descendre. Bouton saut : tout droit vers le haut. */
+  private fly(dt: number, W: { y: number } | null) {
+    const I = this.g.input, { x, z, k: elan } = I.marche, moving = x !== 0 || z !== 0, vite = moving && I.is('ShiftLeft', 'ShiftRight') ? 42 : 6 + 13 * elan; let tx = 0, ty = I.is('Space') ? 11 : 0, tz = 0, cap = this.cap0 + Math.PI;
+    if (moving) { const a = this.cap0 + Math.atan2(x, z), avant = -z / Math.hypot(x, z), p = this.camPitch - 0.12, pente = Math.sign(p) * Math.max(0, Math.abs(p) - 0.16) * -1.15, h = Math.cos(pente * Math.abs(avant)); tx = Math.sin(a) * vite * h; tz = Math.cos(a) * vite * h; ty += Math.sin(pente) * vite * avant; cap = a; }
+    const k = 1 - Math.exp(-dt * 3); this.vel.x += (tx - this.vel.x) * k; this.vel.y += (ty - this.vel.y) * k; this.vel.z += (tz - this.vel.z) * k; this.facing += wrap(cap - this.facing) * (1 - Math.exp(-dt * (moving ? 9 : 3))); this.go = 0;
+    // Sous un toit, en montant : on le traverse, comme dans les films
+    if (this.vel.y > 1.5 && this.g.physics.ray(new THREE.Vector3(this.pos.x, this.pos.y + 1.2, this.pos.z), new THREE.Vector3(0, 1, 0), 3.5, G.STATIC) !== null) this.toit = 0.7; if (this.toit > 0) { this.toit -= dt; this.vel.y = Math.max(this.vel.y, 8); }
+    this.ctrl.disableSnapToGround(); this.ctrl.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, undefined, groups(0xffff, this.toit > 0 ? 0 : G.STATIC | G.DOOR)); const m = this.toit > 0 ? { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt } : this.ctrl.computedMovement(), P = this.pos, ax = P.x, az = P.z; P.x += m.x; P.y += m.y; P.z += m.z;
+    // En ville, pas au-dessus du vide : on ne pourrait pas y atterrir
+    if (!this.g.loin && this.g.physics.groundY(P.x, P.z, 3) === null) { P.x = ax; P.z = az; this.vel.x = this.vel.z = 0; }
+    // On reste au-dessus du sol et de l'eau, et dans le monde qui existe
+    const la = this.g.la, sol = this.g.loin ? this.g.loin.plancher(P.x, P.z) : 0, bas = W ? Math.max(sol, W.y + 0.15) : sol; if (P.y < bas) { P.y = bas; this.vel.y = Math.max(0, this.vel.y); } if (P.y > bas + 140) { P.y = bas + 140; this.vel.y = Math.min(0, this.vel.y); }
+    const b = la ? [la.o.x + la.cadre.x - la.cadre.w / 2, la.o.x + la.cadre.x + la.cadre.w / 2, la.o.z + la.cadre.z - la.cadre.h / 2, la.o.z + la.cadre.z + la.cadre.h / 2] : this.g.loin ? null : [-55, 146, -41, 95]; if (b) { P.x = THREE.MathUtils.clamp(P.x, b[0], b[1]); P.z = THREE.MathUtils.clamp(P.z, b[2], b[3]); }
+    this.body.setNextKinematicTranslation({ x: P.x, y: P.y + 0.88, z: P.z }); this.grounded = false; this.air = 0; this.char.play('idle_breathe_01', 0.25); this.g.sound.embruns(Math.min(0.5, this.speed / 80));
   }
 
   /** Direction où rester tourné quand on ne marche pas (pêche). */ cap: number | null = null; /** Champ de vision imposé (degrés). */ focale: number | null = null; /** Décalage de la caméra vers la droite (m). */ cadre: number | null = null;
@@ -168,10 +198,10 @@ export class Player {
     if (moving) this.facing += wrap(a - this.facing) * (1 - Math.exp(-dt * 11));
     else if (this.held || this.cap !== null) this.facing += wrap((this.cap ?? this.cap0 + Math.PI) - this.facing) * (1 - Math.exp(-dt * 6));
     if (this.grounded && I.hit('Space')) { this.vel.y = 4.1 * Math.sqrt(load); this.grounded = false; this.air = 0.2; }
-    this.vel.y -= 11.5 * dt; if (this.vel.y < -20) this.vel.y = -20;
+    this.vel.y -= 11.5 * dt; if (this.douce && this.vel.y < -9) this.vel.y = -9; if (this.vel.y < -20) this.vel.y = -20;
     const x0 = this.pos.x, z0 = this.pos.z, want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }; if (this.vel.y > 0) this.ctrl.disableSnapToGround(); else this.ctrl.enableSnapToGround(0.3);
     this.ctrl.computeColliderMovement(this.col, want, undefined, groups(0xffff, G.STATIC | G.DOOR | (this.traverse ? 0 : G.NPC) | G.PLAYER_WALL | G.ITEM), (c) => { const i = this.g.things.byCollider(c.handle); return !i || (i !== this.held && i.heavy && !(this.force > 1.1 && !i.fixed)); });
-    const m = this.ctrl.computedMovement(), was = this.grounded; this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.01; if (this.grounded) { if (!was && this.vel.y < -3) { this.g.sound.step(this.surface(), true); this.shake = 0.03; } this.vel.y = -0.5; this.air = 0; } else this.air += dt;
+    const m = this.ctrl.computedMovement(), was = this.grounded; this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.01; if (this.grounded) { this.douce = false; if (!was && this.vel.y < -3) { this.g.sound.step(this.surface(), true); this.shake = 0.03; } this.vel.y = -0.5; this.air = 0; } else this.air += dt;
     this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z });
     if (this.pos.y < -4) this.warp(this.g.loin ? this.g.loin.arrivee : new THREE.Vector3(6.4, 0.1, 8));
     if (moving && this.grounded && Math.hypot(m.x, m.z) < Math.hypot(want.x, want.z) * 0.6 && !this.climb()) this.slip(dt);

@@ -59,11 +59,12 @@ export class Glisse implements Pilote {
     if (!this.enlair) {
       const rate = luge ? lerp(1.5, 0.85, sm(vit, 4, 16)) : vit < 1.2 ? 2 : lerp(2.15, 1.05, sm(vit, 4, 22)) * (1 - this.tuck * 0.35); this.yaw += this.steer * rate * dt * (luge && vit < 0.6 ? 0.8 : 1);
       const f = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); f.addScaledVector(n, -f.dot(n)).normalize(); const s = n.clone().cross(f), pes = new V(0, -GR, 0).addScaledVector(n, GR * n.y); let vf = v.dot(f), vs = v.dot(s); vf += pes.dot(f) * dt; vs += pes.dot(s) * dt;
-      const mu = luge ? lerp(0.1, 0.05, dame) : lerp(0.1, 0.042, dame), air = luge ? 0.0062 : lerp(0.0078, 0.0036, this.tuck), av = Math.abs(vf); let stop = mu * GR * n.y + air * vf * vf;
+      const mu = luge ? lerp(0.055, 0.028, dame) : lerp(0.055, 0.02, dame), air = luge ? 0.0034 : lerp(0.0042, 0.0019, this.tuck), av = Math.abs(vf); let stop = mu * GR * n.y + air * vf * vf;
       // Carres : elles retiennent les skis de côté. Un virage propre garde presque toute la vitesse, un dérapage la mange.
       const prise = luge ? 2.6 : lerp(3, 6.8, dame) * (1 - 0.72 * this.frein), perdu = vs * (1 - Math.exp(-dt * prise)); vs -= perdu; vf += Math.sign(vf || 1) * Math.abs(perdu) * (luge ? 0.35 : 0.5) * (1 - this.frein * 0.8); this.grince += (Math.min(1, Math.abs(vs) / 5 + this.frein * Math.min(1, vit / 9)) - this.grince) * ease(dt, 9);
       if (this.frein > 0.05) { const b = this.frein * (luge ? 4.2 : vit > 5 ? 6.4 : 4.6); stop += b; vs -= clamp(vs, -b * dt, b * dt); } if (this.chute > 0) stop += 4.5;
-      if (gaz > 0 && vit < 3.4) { this.poussee += dt * 1.15; vf += (Math.sin(this.poussee * PI * 2) > -0.2 ? 3.4 : 0.9) * gaz * dt; } else this.poussee = 0;
+      // Départ à grands coups de bâtons, puis on relance tant qu'on tient « avancer »
+      if (gaz > 0 && vit < 8) { this.poussee += dt * 1.4; vf += (Math.sin(this.poussee * PI * 2) > -0.2 ? 7.5 : 3) * gaz * dt; } else { this.poussee = 0; if (gaz > 0 && vit < 24) vf += 3.2 * gaz * dt; }
       vf -= Math.sign(vf) * Math.min(Math.abs(vf), stop * dt); if (vf < 0) vf *= Math.exp(-dt * 7); if (vit < 0.5 && gaz <= 0 && pes.dot(f) < 0.9) { vf *= Math.exp(-dt * 6); vs *= Math.exp(-dt * 10); } v.copy(f).multiplyScalar(vf).addScaledVector(s, vs);
       if (I.hit('Space') && this.chute <= 0) { v.addScaledVector(Y, 3.3 + Math.min(1.1, av * 0.06)); this.decolle(); g.sound.whoosh(); }
     } else { this.yaw += this.steer * 3.4 * dt; this.tours += this.steer * 3.4 * dt; v.y -= GR * dt; const f = 1 - 0.0045 * vit * dt; v.x *= f; v.z *= f; this.airT += dt; this.grince *= Math.exp(-dt * 8); }

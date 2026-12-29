@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { Assets } from './core/assets';
 import { Clock } from './core/clock';
 import { Input } from './core/input';
-import { Physics } from './core/physics';
+import { G, groups, Physics, RAPIER } from './core/physics';
 import { Save, type SaveData } from './core/save';
 import { Sound } from './core/audio';
 import { Lighting } from './render/lighting';
@@ -150,6 +150,7 @@ export class Game {
   private wakeInBed() { this.player.lie(this.house.bed.head.clone(), 0, this.house.bed.exit); this.player.camYaw = -0.62; this.player.camPitch = 0.3; }
 
   applySettings(s: Settings) {
+    if (s.superman !== 'oui') this.player?.envol(false);
     this.settings = s; this.flux?.qualite(s.quality); this.sound.setVolume(s.volume); this.input.sensitivity = s.sens;
     if (this.sky && this.view.quality + '!' !== this.applied) { this.applied = s.quality + '!'; this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); this.trafic.setQuality(s.quality === 'basse'); }
     if (this.sky && s.quality !== this.view.quality) { this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); this.trafic.setQuality(s.quality === 'basse'); }
@@ -216,6 +217,26 @@ export class Game {
   async voyage(ou: Loin = 'ile') { const D = DESTINATIONS[ou]!;
     const dehors = !!this.loin; this.play(); if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
     await this.passe(dehors ? 'Retour à la maison…' : D.route, async () => { if (!dehors) await (this.autres[ou] ?? this.ile).prepare(); if (dehors && (this.ile.on || this.vol.data.cote === 'ile')) this.vol.data.billet = false; if (this.vol.on) this.vol.ferme(); this.chez(dehors ? 'ville' : ou); }, dehors ? '' : D.accueil);
+  }
+
+  /** Depuis la grande carte : on y est tout de suite (gratuit, pour se balader et essayer). */
+  async aller(z: 'ville' | Loin, x: number, z2: number, nom: string) {
+    if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
+    this.fermeCarte(); this.chat.ferme(); this.tel.ferme(); const p = this.player, vole = p.vole, ici = this.vol.on ? null : this.ile.on ? 'ile' : ((Object.entries(this.autres).find(([, a]) => a!.on)?.[0] as Loin | undefined) ?? 'ville');
+    p.stand(); if (this.cars.mine) this.cars.leave(true);
+    if (ici !== z) await this.passe(z === 'ville' ? 'Retour en ville…' : DESTINATIONS[z]!.route, async () => { if (z !== 'ville') await (this.autres[z] ?? this.ile).prepare(); if (this.ile.on || this.vol.data.cote === 'ile') this.vol.data.billet = false; if (this.vol.on) this.vol.ferme(); this.chez(z); this.arrive(x, z2); });
+    else { this.arrive(x, z2); await this.nettes(2500); }
+    p.envol(vole); if (nom !== 'Point choisi') this.hud.toast(nom);
+  }
+  /** La place libre la plus proche du point choisi, les pieds par terre. */
+  private arrive(x: number, z: number) {
+    const P = this.physics, L = this.loin; P.step(1 / 60);
+    for (let r = 0; r < 12; r += 0.6) for (let k = 0; k < (r ? 12 : 1); k++) {
+      const px = x + Math.cos(k * 0.524) * r, pz = z + Math.sin(k * 0.524) * r, sol = L ? L.plancher(px, pz) : 0, y = P.groundY(px, pz, sol + 2.4) ?? sol;
+      if (y > sol + 2.5 || P.world.intersectionWithShape({ x: px, y: y + 1, z: pz }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.6, 0.3), undefined, groups(0xffff, G.STATIC | G.DOOR | G.PLAYER_WALL))) continue;
+      this.player.warp(new THREE.Vector3(px, y + 0.05, pz)); return;
+    }
+    this.player.warp(new THREE.Vector3(x, (L ? L.plancher(x, z) : 0) + 1.5, z));
   }
 
   knock(homeId: string) { this.sound.knock(); setTimeout(() => this.homes.of(homeId).knock(), 1100); }
@@ -296,9 +317,11 @@ export class Game {
     else if ((I.hit('Mouse0') || I.hit('KeyE')) && !this.target && heavy) p.take(heavy);
     else if (I.hit('Mouse0') || I.hit('KeyE')) { if (p.held) { if (this.target && !this.target.id.startsWith('objet-')) this.target.use(); else p.drop(); } else if (this.target) this.target.use(); else if (I.hit('KeyE') && (p.state === 'sit' || p.state === 'lie')) p.getUp(); }
     if (I.hit('KeyR')) p.rotateHeld();
+    if (I.hit('KeyG') && this.settings.superman === 'oui' && !this.jobs.on) p.envol();
     if (I.hit('KeyF')) { if (p.state === 'lie') this.sleep(); else if (p.held || !this.la?.touche()) this.useHeld(); }
     if (I.hitRaw('Escape') && this.mode === 'play') this.pause();
     const k: [string, string][] = []; const h = p.held;
+    if (this.settings.superman === 'oui' && !this.tactile.on) k.push(['G', p.vole ? 'Atterrir' : 'Voler']);
     if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') { if (!p.retenu) k.push(['E', 'Se lever']); } else if (p.ride) k.push(...(p.pilote?.touches ?? []));
     else if (this.house.washing) k.push(['E', 'Sortir de la douche']);
     else if (!h && this.la?.aides.length) k.push(...this.la.aides);

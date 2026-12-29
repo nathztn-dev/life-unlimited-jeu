@@ -4,8 +4,8 @@ import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
 import { enfile, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
 import { Home } from './home';
-export const VERSION = '1.31.0';
-export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number };
+export const VERSION = '1.32.0';
+export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number; /** Bouton pour voler. */ superman?: 'non' | 'oui' };
 export const AVATARS = ['Male_Perso', 'Female_Perso', 'Male_Adult_17', 'Male_Adult_10', 'Male_Adult_16', 'Male_Adult_04', 'Female_Adult_01', 'Female_Adult_17', 'Female_Adult_05'];
 const COLORS = ['#22262b', '#e8e6e0', '#7b8490', '#a3262e', '#c8662b', '#d9b13b', '#3f6b45', '#2b6f86', '#27407a', '#6b4a7f', '#c98ba0', '#7a5a3e'];
 const html = (s: string) => { const d = document.createElement('div'); d.innerHTML = s.trim(); return d.firstElementChild as HTMLElement; };
@@ -17,7 +17,7 @@ export class Menu {
   constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; carte: () => void; /** Aller sur l'île ou en revenir. */ voyage: (ou?: Loin) => void; /** Bouton d'essai : de l'argent facile. */ argent: () => void; /** Plantages et erreurs notés. */ journal: () => string; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
     this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-carte>Carte</button><button data-tidy>Tout ranger et réparer</button><button data-ile>Partir en voyage</button><button data-argent>Recevoir 500 € (essai)</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
     this.sheet = html(`<div class="sheet" role="dialog" aria-label="Réglages"><div class="page"><header><h2 class="script">Réglages</h2><button data-back>Retour</button></header>
-      <div class="set"><label>Qualité graphique</label>${seg('q', ['basse', 'moyenne', 'haute'])}<label>Douche</label>${seg('s', ['manuelle', 'automatique'])}
+      <div class="set"><label>Qualité graphique</label>${seg('q', ['basse', 'moyenne', 'haute'])}<label>Douche</label>${seg('s', ['manuelle', 'automatique'])}<label>Mode vol (Superman)</label>${seg('v', ['non', 'oui'])}
       <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="${s.volume}"><label for="sens">Sensibilité (souris, stick)</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="${s.sens}"></div>
       <div class="help"><section><h3>À pied</h3><p><kbd>ZQSD</kbd>se déplacer</p><p><kbd>Maj</kbd>courir</p><p><kbd>Espace</kbd>sauter</p><p><kbd>Molette</kbd>zoom</p><p><kbd>M</kbd>carte et GPS</p><p><kbd>T</kbd>téléphone</p></section><section><h3>Les objets</h3><p><kbd>Clic</kbd>utiliser, prendre, poser</p><p><kbd>Clic long</kbd>soulever un meuble</p><p><kbd>Clic droit</kbd>lancer</p><p><kbd>R</kbd>tourner</p><p><kbd>F</kbd>manger, dormir</p></section><section><h3>En voiture</h3><p><kbd>Espace</kbd>frein à main</p><p><kbd>H</kbd>klaxon</p><p><kbd>F</kbd>phares</p><p><kbd>E</kbd>sortir</p></section><section class="large"><h3>Manette, comme dans GTA</h3><div data-pad></div></section></div>
       <p class="gpu">Version ${VERSION}<span data-gpu></span></p><button class="journal" data-journal>Journal de plantage</button><pre class="journal-texte" data-jt hidden></pre></div></div>`);
@@ -37,6 +37,7 @@ export class Menu {
     this.sheet.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => { this.s.quality = b.dataset.q as Quality; this.marks(); cb.settings(this.s); }));
     this.sheet.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => (b.onclick = () => { this.s.shower = b.dataset.s as Settings['shower']; this.marks(); cb.settings(this.s); }));
     $('[data-journal]', this.sheet).onclick = () => { const p = $('[data-jt]', this.sheet); p.hidden = !p.hidden; p.textContent = cb.journal(); if (!p.hidden) p.scrollIntoView({ block: 'nearest' }); };
+    this.sheet.querySelectorAll<HTMLElement>('[data-v]').forEach((b) => (b.onclick = () => { this.s.superman = b.dataset.v as 'non' | 'oui'; this.marks(); cb.settings(this.s); }));
     ($('#vol', this.sheet) as HTMLInputElement).oninput = (e) => { this.s.volume = +(e.target as HTMLInputElement).value; cb.settings(this.s); }; ($('#sens', this.sheet) as HTMLInputElement).oninput = (e) => { this.s.sens = +(e.target as HTMLInputElement).value; cb.settings(this.s); };
     const W = this.ward; const step = (d: number) => { this.look.avatar = AVATARS[(AVATARS.indexOf(this.look.avatar) + d + AVATARS.length) % AVATARS.length]; this.change(); };
     $('[data-prev]', W).onclick = () => step(-1); $('[data-next]', W).onclick = () => step(1); $('[data-ok]', W).onclick = () => cb.closeWardrobe(); ($('#hgt', W) as HTMLInputElement).oninput = (e) => { this.look.height = +(e.target as HTMLInputElement).value; this.change(); };
@@ -51,7 +52,7 @@ export class Menu {
   private settings(v: boolean) { this.sheet.classList.toggle('on', v); if (v) (this.sheet.querySelector('[data-back]') as HTMLElement).focus({ preventScroll: true }); }
   /** Rappel des boutons de la manette, avec les dessins de la bonne marque. */
   manette(b: (i: number) => string) { (this.sheet.querySelector('[data-pad]') as HTMLElement).innerHTML = ([['<kbd>stick gauche</kbd>', 'bouger'], [b(10), 'courir, klaxon'], [b(0), 'sauter, frein à main'], [b(3), 'interagir, monter, sortir'], [b(2), 'manger, dormir'], [b(1), 'retour, phares'], [b(7) + b(6), 'accélérer, freiner'], [b(7), 'lancer un objet'], [b(11), 'regarder derrière'], ['<kbd>croix ↑</kbd>', 'téléphone'], ['<kbd>croix ↓</kbd>', 'carte et GPS'], ['<kbd>croix ↓</kbd>' + b(2), 'changer de vue'], ['<kbd>stick droit ↻</kbd>', 'mouliner'], [b(9), 'pause']] as [string, string][]).map(([k, t]) => `<p>${k}${t}</p>`).join(''); }
-  private marks() { for (const [k, v] of [['q', this.s.quality], ['s', this.s.shower]]) this.sheet.querySelectorAll<HTMLElement>(`[data-${k}]`).forEach((b) => { const on = b.dataset[k] === v; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }); }
+  private marks() { for (const [k, v] of [['q', this.s.quality], ['s', this.s.shower], ['v', this.s.superman ?? 'non']]) this.sheet.querySelectorAll<HTMLElement>(`[data-${k}]`).forEach((b) => { const on = b.dataset[k] === v; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); }); }
   private racks = '';
   /** Penderie : une rangée de vêtements par emplacement, en photos. */
   private rail() {

@@ -44,8 +44,8 @@ export class Carte {
 
   constructor(private g: Game) {
     this.boite = el('radar', g.hud.root); this.mini = el('', this.boite, 'canvas') as HTMLCanvasElement; this.c = this.mini.getContext('2d')!; this.info = el('guide', g.hud.root);
-    this.plein = el('grandecarte', document.body); this.grand = el('', this.plein, 'canvas') as HTMLCanvasElement; this.G = this.grand.getContext('2d')!; const cote = el('cote', this.plein); el('script', cote, 'h2').textContent = 'Carte'; this.legende = el('legende', cote); this.aide = el('keys', this.plein); this.viseur = el('viseur', this.plein);
-    this.plein.addEventListener('mousemove', (e) => { if (!g.input.locked) { this.cur.x = e.clientX; this.cur.y = e.clientY; if (e.buttons & 1) this.glisse(-e.movementX, -e.movementY); } }); this.plein.addEventListener('wheel', (e) => { e.preventDefault(); this.zoome(-Math.sign(e.deltaY)); }, { passive: false }); let bas = [0, 0]; this.plein.addEventListener('mousedown', (e) => { bas = [e.clientX, e.clientY]; }); this.plein.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.plein = el('grandecarte', document.body); this.grand = el('', this.plein, 'canvas') as HTMLCanvasElement; this.G = this.grand.getContext('2d')!; const cote = el('cote', this.plein); el('script', cote, 'h2').textContent = 'Carte'; this.legende = el('legende', cote); this.aide = el('keys', this.plein); this.fiche = el('fiche', this.plein); this.fiche.hidden = true; this.viseur = el('viseur', this.plein);
+    this.plein.addEventListener('mousemove', (e) => { if (!g.input.locked) { this.cur.x = e.clientX; this.cur.y = e.clientY; if (e.buttons & 1) this.glisse(-e.movementX, -e.movementY); } }); this.plein.addEventListener('wheel', (e) => { e.preventDefault(); this.zoome(-Math.sign(e.deltaY)); }, { passive: false }); let bas = [0, 0]; this.plein.addEventListener('mousedown', (e) => { bas = [e.clientX, e.clientY]; if (!g.input.locked) { this.cur.x = e.clientX; this.cur.y = e.clientY; } }); this.plein.addEventListener('contextmenu', (e) => e.preventDefault());
     this.plein.addEventListener('mouseup', (e) => { if (g.input.locked) return; if (e.button === 2) this.efface(); else if (Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) < 5) this.clic(); }); addEventListener('resize', () => { this.taille = 0; this.sale = true; });
     const geo = new THREE.CylinderGeometry(0.85, 0.85, 3.2, 28, 1, true), a = new Float32Array(geo.attributes.position.count * 3), P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const k = P.getY(i) > 0 ? 0 : 1; a.set([k, k, k], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.translate(0, 1.6, 0);
     this.balise = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: GPS, vertexColors: true, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); this.balise.visible = false; this.balise.name = 'balise-gps';
@@ -55,8 +55,8 @@ export class Carte {
   get lieu(): Lieu | null { return this.g.vol?.on ? null : this.g.ile?.on ? 'ile' : ((Object.entries(this.g.autres).find(([, a]) => a?.on)?.[0] as Loin | undefined) ?? 'ville'); }
 
   // ---------- Repères ----------
-  reperes(): Repere[] {
-    const g = this.g, W = this.lieu; if (!W) return []; const la = g.la, R: Repere[] = [], put = (id: string, nom: string, x: number, z: number, i: Icone, teinte: string, bord = false) => R.push({ id, nom, x, z, icone: i, teinte, bord });
+  reperes(W: Lieu | null = this.lieu): Repere[] {
+    const g = this.g; if (!W) return []; const la = W === 'ville' || W === 'ile' ? null : g.autres[W], R: Repere[] = [], put = (id: string, nom: string, x: number, z: number, i: Icone, teinte: string, bord = false) => R.push({ id, nom, x, z, icone: i, teinte, bord });
     if (la) { la.reperes(put); return R; }
     if (W === 'ville') {
       put('maison', 'Chez toi', 7.2, 9.4, 'maison', '#3f8fd0', true); put('aeroport', 'Aéroport (arrêt de la navette)', 11.9, 21.6, 'avion', '#2f9fb5', true); put('ecole', 'École des Tilleuls', 129.6, 26, 'ecole', '#6f63c9');
@@ -111,11 +111,11 @@ export class Carte {
     c.fillStyle = '#4f8fa8'; c.beginPath(); c.arc(94, 44.5, 2.6, 0, 7); c.fill(); c.fillStyle = 'rgba(96,140,84,.9)'; for (const [x, z, r] of [[-0.8, 45.6, 2.6], [-10.6, 14.6, 2.2], [13.6, 44.5, 2.4], [17.9, 14, 2], [-22.6, 37.4, 2.4], [32, 40, 2.2], [80, 35.6, 1.8], [87, 35.6, 1.8], [101, 35.6, 1.8], [108, 35.6, 1.8], [80, 47.5, 2], [108, 47.5, 2], [94, 9.5, 2.6], [90, -7, 2.4], [99, -8, 2.4], [110, -6, 2.2], [57, -4, 2.2], [45.2, -5, 2.2], [-30, -4, 2.4], [24, -6, 2.2]]) { c.beginPath(); c.arc(x, z, r, 0, 7); c.fill(); }
     if (detail) { c.fillStyle = 'rgba(16,20,22,.92)'; c.textAlign = 'center'; c.textBaseline = 'middle'; const T = (t: string, x: number, z: number, r = 0, s = 2.7) => { c.save(); c.translate(x, z); c.rotate(r); c.font = `600 ${s}px system-ui, sans-serif`; c.fillText(t, 0, 0.1); c.restore(); }; T('Rue des Tilleuls', 34, 25.9); T('Rue du Moulin', 66.1, 0, -Math.PI / 2); T('Rue de l’École', 122.1, 2, -Math.PI / 2); T('Rue du Nord', 94, -21.9); T('Rue du Lavoir', 94, 77.1); }
   }
-  private autour = '#2c3b31';
+  private autour = '#2c3b31'; private faits = new Set<Lieu>(); private fiche!: HTMLElement;
   private fond(W: Lieu) {
-    const deja = this.fonds[W]; if (deja) return deja; const img = document.createElement('canvas'), c = img.getContext('2d')!;
+    const L = W !== 'ville' && W !== 'ile' ? this.g.autres[W]! : null, deja = this.fonds[W]; if (deja && (!L || !L.pret || this.faits.has(W))) return deja; if (L?.pret) this.faits.add(W); const img = document.createElement('canvas'), c = img.getContext('2d')!;
     if (W === 'ville') { const k = 5, x0 = -72, z0 = -52; img.width = 226 * k; img.height = 158 * k; c.scale(k, k); c.translate(-x0, -z0); this.ville(c, false); return (this.fonds.ville = { img, x0, z0, k }); }
-    if (W !== 'ile') { const { img, x0, z0, k, fond } = this.g.la!.plan(); this.autour = fond; return (this.fonds[W] = { img, x0, z0, k }); }
+    if (L) { const { img, x0, z0, k, fond } = L.plan(); if (L.on) this.autour = fond; return (this.fonds[W] = { img, x0, z0, k }); }
     const N = 400, pas = 1, im = c.createImageData(N, N), x0 = -200, z0 = -190; img.width = img.height = N; const col = (d: number): [number, number, number] => (d > 26 ? [58, 92, 58] : d > 1.5 ? [196, 172, 124] : d > 0 ? [168, 148, 108] : d > -9 ? [74, 146, 158] : d > -30 ? [44, 112, 132] : d > -62 ? [30, 84, 108] : [22, 62, 86]);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = x0 + i * pas, z = z0 + j * pas, d = rivage(x, z), [r, g, b] = col(z < -14 && d > 12 ? 40 : d); im.data.set([r, g, b, 255], (j * N + i) * 4); } c.putImageData(im, 0, 0); c.translate(-x0, -z0); const pz = this.ponz; c.fillStyle = '#a9855a'; c.fillRect(-31.2, pz, 2.4, 24); c.fillStyle = '#ddd2bd'; c.fillRect(-21.4, -13.4, 26, 20); c.fillRect(4.6, -13.4, 19.8, 9.5); c.fillStyle = '#7d6a58'; c.fillRect(-20.8, -13.2, 13.7, 7); c.fillRect(1, -13.2, 23.4, 7); c.fillStyle = '#4fb3cf'; c.fillRect(-17, -2.6, 14, 6.2); c.fillStyle = '#9a7a4e'; c.fillRect(-17.3, this.pailz - 2.6, 6.6, 5.2);
     return (this.fonds.ile = { img, x0: x0 + ILE.x, z0: z0 + ILE.z, k: 1 / pas });
@@ -140,38 +140,92 @@ export class Carte {
   private fleche(c: CanvasRenderingContext2D, x: number, y: number, a: number, r: number) { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(0, -r); c.lineTo(r * 0.72, r * 0.82); c.lineTo(0, r * 0.42); c.lineTo(-r * 0.72, r * 0.82); c.closePath(); c.fillStyle = '#fff'; c.strokeStyle = '#12181b'; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore(); }
   private trace(c: CanvasRenderingContext2D, R: P2[], teinte: string, w: number) { c.lineCap = c.lineJoin = 'round'; for (const [e, t] of [[w * 1.5, 'rgba(12,10,20,.6)'], [w, teinte]] as [number, string][]) { c.lineWidth = e; c.strokeStyle = t; c.beginPath(); R.forEach((q, i) => (i ? c.lineTo(...q) : c.moveTo(...q))); c.stroke(); } }
 
-  // ---------- Grande carte ----------
+  // ---------- Grande carte : le monde entier ----------
   /** Milieu de la partie visible, à gauche de la liste. */ private get mx() { return (innerWidth - Math.min(300, innerWidth * 0.36)) / 2; }
-  ouvre() { if (!this.lieu) { this.g.hud.toast('Pas de carte ici : suis la flèche jaune.'); return false; } this.ouverte = true; const p = this.g.player.pos, la = this.g.la, C = la?.cadre, ile = this.lieu === 'ile' || !!la; this.L = this.reperes(); this.vue = la && C ? { x: la.o.x + C.x, z: la.o.z + C.z, k: Math.min((this.mx * 2) / C.w, innerHeight / C.h) } : ile ? { x: ILE.x, z: ILE.z + 12, k: Math.min(this.mx / 150, innerHeight / 210) } : { x: 44, z: 28, k: Math.min(this.mx / 96, innerHeight / 118) }; this.mini0 = Math.min(1.6, this.vue.k * 0.95); this.cur = { x: this.mx, y: innerHeight / 2 }; if (!ile || la) { this.cur.x += (p.x - this.vue.x) * this.vue.k; this.cur.y += (p.z - this.vue.z) * this.vue.k; } this.plein.classList.add('on'); this.liste(true); this.sale = true; this.g.sound.brush(1.8); return true; }
-  ferme() { this.ouverte = false; this.plein.classList.remove('on'); this.g.sound.click(); }
-  private mini0 = 1.6;
-  glisse(dx: number, dy: number) { this.vue.x += dx / this.vue.k; this.vue.z += dy / this.vue.k; const la = this.g.la; if (la) { const C = la.cadre; this.vue.x = THREE.MathUtils.clamp(this.vue.x, la.o.x + C.x - C.w / 2, la.o.x + C.x + C.w / 2); this.vue.z = THREE.MathUtils.clamp(this.vue.z, la.o.z + C.z - C.h / 2, la.o.z + C.z + C.h / 2); this.sale = true; return; } const ile = this.lieu === 'ile'; this.vue.x = THREE.MathUtils.clamp(this.vue.x, ile ? ILE.x - 190 : -45, ile ? ILE.x + 190 : 140); this.vue.z = THREE.MathUtils.clamp(this.vue.z, ile ? -180 : -35, ile ? 200 : 92); this.sale = true; }
-  zoome(s: number, x0 = this.cur.x, y0 = this.cur.y) { this.cur.x = x0; this.cur.y = y0; const v = this.vue, k = THREE.MathUtils.clamp(v.k * 1.18 ** s, this.mini0, 22), x = v.x + (this.cur.x - this.mx) / v.k, z = v.z + (this.cur.y - innerHeight / 2) / v.k; v.x = x - (this.cur.x - this.mx) / k; v.z = z - (this.cur.y - innerHeight / 2) / k; v.k = k; this.glisse(0, 0); }
-  /** Clic : sur un repère, sur un nom de la liste, ou n'importe où. */
-  private clic() {
-    const e = document.elementFromPoint(this.cur.x, this.cur.y)?.closest<HTMLElement>('[data-r]'); let r = e ? this.L.find((k) => k.id === e.dataset.r) : this.sous; if (e?.dataset.r === '-') { this.efface(); return; }
-    if (r) { if (this.but?.id === r.id) this.efface(); else this.vers({ x: r.x, z: r.z, nom: r.nom, id: r.id }); return; } if (e) return; const x = this.vue.x + (this.cur.x - this.mx) / this.vue.k, z = this.vue.z + (this.cur.y - innerHeight / 2) / this.vue.k; if (this.but && Math.hypot(this.but.x - x, this.but.z - z) * this.vue.k < 14) this.efface(); else this.vers({ x, z, nom: 'Point' }); r = undefined;
+  /** Chaque endroit du jeu, posé sur la même carte. mx, mz : sa place sur la carte ; s : sa taille ; cx, cz, w, h : la partie du monde montrée. */
+  private get monde(): Endroit[] {
+    const M = this.g.autres.mont!, J = this.g.autres.jungle!;
+    return [
+      { id: 'ville', nom: 'La ville', mx: 0, mz: 0, s: 1.3, cx: 41, cz: 27, w: 226, h: 158 },
+      { id: 'ile', nom: 'L’île du Lagon', mx: 420, mz: 50, s: 0.8, cx: ILE.x, cz: ILE.z + 10, w: 330, h: 330 },
+      { id: 'mont', nom: 'Val-Blanc (ski)', mx: 0, mz: -400, s: 0.66, cx: M.o.x + M.cadre.x, cz: M.o.z + M.cadre.z, w: M.cadre.w, h: M.cadre.h },
+      { id: 'jungle', nom: 'Ribeira (jungle)', mx: -360, mz: 40, s: 0.85, cx: J.o.x + J.cadre.x, cz: J.o.z + J.cadre.z, w: J.cadre.w, h: J.cadre.h },
+    ];
   }
-  private get sous() { let b: Repere | undefined, d = 17; for (const r of this.L) { const k = Math.hypot(this.mx + (r.x - this.vue.x) * this.vue.k - this.cur.x, innerHeight / 2 + (r.z - this.vue.z) * this.vue.k - this.cur.y); if (k < d) { d = k; b = r; } } return b; }
+  private static BORDS = { x0: -495, x1: 575, z0: -665, z1: 210 };
+  private versMonde(e: Endroit, x: number, z: number): P2 { return [e.cx + (x - e.mx) / e.s, e.cz + (z - e.mz) / e.s]; }
+  private versCarte(e: Endroit, x: number, z: number): P2 { return [e.mx + (x - e.cx) * e.s, e.mz + (z - e.cz) * e.s]; }
+  private ecran(x: number, z: number): P2 { const v = this.vue; return [this.mx + (x - v.x) * v.k, innerHeight / 2 + (z - v.z) * v.k]; }
+  /** Les repères de chaque endroit, relevés à l'ouverture. */ private tous: { e: Endroit; L: Repere[] }[] = []; private choix: { e: Endroit; x: number; z: number; nom: string; id?: string } | null = null; private noms: { e: Endroit; x0: number; y0: number; x1: number; y1: number }[] = [];
+
+  ouvre() {
+    this.ouverte = true; this.choix = null; this.fiche.hidden = true; this.tous = this.monde.map((e) => ({ e, L: this.reperes(e.id) })); this.L = this.reperes();
+    const B = Carte.BORDS; this.mini0 = Math.min((this.mx * 2) / (B.x1 - B.x0), innerHeight / (B.z1 - B.z0)) * 0.96; this.vue = { x: (B.x0 + B.x1) / 2, z: (B.z0 + B.z1) / 2, k: this.mini0 };
+    this.cur = { x: this.mx, y: innerHeight / 2 }; this.plein.classList.add('on'); this.sale = true; this.cle = ''; this.liste(true); this.g.sound.click(); return true;
+  }
+  ferme() { this.ouverte = false; this.choix = null; this.plein.classList.remove('on'); this.g.sound.click(); }
+  private mini0 = 0.3;
+  glisse(dx: number, dy: number) { const B = Carte.BORDS; this.vue.x = THREE.MathUtils.clamp(this.vue.x + dx / this.vue.k, B.x0, B.x1); this.vue.z = THREE.MathUtils.clamp(this.vue.z + dy / this.vue.k, B.z0, B.z1); this.sale = true; }
+  zoome(s: number, x0 = this.cur.x, y0 = this.cur.y) { this.cur.x = x0; this.cur.y = y0; const v = this.vue, k = THREE.MathUtils.clamp(v.k * 1.18 ** s, this.mini0, 16), x = v.x + (x0 - this.mx) / v.k, z = v.z + (y0 - innerHeight / 2) / v.k; v.x = x - (x0 - this.mx) / k; v.z = z - (y0 - innerHeight / 2) / k; v.k = k; this.glisse(0, 0); }
+  /** Montre un endroit en entier. */
+  private cadre1(e: Endroit) { this.vue = { x: e.mx, z: e.mz, k: Math.min((this.mx * 2) / (e.w * e.s), (innerHeight - 40) / (e.h * e.s)) * 0.92 }; this.sale = true; }
+  private choisit(e: Endroit, x: number, z: number, nom: string, id?: string) {
+    this.choix = { e, x, z, nom, id }; const ici = this.lieu === e.id; this.fiche.replaceChildren(); el('script', this.fiche, 'b').textContent = nom; el('', this.fiche, 'small').textContent = e.nom;
+    const bouton = (a: string, t: string, c = '') => { const b = el(c, this.fiche, 'button'); b.dataset.a = a; b.textContent = t; };
+    bouton('aller', 'Y aller', 'fort'); if (ici) bouton('gps', this.but && this.but.x === x && this.but.z === z ? 'Effacer le GPS' : 'GPS'); bouton('non', '✕'); this.fiche.hidden = false; this.sale = true; this.g.sound.tone(880, 0.06, 0.04, 'sine', 1180);
+  }
+  private oublie() { this.choix = null; this.fiche.hidden = true; this.sale = true; }
+  /** Le repère sous le doigt ou le curseur. */
+  private get sous(): { e: Endroit; r: Repere } | undefined { let b: { e: Endroit; r: Repere } | undefined, d = 22; for (const { e, L } of this.tous) for (const r of L) { if (!this.montre(e, r)) continue; const [x, y] = this.ecran(...this.versCarte(e, r.x, r.z)), k = Math.hypot(x - this.cur.x, y - this.cur.y); if (k < d) { d = k; b = { e, r }; } } return b; }
+  /** De loin, seuls les grands repères ; de près, tout. */ private montre(e: Endroit, r: Repere) { return this.vue.k * e.s > 0.85 || (!!r.bord && this.vue.k * e.s > 0.3); }
+  private clic() {
+    const d = document.elementFromPoint(this.cur.x, this.cur.y)?.closest<HTMLElement>('[data-a],[data-r],[data-p],.fiche,.cote'), c = this.choix;
+    if (d?.dataset.a) { const a = d.dataset.a; if (!c) return; if (a === 'aller') { void this.g.aller(c.e.id, c.x, c.z, c.nom); return; } if (a === 'gps') { if (this.but && this.but.x === c.x && this.but.z === c.z) this.efface(); else this.vers({ x: c.x, z: c.z, nom: c.nom, id: c.id }); this.g.fermeCarte(); return; } this.oublie(); return; }
+    if (d?.dataset.p) { const q = this.tous.find((t) => t.e.id === d.dataset.p); if (q) { this.oublie(); this.cadre1(q.e); } return; }
+    if (d?.dataset.r) { if (d.dataset.r === '-') { this.efface(); this.oublie(); return; } const q = this.tous.find((t) => t.e.id === d.dataset.l), r = q?.L.find((k) => k.id === d.dataset.r); if (q && r) { const [x, z] = this.versCarte(q.e, r.x, r.z); this.vue = { x, z, k: Math.max(this.vue.k, 1.7 / q.e.s) }; this.choisit(q.e, r.x, r.z, r.nom, r.id); } return; }
+    if (d) return;
+    const s = this.sous; if (s) { this.choisit(s.e, s.r.x, s.r.z, s.r.nom, s.r.id); return; }
+    const n = this.noms.find((n) => this.cur.x > n.x0 && this.cur.x < n.x1 && this.cur.y > n.y0 && this.cur.y < n.y1); if (n) { this.oublie(); this.cadre1(n.e); return; }
+    const v = this.vue, mx = v.x + (this.cur.x - this.mx) / v.k, mz = v.z + (this.cur.y - innerHeight / 2) / v.k, q = this.tous.find(({ e }) => Math.abs(mx - e.mx) < (e.w * e.s) / 2 && Math.abs(mz - e.mz) < (e.h * e.s) / 2);
+    if (!q) { this.oublie(); return; } if (v.k * q.e.s < 0.7) { this.oublie(); this.cadre1(q.e); return; } const [x, z] = this.versMonde(q.e, mx, mz); this.choisit(q.e, x, z, 'Point choisi');
+  }
   private cle = '';
   private liste(force = false) {
-    if (!this.ouverte) return; const p = this.g.player.pos, cle = this.L.map((r) => r.id).join() + (this.but?.id ?? (this.but ? '+' : '')); if (!force && cle === this.cle) return; this.cle = cle; this.legende.replaceChildren(); const vus = new Set<string>();
-    for (const r of this.L) { if (vus.has(r.nom)) continue; vus.add(r.nom); const b = el('', this.legende, 'button'); b.dataset.r = r.id; const i = el('', b, 'canvas') as HTMLCanvasElement; i.width = i.height = 44; icone(i.getContext('2d')!, r.icone, 22, 22, 19, r.teinte); el('', b, 'span').textContent = r.nom; el('', b, 'i').textContent = metres(Math.hypot(r.x - p.x, r.z - p.z)); b.classList.toggle('sel', this.but?.id === r.id); }
-    if (this.but) { const b = el('oter', this.legende, 'button'); b.dataset.r = '-'; b.textContent = 'Effacer la destination'; }
+    if (!this.ouverte) return; const p = this.g.player.pos, cle = String(this.lieu) + (this.but?.id ?? (this.but ? '+' : '')); if (!force && cle === this.cle) return; this.cle = cle; this.legende.replaceChildren();
+    for (const { e, L } of [...this.tous].sort((a, b) => Number(b.e.id === this.lieu) - Number(a.e.id === this.lieu))) {
+      const t = el('pays', this.legende, 'button'); t.dataset.p = e.id; t.textContent = e.nom + (e.id === this.lieu ? ' (tu es là)' : '');
+      const vus = new Set<string>(); for (const r of L) { if (vus.has(r.nom)) continue; vus.add(r.nom); const b = el('', this.legende, 'button'); b.dataset.r = r.id; b.dataset.l = e.id; const i = el('', b, 'canvas') as HTMLCanvasElement; i.width = i.height = 44; icone(i.getContext('2d')!, r.icone, 22, 22, 19, r.teinte); el('', b, 'span').textContent = r.nom; el('', b, 'i').textContent = e.id === this.lieu ? metres(Math.hypot(r.x - p.x, r.z - p.z)) : ''; b.classList.toggle('sel', this.but?.id === r.id); }
+    }
+    if (this.but) { const b = el('oter', this.legende, 'button'); b.dataset.r = '-'; b.textContent = 'Effacer le GPS'; }
   }
   /** À chaque image quand la grande carte est ouverte. */
   controls(dt: number) {
     const g = this.g, I = g.input, W = innerWidth, H = innerHeight; if (I.hit('KeyM') || I.hit('Escape') || I.hit('KeyE')) { g.fermeCarte(); return; }
     const mx = I.mouseX, my = I.mouseY; if (mx || my) { const nx = this.cur.x + mx, ny = this.cur.y + my; this.cur.x = THREE.MathUtils.clamp(nx, 6, W - 6); this.cur.y = THREE.MathUtils.clamp(ny, 6, H - 6); if (nx !== this.cur.x || ny !== this.cur.y) this.glisse(nx - this.cur.x, ny - this.cur.y); }
-    const M = I.marche; if (M.k) this.glisse(M.x * 620 * dt, M.z * 620 * dt); if (I.wheel) this.zoome(-I.wheel); if (I.hit('Mouse0')) this.clic(); if (I.hit('Mouse2')) this.efface();
-    const e = document.elementFromPoint(this.cur.x, this.cur.y)?.closest<HTMLElement>('[data-r]') ?? null, r = e ? null : this.sous, sur = e ?? (r ? this.legende.querySelector<HTMLElement>(`[data-r="${r.id}"]`) : null); if (sur !== this.survol) { this.survol?.classList.remove('vu'); sur?.classList.add('vu'); this.survol = sur; this.sale = true; }
-    this.viseur.style.transform = `translate(${this.cur.x}px, ${this.cur.y}px)`; this.plein.classList.toggle('libre', !I.locked && !g.manette.marque); const k = [['Clic', this.but ? 'Changer de destination' : 'Aller là'], ['Clic droit', 'Effacer'], ['Molette', 'Zoom'], ['M', 'Fermer']].map(([a, b]) => `<span>${g.hud.touche(a)}${b}</span>`).join(''); if (this.aide.dataset.k !== k) { this.aide.innerHTML = k; this.aide.dataset.k = k; }
-    if ((this.listeT -= dt) <= 0) { this.listeT = 0.5; if (this.suivi) this.route = this.chemin([g.player.pos.x, g.player.pos.z], [this.suivi.x, this.suivi.z]); else this.route = []; this.sale = true; } if (this.sale) this.peint(r);
+    const M = I.marche; if (M.k) this.glisse(M.x * 620 * dt, M.z * 620 * dt); if (I.wheel) this.zoome(-I.wheel); if (I.hit('Mouse0')) this.clic(); if (I.hit('Mouse2')) { this.efface(); this.oublie(); }
+    const e = document.elementFromPoint(this.cur.x, this.cur.y)?.closest<HTMLElement>('[data-r],[data-a],[data-p]') ?? null; if (e !== this.survol) { this.survol?.classList.remove('vu'); e?.classList.add('vu'); this.survol = e; this.sale = true; }
+    this.viseur.style.transform = `translate(${this.cur.x}px, ${this.cur.y}px)`; this.plein.classList.toggle('libre', !I.locked && !g.manette.marque); const k = [['Clic', 'Choisir'], ['Clic droit', 'Effacer'], ['Molette', 'Zoom'], ['M', 'Fermer']].map(([a, b]) => `<span>${g.hud.touche(a)}${b}</span>`).join(''); if (this.aide.dataset.k !== k) { this.aide.innerHTML = k; this.aide.dataset.k = k; }
+    if ((this.listeT -= dt) <= 0) { this.listeT = 0.5; if (this.suivi && this.lieu) this.route = this.chemin([g.player.pos.x, g.player.pos.z], [this.suivi.x, this.suivi.z]); else this.route = []; this.liste(); this.sale = true; } if (this.sale) this.peint();
   }
-  private peint(vu: Repere | null | undefined) {
-    this.sale = false; const q = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, c = this.G, v = this.vue, W0 = this.lieu, ile = W0 === 'ile', la = this.g.la; if (la) this.fond(W0!); if (this.grand.width !== Math.round(W * q) || this.grand.height !== Math.round(H * q)) { this.grand.width = Math.round(W * q); this.grand.height = Math.round(H * q); } c.setTransform(q, 0, 0, q, 0, 0); c.fillStyle = ile ? 'rgb(22,62,86)' : la ? this.autour : '#2c3b31'; c.fillRect(0, 0, W, H);
-    c.save(); c.translate(this.mx, H / 2); c.scale(v.k, v.k); c.translate(-v.x, -v.z); if (ile || la) { const f = this.fond(W0!); c.drawImage(f.img, f.x0, f.z0, f.img.width / f.k, f.img.height / f.k); } else this.ville(c, true); const S = this.suivi; if (S && this.route.length < 2) this.route = this.chemin([this.g.player.pos.x, this.g.player.pos.z], [S.x, S.z]); if (S) this.trace(c, this.route, S.teinte, 6 / v.k); c.restore();
-    const at = (x: number, z: number): P2 => [this.mx + (x - v.x) * v.k, H / 2 + (z - v.z) * v.k]; for (const r of this.L) { const [x, y] = at(r.x, r.z); icone(c, r.icone, x, y, r === vu ? 16 : r.icone === 'voiture' ? 10 : 13, r.teinte); } if (S) { const [x, y] = at(S.x, S.z); icone(c, 'point', x, y - 13, 17, S.teinte, true); } const p = this.g.player; this.fleche(c, ...at(p.pos.x, p.pos.z), Math.PI - p.facing, 13);
-    const nom = vu?.nom; if (nom && vu) { const [x, y] = at(vu.x, vu.z); c.font = '600 14px system-ui, sans-serif'; const l = c.measureText(nom).width; c.fillStyle = 'rgba(14,19,21,.9)'; c.beginPath(); c.roundRect(x - l / 2 - 10, y - 47, l + 20, 26, 6); c.fill(); c.fillStyle = CLAIR; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nom, x, y - 34); }
+  private peint() {
+    this.sale = false; const q = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, c = this.G, v = this.vue, W0 = this.lieu; if (this.grand.width !== Math.round(W * q) || this.grand.height !== Math.round(H * q)) { this.grand.width = Math.round(W * q); this.grand.height = Math.round(H * q); }
+    c.setTransform(q, 0, 0, q, 0, 0); c.fillStyle = '#274a63'; c.fillRect(0, 0, W, H);
+    c.save(); c.translate(this.mx, H / 2); c.scale(v.k, v.k); c.translate(-v.x, -v.z);
+    // Les trajets depuis la ville, en pointillés
+    c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 3 / v.k; c.setLineDash([10 / v.k, 9 / v.k]); c.beginPath(); for (const { e } of this.tous) if (e.id !== 'ville') { c.moveTo(0, 0); c.lineTo(e.mx, e.mz); } c.stroke(); c.setLineDash([]);
+    for (const { e } of this.tous) {
+      const l = e.w * e.s, h = e.h * e.s; c.save(); c.beginPath(); c.roundRect(e.mx - l / 2, e.mz - h / 2, l, h, 16); c.fillStyle = e.id === 'ile' ? 'rgb(22,62,86)' : e.id === 'mont' ? '#8d9db3' : e.id === 'jungle' ? '#33502f' : '#2c3b31'; c.fill(); c.clip(); c.translate(e.mx, e.mz); c.scale(e.s, e.s); c.translate(-e.cx, -e.cz);
+      if (e.id === 'ville') this.ville(c, v.k * e.s > 1.1); else { const f = this.fond(e.id); c.drawImage(f.img, f.x0, f.z0, f.img.width / f.k, f.img.height / f.k); } c.restore();
+      c.beginPath(); c.roundRect(e.mx - l / 2, e.mz - h / 2, l, h, 16); c.strokeStyle = e.id === W0 ? '#ffd34d' : 'rgba(255,255,255,.55)'; c.lineWidth = (e.id === W0 ? 3 : 1.5) / v.k; c.stroke();
+    }
+    const S = this.suivi, ici = this.tous.find((t) => t.e.id === W0); if (S && ici && this.route.length > 1) this.trace(c, this.route.map((p) => this.versCarte(ici.e, p[0], p[1])), S.teinte, 6 / v.k); c.restore();
+    for (const { e, L } of this.tous) for (const r of L) { if (!this.montre(e, r)) continue; const [x, y] = this.ecran(...this.versCarte(e, r.x, r.z)); if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue; icone(c, r.icone, x, y, v.k * e.s > 0.85 ? (r.icone === 'voiture' ? 9 : 12) : 6.5, r.teinte); }
+    if (S && ici) { const [x, y] = this.ecran(...this.versCarte(ici.e, S.x, S.z)); icone(c, 'point', x, y - 13, 16, S.teinte, true); }
+    if (this.choix) { const [x, y] = this.ecran(...this.versCarte(this.choix.e, this.choix.x, this.choix.z)); c.beginPath(); c.arc(x, y, 17, 0, 7); c.lineWidth = 3; c.strokeStyle = '#ffd34d'; c.stroke(); }
+    if (ici) { const p = this.g.player, [x, y] = this.ecran(...this.versCarte(ici.e, p.pos.x, p.pos.z)); this.fleche(c, x, y, Math.PI - p.facing, 12); }
+    // Le nom de chaque endroit, au-dessus : on le touche pour zoomer dessus
+    this.noms = []; c.font = '700 14px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (const { e } of this.tous) { const [x, y0] = this.ecran(e.mx, e.mz - (e.h * e.s) / 2), y = Math.max(16, y0 - 14), t = e.id === W0 ? e.nom + ' •' : e.nom, l = c.measureText(t).width + 18; if (y0 < -e.h * e.s * v.k) continue; c.fillStyle = 'rgba(14,19,21,.88)'; c.beginPath(); c.roundRect(x - l / 2, y - 12, l, 24, 12); c.fill(); c.fillStyle = e.id === W0 ? '#ffd34d' : CLAIR; c.fillText(t, x, y + 0.5); this.noms.push({ e, x0: x - l / 2, x1: x + l / 2, y0: y - 18, y1: y + 18 }); }
   }
 }
+
+type Endroit = { id: Lieu; nom: string; mx: number; mz: number; s: number; cx: number; cz: number; w: number; h: number };

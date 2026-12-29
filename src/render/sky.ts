@@ -77,7 +77,7 @@ export class Sky {
   /** À l'intérieur : les ombres du soleil ne sont calculées qu'autour de toi, et moins souvent. */ dedans = false;
   setQuality(q: Quality) {
     this.pas = q === 'haute' ? 2 : q === 'moyenne' ? 2 : TACTILE ? 4 : 3; this.sun.shadow.autoUpdate = false; this.sun.shadow.needsUpdate = true;
-    const s = this.sun.shadow, r = q === 'basse' ? 22 : 30; this.large = this.zone = r;
+    const s = this.sun.shadow, r = q === 'basse' ? 22 : q === 'haute' ? 42 : 30; /* haute : des ombres qu'on voit plus loin */ this.large = this.zone = r;
     s.mapSize.setScalar(TACTILE && q !== 'haute' ? 1024 : q === 'haute' ? 4096 : 2048); s.map?.dispose(); s.map = null;
     Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 130 }); s.camera.updateProjectionMatrix(); s.radius = 3;
   }

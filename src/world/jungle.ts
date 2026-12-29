@@ -144,7 +144,7 @@ export class Jungle extends Ailleurs {
   }
 
   update(dt: number, live: boolean) {
-    if (!this.pret) return; const g = this.g, cam = g.view.camera, q = g.view.quality === 'basse' ? 0.62 : TACTILE ? 0.78 : 1; this.arbres.update(dt, cam, q); this.sousbois.update(dt, cam.position, q); this.flore.quality = q === 1 ? 1 : q > 0.7 ? 0.8 : 0.55; this.flore.update(dt, cam); this.riviere.update(dt, g.sky, g.view.scene.fog as THREE.FogExp2, g.view.gl.domElement.height, g.mouille);
+    if (!this.pret) return; const g = this.g, cam = g.view.camera, q = g.view.quality === 'basse' ? 0.62 : TACTILE && g.view.quality !== 'haute' ? 0.78 : 1; this.arbres.update(dt, cam, q); this.sousbois.update(dt, cam.position, q); this.flore.quality = q === 1 ? 1 : q > 0.7 ? 0.8 : 0.55; this.flore.update(dt, cam); this.riviere.update(dt, g.sky, g.view.scene.fog as THREE.FogExp2, g.view.gl.domElement.height, g.mouille);
     const u = (this.rayons.material as THREE.ShaderMaterial).uniforms, s = g.sky.sunDir; (u.uSoleil.value as THREE.Vector3).copy(s); u.uK.value = 0.05 * sm(s.y, 0.08, 0.35) * Math.min(1, g.sky.sun.intensity / 4.5) * (1 - g.mouille); (u.uC.value as THREE.Color).copy(g.sky.sun.color); if (this.feu) this.feu.emissiveIntensity = 3 * (1 - sm(s.y, -0.05, 0.12)); this.hauteurs.update(dt); if (live) this.bain.update(dt); this.animaux.update(dt); this.camp.update(dt); this.temple.update(dt); const dc = cam.position.distanceTo(V9.set(this.o.x + CHUTE.x, 3, this.o.z + CHUTE.z)); g.sound.jungle(1, clamp(1 - dc / 85, 0, 1) ** 2, s.y < 0 ? 1 : 0, dt); u.uT.value += dt; this.rayons.visible = (u.uK.value as number) > 0.002; void live;
   }
 }

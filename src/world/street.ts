@@ -217,10 +217,11 @@ export class Street {
     for (const L of carres.values()) { const im = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((b, k) => { im.setMatrixAt(k, b.M); im.setColorAt(k, b.c); }); im.receiveShadow = true; im.computeBoundingSphere(); im.userData.libre = true; this.t.scene.add(im); const c = im.boundingSphere!.center; this.grass.push({ im, n: L.length, x: c.x, z: c.z }); }
   }
 
-  setQuality(q: string) { this.dense = q === 'haute' ? 1 : q === 'moyenne' ? 0.7 : 0.35; }
+  setQuality(q: string) { this.dense = q === 'haute' ? 1 : q === 'moyenne' ? 0.7 : 0.35; this.portee = q === 'haute' ? 1.45 : 1; }
+  /** Qualité haute : herbe et brindilles visibles plus loin. */ private portee = 1;
 
   update(dt: number, hour: number) {
-    this.wind.value += dt; const p = this.g.player.pos; for (const m of this.twigs) m.visible = m.boundingSphere!.center.distanceTo(p) < 48; const cam = this.g.view.camera.position; for (const h of this.grass) { const d = Math.hypot(h.x - cam.x, h.z - cam.z), k = Math.min(1, Math.max(0, (44 - d) / 26)); h.im.visible = k > 0.02; h.im.count = Math.floor(h.n * this.dense * k); }
+    this.wind.value += dt; const p = this.g.player.pos; for (const m of this.twigs) m.visible = m.boundingSphere!.center.distanceTo(p) < 48 * this.portee; const cam = this.g.view.camera.position; for (const h of this.grass) { const d = Math.hypot(h.x - cam.x, h.z - cam.z), k = Math.min(1, Math.max(0, (44 * this.portee - d) / (26 * this.portee))); h.im.visible = k > 0.02; h.im.count = Math.floor(h.n * this.dense * k); }
     const evening = hour > 18.7 && hour < 23.2 ? Math.min(1, (hour - 18.7) * 2) : hour > 5.8 && hour < 7.4 ? 0.7 : hour >= 23.2 || hour < 1 ? 0.12 : 0;
     this.windowMats.forEach((m, i) => { const h = m.userData.home as string, someone = this.g.npcs?.isHome(h) ?? false ? 1 : 0; m.emissiveIntensity = evening * (h[0] === '*' ? (h === '*2' || h === '*5' ? 0.03 : 0.75) : someone * (1.1 + (i % 3) * 0.2)); });
   }

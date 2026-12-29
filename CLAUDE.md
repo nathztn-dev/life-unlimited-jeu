@@ -38,7 +38,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.31.0 | jeu léger : rien n'est dessiné derrière la caméra ni derrière les murs, images à la demande au téléphone, marche sans blocage, journal de plantage, textures plus fines | remplacée par la 1.32.0 |
 | 1.32.0 | mode vol façon super-héros, grande carte du monde entier avec « Y aller », ski et luge bien plus rapides | remplacée par la 1.33.0 |
 | 1.33.0 | écran épuré (bouton d'action sans phrase, voiture simplifiée, missions dans le téléphone, besoins visibles seulement quand ils baissent), Maison de l'emploi en cinq grandes cartes | remplacée par la 1.34.0 |
-| 1.34.0 | chat écrit et vocal avec les nouveaux visages et dans les lieux de vacances, le gros bouton ouvre la discussion, voix au haut-parleur (prof, avion, guide, radio de voiture), Léna et Noah faciles à rejoindre avec rendez-vous notés | **en ligne** (`main`) depuis le 29 décembre 2026 |
+| 1.34.0 | chat écrit et vocal avec les nouveaux visages et dans les lieux de vacances, le gros bouton ouvre la discussion, voix au haut-parleur (prof, avion, guide, radio de voiture), Léna et Noah faciles à rejoindre avec rendez-vous notés | remplacée par la 1.35.0 |
+| 1.35.0 | qualité Haute plus belle (image plus nette, ombres, herbe et détails visibles plus loin) | **en ligne** (`main`) depuis le 29 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 

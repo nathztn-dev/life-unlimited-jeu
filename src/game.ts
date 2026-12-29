@@ -153,7 +153,10 @@ export class Game {
   private bindChar(mats: THREE.MeshStandardMaterial[], inside: boolean) { mats.forEach((m) => this.light.bindInside(m, inside)); }
   private wakeInBed() { this.player.lie(this.house.bed.head.clone(), 0, this.house.bed.exit); this.player.camYaw = -0.62; this.player.camPitch = 0.3; }
 
+  /** La brume de l'endroit ; en qualité haute on voit un peu plus loin. */
+  private brume() { const f = this.view.scene.fog as THREE.FogExp2 | null; if (f) f.density = { ville: 0.0036, ile: 0.00105, aero: 0.00042, mont: 0.00042, jungle: 0.0042 }[this.lieu] * (this.settings.quality === 'haute' ? 0.8 : 1); if (this.tri) this.tri.fin = this.settings.quality === 'haute'; }
   applySettings(s: Settings) {
+    queueMicrotask(() => this.brume());
     if (s.superman !== 'oui') this.player?.envol(false);
     this.settings = s; this.flux?.qualite(s.quality); this.sound.setVolume(s.volume); this.input.sensitivity = s.sens;
     if (this.sky && this.view.quality + '!' !== this.applied) { this.applied = s.quality + '!'; this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); this.trafic.setQuality(s.quality === 'basse'); }
@@ -194,7 +197,7 @@ export class Game {
   /** Montre un seul endroit : la ville, l'île, ou l'aéroport et l'avion. */
   decor(z: 'ville' | 'aero' | Loin) { if (z !== 'ville') { this.police?.annule(); this.evenements?.arrete(); }
     const S = this.view.scene, L = this.light; if (z === this.lieu) return; if (this.lieu === 'ville') { const garde = new Set<THREE.Object3D>([...this.groupesLoin, ...this.carte.objets, ...this.tel.objets, this.player.char.root, ...this.sky.objets, ...L.objets]); this.caches = S.children.filter((c) => c.visible && !garde.has(c)); this.caches.forEach((c) => (c.visible = false)); } if (z === 'ville') { this.caches.forEach((c) => (c.visible = true)); this.caches = []; }
-    this.lieu = z; this.ile.montre(z === 'ile'); this.vol.montre(z === 'aero'); for (const [n, a] of Object.entries(this.autres)) a!.montre(z === n); (S.fog as THREE.FogExp2).density = { ville: 0.0036, ile: 0.00105, aero: 0.00042, mont: 0.00042, jungle: 0.0042 }[z]; this.view.camera.far = { ville: 420, ile: 1900, aero: 7000, mont: 3600, jungle: 900 }[z]; this.view.camera.updateProjectionMatrix(); this.allege(z);
+    this.lieu = z; this.ile.montre(z === 'ile'); this.vol.montre(z === 'aero'); for (const [n, a] of Object.entries(this.autres)) a!.montre(z === n); this.brume(); this.view.camera.far = { ville: 420, ile: 1900, aero: 7000, mont: 3600, jungle: 900 }[z]; this.view.camera.updateProjectionMatrix(); this.allege(z);
   }
   /** Plantages et erreurs, notés sur cet appareil. */ journal = new Journal();
   /** Téléphone : images chargées à l'approche et vidées en partant. */ flux: Flux | null = null;

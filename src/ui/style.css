@@ -196,3 +196,23 @@ nav button { position: relative; padding: 5px 0; border-radius: 3px; background:
 .tactile .hud .speed { right: calc(var(--d) + 84px); bottom: calc(var(--b) + 86px); }
 .d-haut [data-t='radio'] svg { stroke-width: 1.8; } .d-haut [data-t='radio'].coupee { opacity: 0.45; } .d-haut button[hidden] { display: none; }
 .tactile .hud:has(~ .doigts [data-t='radio']:not([hidden])) :is(.time, .place) { right: calc(var(--d) + 166px); }
+
+/* Les trois jeux (accueil et pause) */
+.jeux { display: flex; gap: 12px; margin-top: clamp(14px, 3.5vh, 36px); } #home .side { width: min(700px, 94vw); }
+.jeux button, #home .jeux button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 164px; min-height: 108px; padding: 12px 8px; border: 2px solid rgba(251, 241, 222, 0.28); border-radius: 18px; background: rgba(28, 18, 10, 0.6); color: #fbf1de; font-family: Cormorant, Georgia, serif; text-align: center; cursor: pointer; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.jeux button::after { display: none; } .jeux i { font-style: normal; font-size: 30px; line-height: 1.1; } .jeux b { font-size: 20px; font-weight: 600; line-height: 1.1; } .jeux small { font-size: 16px; font-style: italic; opacity: 0.8; }
+.jeux button:not(:disabled), #home .jeux button:enabled { border-color: #e9b45c; } .jeux button:disabled { opacity: 0.55; cursor: default; }
+.coin { display: flex; gap: 22px; margin: 12px 0 0; } .coin button { background: none; padding: 4px 0; color: #fbf1de; font: 500 22px Cormorant, Georgia, serif; text-shadow: 0 2px 10px rgba(20, 8, 0, 0.8); cursor: pointer; } .coin button:disabled { opacity: 0.5; }
+#home .load { margin-top: 12px; }
+.jeux-pause .jeux { justify-content: center; }
+@media (max-height: 460px) { #home .side { top: 8px; } #home h1 { width: 230px; min-width: 0; margin: 0; } .jeux { margin-top: 10px; gap: 10px; } .jeux button, #home .jeux button { width: 150px; min-height: 90px; padding: 8px 6px; } .jeux i { font-size: 24px; } .jeux b { font-size: 18px; } .coin { margin-top: 6px; } #home .load { position: fixed; right: 18px; bottom: 6px; } #home .when { bottom: 6px; left: auto; right: 18px; font-size: 18px; } }
+
+/* La pause : tout tient sur un écran de téléphone couché */
+.menu.on { display: grid; place-items: center; background: rgba(18, 12, 8, 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.pz { display: grid; gap: 10px; width: min(520px, 92vw); max-height: 96vh; overflow-y: auto; }
+.pz header { display: flex; align-items: baseline; justify-content: space-between; } .pz header .script { margin: 0; font-size: 40px; } .pz header p { margin: 0; font-size: 20px; font-style: italic; font-variant-numeric: lining-nums; }
+.pz button { border: 0; border-radius: 14px; color: #fbf1de; font-family: Cormorant, Georgia, serif; font-weight: 600; cursor: pointer; } .pz i { font-style: normal; }
+.pz-grand button { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 12px; background: #c97f2b; font-size: 24px; }
+.pz-tuiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .pz-tuiles button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 84px; padding: 8px 4px; background: rgba(251, 241, 222, 0.13); font-size: 17px; line-height: 1.15; text-align: center; } .pz-tuiles i { font-size: 27px; }
+.pz-petits { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .pz-petits button { padding: 8px 13px; background: rgba(251, 241, 222, 0.08); font-size: 15px; font-weight: 500; }
+.pz button:focus-visible { outline: 2px solid #ffd48c; }

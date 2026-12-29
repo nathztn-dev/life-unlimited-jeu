@@ -40,7 +40,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.33.0 | écran épuré (bouton d'action sans phrase, voiture simplifiée, missions dans le téléphone, besoins visibles seulement quand ils baissent), Maison de l'emploi en cinq grandes cartes | remplacée par la 1.34.0 |
 | 1.34.0 | chat écrit et vocal avec les nouveaux visages et dans les lieux de vacances, le gros bouton ouvre la discussion, voix au haut-parleur (prof, avion, guide, radio de voiture), Léna et Noah faciles à rejoindre avec rendez-vous notés | remplacée par la 1.35.0 |
 | 1.35.0 | qualité Haute plus belle (image plus nette, ombres, herbe et détails visibles plus loin) | remplacée par la 1.36.0 |
-| 1.36.0 | ordinateur en quatre applications, des clients qui attendent, « Créer » avec le site en grand, une barre pour dire ce qu'on veut, modification au doigt, livraison et paiement immédiats ; route /site du mini-serveur à recoller dans Cloudflare pour l'IA | **en ligne** (`main`) depuis le 29 décembre 2026 |
+| 1.36.0 | ordinateur en quatre applications, des clients qui attendent, « Créer » avec le site en grand, une barre pour dire ce qu'on veut, modification au doigt, livraison et paiement immédiats ; route /site du mini-serveur à recoller dans Cloudflare pour l'IA | remplacée par la 1.37.0 |
+| 1.37.0 | au lancement, les 3 jeux (mode libre, chasse au trésor et cache-cache bientôt) ; menu pause en tuiles qui tient sur le téléphone | **en ligne** (`main`) depuis le 29 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 

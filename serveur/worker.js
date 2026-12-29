@@ -41,6 +41,31 @@ async function demande(env, messages) {
   throw erreur;
 }
 
+// ---------- L'ordinateur du jeu : écrire le code d'un site. À part : rien ici ne touche aux habitants. ----------
+const CODE = `Tu es un développeur web. Dans un jeu vidéo, le joueur crée une page vitrine et te dit quoi faire. Tu écris le vrai code.
+Réponds d'abord par UNE phrase courte en français (ce que tu as fait), puis des blocs de code :
+\`\`\`html  → tout le contenu de <body> (sans la balise body, sans script)
+\`\`\`css   → seulement tes règles en plus (le modèle a déjà un beau style)
+\`\`\`js    → tout le script, seulement s'il y en a besoin
+Déjà stylés par le modèle : header (grand bandeau, avec h1 et p.slogan), nav (menu collant), main (grille de cartes : chaque enfant direct est une carte), section, h2, ul/li, button, input, details/summary, img, footer. Couleurs : var(--fond), var(--texte), var(--accent).
+Règles : garde ce qui existe sauf demande contraire ; enlève la section « bientot » quand la page a du contenu ; recopie les informations du client mot pour mot ; images seulement <img src="photos/NOM.jpg" alt="description"> ; aucune adresse internet, aucune police ou bibliothèque externe ; code court et propre ; ids « accueil », « prix », « horaires », « contact » pour le menu.
+Contenu tout public : refuse poliment (en une phrase, sans code) tout ce qui serait choquant, haineux ou trompeur.`;
+async function site(req, env, dit) {
+  let d; try { const t = await req.text(); if (t.length > 24000) return dit({ erreur: 'trop long' }, 413); d = JSON.parse(t); } catch { return dit({ erreur: 'illisible' }, 400); }
+  if (!d || typeof d.demande !== 'string' || !d.demande.trim()) return dit({ erreur: 'vide' }, 400);
+  const q = (v, n) => String(v ?? '').slice(0, n), B = '```';
+  const messages = [{ role: 'system', content: CODE }, { role: 'user', content: `Client : ${q(d.client, 1800)}\n\nPage actuelle :\n${B}html\n${q(d.html, 7000)}\n${B}\nRègles CSS déjà ajoutées :\n${B}css\n${q(d.css, 3000)}\n${B}\nScript actuel :\n${B}js\n${q(d.js, 3000)}\n${B}\n\nDemande du joueur : ${q(d.demande, 500)}` }];
+  for (const m of MODELES) {
+    try {
+      const o = { messages, max_tokens: 4000, temperature: 0.4 }; if (m.includes('gemma-4')) o.chat_template_kwargs = { enable_thinking: false };
+      const r = await env.AI.run(m, o), t = String(r?.response ?? r?.choices?.[0]?.message?.content ?? ''), bloc = (l) => new RegExp(B + '(?:' + l + ')[ \\t]*\\n([\\s\\S]*?)' + B, 'i').exec(t)?.[1];
+      const x = { html: bloc('html'), css: bloc('css'), js: bloc('js|javascript'), mot: t.split(B)[0].trim().slice(0, 160) };
+      if (x.html || x.css || x.js) return dit(x);
+    } catch (e) { console.log('IA site', e?.message); }
+  }
+  return dit({ erreur: 'ia' }, 503);
+}
+
 export default {
   async fetch(req, env) {
     const o = req.headers.get('Origin') ?? '', ok = ORIGINES.some((r) => r.test(o)), T = { 'Content-Type': 'application/json; charset=utf-8', Vary: 'Origin', ...(ok ? { 'Access-Control-Allow-Origin': o, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' } : {}) };
@@ -53,6 +78,7 @@ export default {
       try { return page('Tout marche. L’IA dit : ' + await demande(env, [{ role: 'user', content: 'Dis bonjour en français, en une phrase courte et drôle.' }])); } catch (e) { return page('Le serveur marche, mais l’IA ne répond pas : ' + e.message); }
     }
     if (req.method !== 'POST' || !ok) return dit({ erreur: 'refusé' }, 403);
+    if (new URL(req.url).pathname === '/site') return site(req, env, dit);   // l'ordinateur du jeu (les habitants passent par la suite, inchangée)
     let d; try { const t = await req.text(); if (t.length > 8000) return dit({ erreur: 'trop long' }, 413); d = JSON.parse(t); } catch { return dit({ erreur: 'illisible' }, 400); }
     if (!d || typeof d.texte !== 'string' || !d.texte.trim()) return dit({ erreur: 'vide' }, 400);
     const avant = (Array.isArray(d.avant) ? d.avant : []).slice(-6).flatMap((x) => [{ role: 'user', content: c(x?.moi, 200) }, { role: 'assistant', content: c(x?.lui, 300) }]);

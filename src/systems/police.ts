@@ -55,7 +55,7 @@ class Agent {
   say(t: string) { this.g.hud.bubble(this, t); const d = this.pos.distanceTo(this.g.player.pos); if (d < 26) this.g.sound.voice(118, Math.min(9, Math.ceil(t.length / 6))); }
   /** Rien entre l'agent et ce point ? */
   libre(p: THREE.Vector3, h = 0.9) { return ray(this.g, this.pos, p, h); }
-  voit(p: THREE.Vector3, max = 38) { return plat(this.pos, p) < max && (this.libre(p, 1.5) || this.libre(p, 1.05)); }
+  voit(p: THREE.Vector3, max = 38) { return !this.g.cachettes.invisible && plat(this.pos, p) < max && (this.libre(p, 1.5) || this.libre(p, 1.05)); }
   /** Tes traces, notées dès l'appel : l'agent peut les remonter. */
   note() { const T = this.traces, P = this.g.player.pos, der = T[T.length - 1]; if (!der || plat(der, P) > 0.6) { T.push(P.clone()); if (T.length > 260) T.shift(); } }
   oublie() { this.traces = []; this.route = []; }
@@ -137,8 +137,8 @@ export class Police {
     const bat = Math.floor(performance.now() / 260) % 2 === 0; g.carte.signaux = this.phase === 'fin' ? [] : [{ x: a.pos.x, z: a.pos.z, teinte: bat ? BLEU : ROUGE }, ...(A.hidden ? [] : [{ x: A.pos.x, z: A.pos.z, teinte: BLEU }])]; if (this.phase !== 'fin') g.carte.alerte = this.phase === 'perdu' ? (bat ? '#8fa3b8' : '') : bat ? BLEU : ROUGE;
     if (this.phase === 'fin') { if (!A.hidden) { const but = a.pos.clone(); if (plat(A.pos, but) < 2.3 || this.t > 14) A.range(); else { a.arret = true; A.update(dt, but, 1.6, false); } } else { a.arret = false; if (this.t > 8 && (!g.trafic.vu(a.pos) || this.t > 60) && da > 30) this.annule(); } return; }
     // Est-ce qu'ils te voient ?
-    const oeil = a.pos.clone().setY(a.pos.y + 1.3), vers = P.clone().setY(P.y + 1.2).sub(oeil), l = vers.length(), t = l < 55 ? g.physics.ray(oeil.addScaledVector(vers.normalize(), 2.6), vers, Math.max(0.1, l - 2.6), G.STATIC | G.DOOR) : 0, vu = (l < 55 && (t === null || t > l - 3.2)) || !!p.ride || (!A.hidden && A.voit(P)); if (vu) { this.vuT = 0; this.dernier.copy(P); } else this.vuT += dt;
-    if (this.phase !== 'perdu' && dj > 6 && this.vuT > (A.hidden ? 12 : plat(A.pos, this.dernier) < 3 ? 6 : 13)) { this.phase = 'perdu'; this.t = 0; g.hud.toast('Ils t’ont perdu de vue. Reste caché !'); if (!A.hidden) A.say(pick(['Il est passé où ?!', 'Je l’ai perdu…'])); }
+    const oeil = a.pos.clone().setY(a.pos.y + 1.3), vers = P.clone().setY(P.y + 1.2).sub(oeil), l = vers.length(), t = l < 55 ? g.physics.ray(oeil.addScaledVector(vers.normalize(), 2.6), vers, Math.max(0.1, l - 2.6), G.STATIC | G.DOOR) : 0, vu = !g.cachettes.invisible && ((l < 55 && (t === null || t > l - 3.2)) || !!p.ride || (!A.hidden && A.voit(P))); if (vu) { this.vuT = 0; this.dernier.copy(P); } else this.vuT += dt;
+    if (this.phase !== 'perdu' && (dj > 6 || g.cachettes.invisible) && this.vuT > (A.hidden ? 12 : plat(A.pos, this.dernier) < 3 ? 6 : 13)) { this.phase = 'perdu'; this.t = 0; g.hud.toast('Ils t’ont perdu de vue. Reste caché !'); if (!A.hidden) A.say(pick(['Il est passé où ?!', 'Je l’ai perdu…'])); }
     if (this.phase === 'perdu') { if (vu && dj < 45) { this.phase = A.hidden ? 'route' : 'pied'; if (!A.hidden) A.say(pick(['Là-bas !', 'Je te vois !'])); } else if (this.t > 20) { if (!A.hidden) A.say('Tant pis, on le retrouvera.'); this.repart('Tu les as semés. Mais le magasin, lui, n’a pas oublié.'); return; } }
     // La voiture : va vers toi, s'arrête près de toi
     if (this.tr < 0) { this.tr = 0.8; if (p.ride || plat(P, this.ici) > 5) { this.ici.copy(P); this.stop = p.ride ? [P.x, P.z] : this.abord(P); } a.vise(this.stop); } const proche = plat(a.pos, new V(this.stop[0], 0, this.stop[1])), arr = !p.ride && ((da < 12 && ray(g, a.pos.clone().setY(P.y), P, 1.6)) || proche < 6 || (!A.hidden && da < 60)); a.arret = p.ride ? da < 7.5 && Math.abs(g.cars.mine?.v ?? 0) < 1 : arr;
@@ -149,7 +149,7 @@ export class Police {
     // L'agent court : un peu moins vite que toi, avec des accélérations
     this.elan -= dt; if (this.elan < -8 && dg < 13) this.elan = 1.8; const cache = this.phase === 'perdu', vite = cache ? 1.5 : (this.elan > 0 ? 4.8 : dg > 14 ? 4.4 : 4.05) - Math.min(0.55, this.t * 0.016); A.update(dt, cache ? (plat(A.pos, this.dernier) > 1.5 ? this.dernier : null) : dg < 0.8 ? null : P, vite, !cache);
     if (!cache && this.cri <= 0 && dg < 24) { this.cri = 5 + Math.random() * 4; A.say(pick(dg < 5 ? ['Stop ! C’est fini, là !', 'Allez, arrête-toi, sois malin !', 'Je te tiens presque !'] : ['Police ! Arrête-toi !', 'Hé, toi ! Bouge plus !', 'Cours pas, ça sert à rien !', 'Reviens ici tout de suite !'])); }
-    if (!cache && dg < (p.ride ? 2.4 : 1.25) && Math.abs(A.pos.y - P.y) < 1.3 && !this.prend && g.mode === 'play' && p.state !== 'busy') void this.arrete();
+    if (!cache && dg < (p.ride ? 2.4 : 1.25) && Math.abs(A.pos.y - P.y) < 1.3 && !this.prend && g.mode === 'play' && p.state !== 'busy' && !g.cachettes.invisible) void this.arrete();
   }
 
   /** Attrapé : on rend, on paie l'amende, et on repart libre. */

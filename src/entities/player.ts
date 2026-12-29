@@ -21,6 +21,7 @@ export class Player {
   gestures: ((dt: number) => void) | null = null;
   /** Vue à la première personne (douche à la main). */
   view: ((dt: number, cam: THREE.PerspectiveCamera) => void) | null = null;
+  /** Dans une cachette ou sous le buisson : on ne le dessine pas. */ cache = false;
   hurry() { if (this.state === 'busy') this.busyT = 0; }
   /** Au volant : la voiture décide de la position. */
   ride: { pos: THREE.Vector3; quat: THREE.Quaternion } | null = null;
@@ -266,7 +267,7 @@ export class Player {
     if (this.ride) { this.pilote?.camera(dt, this.g.view.camera); this.pivot.set(0, -99, 0); return; }
     const cam = this.g.view.camera, lie = this.state === 'lie', sit = this.state === 'sit', inside = !!this.g.room, h = this.char.look.height;
     const head = new THREE.Vector3(this.pos.x + (lie ? Math.sin(this.lieYaw) * 0.5 : 0), lie ? this.pos.y + 0.45 : this.y + (sit ? 1.18 : 1.52) * h, lie ? this.pos.z + Math.cos(this.lieYaw) * 0.5 : this.pos.z);
-    if (this.view) { this.view(dt, cam); this.pivot.set(0, -99, 0); this.char.opacity(1); return; }
+    if (this.view) { this.view(dt, cam); this.pivot.set(0, -99, 0); this.char.opacity(this.cache ? 0 : 1); return; }
     if (this.eye) { cam.position.copy(this.eye.from); cam.lookAt(this.eye.to); this.pivot.set(0, -99, 0); this.char.opacity(0); this.ghosts(dt, cam.position); return; }
     if (this.nk > 0.01) head.y += 0.42 * this.nk;
     const jump = this.pivot.distanceTo(head) > 3, k = jump ? 1 : 1 - Math.exp(-dt * 18); this.pivot.lerp(head, k);
@@ -283,7 +284,7 @@ export class Player {
     const bas = this.g.loin ? this.g.loin.plancher(cam.position.x, cam.position.z) : GROUND + 0.12; if (cam.position.y < bas && !inside) cam.position.y = bas; this.borne?.(cam.position);
     cam.rotation.set(-this.camPitch, this.camYaw, 0, 'YXZ');
     const fov = this.running ? 67 : this.focale ?? 62; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * (1 - Math.exp(-dt * 5)); cam.updateProjectionMatrix(); }
-    this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near ? 0 : 1);
+    this.near = this.near ? this.camDist < 0.3 : this.camDist < 0.16; this.char.opacity(this.near || this.cache ? 0 : 1);
     this.ghosts(dt, cam.position);
   }
 

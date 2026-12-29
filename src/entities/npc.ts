@@ -156,7 +156,7 @@ export class Npc {
     this.anger = 6; this.pause = 7; this.greet = 8; this.file = []; this.say(this.mot(mine ? 'temoinMien' : 'temoinAutre')); return true;
   }
   sees(p: THREE.Vector3, max = 16) {
-    if (this.hidden) return false; const e = this.pos.clone().setY(this.y + 1.5), d = p.clone().sub(e), l = d.length(); if (l > max) return false; d.normalize();
+    if (this.hidden || this.g.cachettes.invisible) return false; const e = this.pos.clone().setY(this.y + 1.5), d = p.clone().sub(e), l = d.length(); if (l > max) return false; d.normalize();
     if (l > 4 && Math.sin(this.facing) * d.x + Math.cos(this.facing) * d.z < 0.1) return false; const t = this.g.physics.ray(e, d, l); return t === null || t > l - 0.4;
   }
 

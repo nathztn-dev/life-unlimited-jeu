@@ -1,4 +1,4 @@
-# Life Unlimited (V1.37)
+# Life Unlimited (V1.38)
 
 ## Jouer tout de suite
 https://nathztn-dev.github.io/life-unlimited-jeu/

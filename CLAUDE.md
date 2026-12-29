@@ -41,7 +41,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.34.0 | chat écrit et vocal avec les nouveaux visages et dans les lieux de vacances, le gros bouton ouvre la discussion, voix au haut-parleur (prof, avion, guide, radio de voiture), Léna et Noah faciles à rejoindre avec rendez-vous notés | remplacée par la 1.35.0 |
 | 1.35.0 | qualité Haute plus belle (image plus nette, ombres, herbe et détails visibles plus loin) | remplacée par la 1.36.0 |
 | 1.36.0 | ordinateur en quatre applications, des clients qui attendent, « Créer » avec le site en grand, une barre pour dire ce qu'on veut, modification au doigt, livraison et paiement immédiats ; route /site du mini-serveur à recoller dans Cloudflare pour l'IA | remplacée par la 1.37.0 |
-| 1.37.0 | au lancement, les 3 jeux (mode libre, chasse au trésor et cache-cache bientôt) ; menu pause en tuiles qui tient sur le téléphone | **en ligne** (`main`) depuis le 29 décembre 2026 |
+| 1.37.0 | au lancement, les 3 jeux (mode libre, chasse au trésor et cache-cache bientôt) ; menu pause en tuiles qui tient sur le téléphone | remplacée par la 1.38.0 |
+| 1.38.0 | 32 cachettes secrètes sur toutes les cartes : on entre, on regarde par la fente, personne ne te voit, la police te perd | **en ligne** (`main`) depuis le 29 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -185,6 +186,7 @@ Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul 
 
 ## Repères dans le code
 
+- **Cachettes** : `src/world/cachettes.ts` (les modèles, `FICHES`), `src/systems/cachettes.ts` (`g.cachettes`, `PLAN` : quoi et vers où sur chaque carte ; la place exacte est cherchée sur un sol libre ou un pan de mur). Caché : `player.cache`, on regarde par la fente, `npc.sees` et la police ne voient plus. Prévues en plus pour la chasse au trésor : des cachettes secrètes.
 - **Métiers à choisir** : `src/data/metiers.ts` (`FICHES5`, `PRETS` : jouables, `SEUILS` : niveaux) ; `src/systems/carriere.ts` (`g.carriere` : expérience, gains `gagne()`, avis au joueur `notif()`) ; `src/ui/agence.ts` (fiches de la Maison de l'emploi).
 - **Destinations de voyage** : `src/data/destinations.ts` (nom, prix, textes). `src/world/ailleurs.ts` : base commune (`Relief` : grille de hauteurs, la même pour l'image, les pas et les skis ; `Trace` : piste ou sentier ; `horizon()` : montagnes au loin). `g.la` : la destination où l'on est (hors île), `g.autres` : toutes. `g.pars('mont')` : voyage payé, `g.voyage('mont')` : raccourci gratuit du menu et retour.
 - **Montagne** : `src/world/montagne.ts` (`g.mont`, `PISTES`, `TREMPLINS`, neige), `village.ts` (chalets, plats, jeux), `telesiege.ts`, `src/systems/glisse.ts` (skis et luge : physique, posture, `chausse()`), `ecoleski.ts` (leçons, slalom), `src/entities/skieurs.ts`, `src/render/sapins.ts`, `src/render/neige.ts`. Posture à ski : `char.ski` dans `character.ts`. Habits chauds prêtés avec le matériel, jamais ajoutés à l'armoire.

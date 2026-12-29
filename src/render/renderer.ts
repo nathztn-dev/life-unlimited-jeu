@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { EffectComposer, RenderPass, EffectPass, BloomEffect, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, SMAAPreset, HueSaturationEffect, BrightnessContrastEffect } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { TACTILE } from '../core/mobile';
+import { Regard } from './regard';
 
 export type Quality = 'basse' | 'moyenne' | 'haute';
 
@@ -58,7 +59,7 @@ export class View {
   resize() {
     const w = innerWidth, h = innerHeight;
     // Téléphone : écran petit mais très fin, on dessine plus serré qu'en taille d'ordinateur
-    if (TACTILE) this.gl.setPixelRatio(this.finesse * Math.min({ basse: 1.5, moyenne: 1.7, haute: 2 }[this.quality], devicePixelRatio)); else this.gl.setPixelRatio(this.finesse * (this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio)));
+    if (TACTILE) this.gl.setPixelRatio(this.finesse * Math.min({ basse: 1.7, moyenne: 2, haute: 2.5 }[this.quality], devicePixelRatio)); else this.gl.setPixelRatio(this.finesse * (this.quality === 'basse' ? Math.min(0.8, devicePixelRatio) : Math.min(this.quality === 'haute' ? 1.5 : 1, devicePixelRatio)));
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.composer?.setSize(w, h);
   }
@@ -66,5 +67,6 @@ export class View {
   private ao: { aoRadius: number; intensity: number } | null = null;
   /** Le nez contre les parois (siège d'avion) : ombres de contact plus fines, sinon elles bavent. */
   serre(v: boolean) { if (this.ao) { this.ao.aoRadius = v ? 0.16 : 1.1; this.ao.intensity = v ? 2 : 3.6; } }
-  render(dt: number) { this.gl.info.reset(); this.composer.render(dt); }
+  /** Tri de ce qui est devant la caméra. */ regard = new Regard(this.scene);
+  render(dt: number) { this.regard.avant(dt, this.camera); this.gl.info.reset(); this.composer.render(dt); }
 }

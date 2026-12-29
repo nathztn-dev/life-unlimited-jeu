@@ -1,5 +1,6 @@
 // Un plat qu'on mange vraiment : un scan 3D que la fourchette creuse, bouchée par bouchée. Le morceau retiré part avec la fourchette.
 // Repère du plat : x = à droite de celui qui mange, z = vers lui, y = hauteur au-dessus de la table. Tout est en mètres.
+import { entiere } from '../core/flux';
 import { dessinable } from '../core/mobile';
 import * as THREE from 'three';
 import type { Assets } from '../core/assets';
@@ -33,7 +34,7 @@ async function scan(A: Assets, nom: NomPlat): Promise<Scan> {
   const n = g0.attributes.position.count, P = new Float32Array(n * 3), Q = new Float32Array(n * 3), U = new Float32Array(n * 2), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), I0 = g0.index!, I: number[] = [];
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(g0.attributes.position, i).applyMatrix4(m.matrixWorld).toArray(P, i * 3); v.fromBufferAttribute(g0.attributes.normal, i).applyMatrix3(nm).normalize().toArray(Q, i * 3); U[i * 2] = g0.attributes.uv.getX(i); U[i * 2 + 1] = g0.attributes.uv.getY(i); }
   let S = 0; for (let i = 0; i < n; i++) S = Math.max(S, Math.abs(P[i * 3]), Math.abs(P[i * 3 + 2])); S = S * 2 + 0.008;
-  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const cx = cv.getContext('2d', { willReadFrequently: true })!; cx.drawImage(dessinable(map), 0, 0, 512, 512); const px = cx.getImageData(0, 0, 512, 512).data, H = new Float32Array(N * N).fill(-1), C = new Uint8ClampedArray(N * N * 4);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 512; const cx = cv.getContext('2d', { willReadFrequently: true })!; cx.drawImage(dessinable(await entiere(map, 512)), 0, 0, 512, 512); const px = cx.getImageData(0, 0, 512, 512).data, H = new Float32Array(N * N).fill(-1), C = new Uint8ClampedArray(N * N * 4);
   const pose = (c: number, y: number, u: number, w: number) => { if (y <= H[c]) return; H[c] = y; const k = (clamp(Math.floor((w - Math.floor(w)) * 512), 0, 511) * 512 + clamp(Math.floor((u - Math.floor(u)) * 512), 0, 511)) * 4; for (let q = 0; q < 3; q++) C[c * 4 + q] = px[k + q]; C[c * 4 + 3] = 255; }, gx = (i: number, a: number) => (P[i * 3 + a] / S + 0.5) * N;
   for (let t = 0; t < I0.count; t += 3) {
     const a = I0.getX(t), b = I0.getX(t + 1), c = I0.getX(t + 2), my = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3; if (R.retire?.((P[a * 3] + P[b * 3] + P[c * 3]) / 3, my, (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3)) continue; I.push(a, b, c);

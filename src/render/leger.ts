@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { TACTILE } from '../core/mobile';
 
 type Plages = { plein: [number, number]; leger: [number, number] };
-type Outil = { ready: Promise<void>; simplify(i: Uint32Array, p: Float32Array, pas: number, but: number, erreur: number): [Uint32Array, number] };
+type Outil = { ready: Promise<void>; simplify(i: Uint32Array, p: Float32Array, pas: number, but: number, erreur: number): [Uint32Array, number]; simplifySloppy(i: Uint32Array, p: Float32Array, pas: number, verrous: null, but: number, erreur: number): [Uint32Array, number] };
 let S: Outil | null = null; const MIN = 2200;
 const outil = async () => { if (!S) { /* @ts-expect-error : module livré avec Three.js, sans types */
   const m = await import('three/examples/jsm/libs/meshopt_simplifier.module.js'); S = m.MeshoptSimplifier as Outil; await S.ready; } return S; };
@@ -20,7 +20,7 @@ function feuilles(g: THREE.BufferGeometry, idx: Uint32Array) {
 /** Copie du modèle (mêmes points, sans rien toucher à l'original) avec la version légère à la suite de la complète. */
 async function prepare(src: THREE.BufferGeometry, feuillage: boolean): Promise<THREE.BufferGeometry | null> {
   if (!src.index || src.groups.length > 1 || Object.keys(src.morphAttributes).length) return null; const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.setIndex(src.index); g.boundingSphere = src.boundingSphere; g.boundingBox = src.boundingBox; const O = await outil(), idx = Uint32Array.from(src.index.array), p = g.attributes.position; let I: Uint32Array | null = feuillage ? feuilles(g, idx) : null;
-  if (!I) { const P = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { P[i * 3] = p.getX(i); P[i * 3 + 1] = p.getY(i); P[i * 3 + 2] = p.getZ(i); } I = O.simplify(idx, P, 3, Math.floor(idx.length / 15) * 3, 0.03)[0]; } if (I.length > idx.length * 0.75 || !I.length) return null;
+  if (!I) { const P = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { P[i * 3] = p.getX(i); P[i * 3 + 1] = p.getY(i); P[i * 3 + 2] = p.getZ(i); } I = O.simplify(idx, P, 3, Math.floor(idx.length / 15) * 3, 0.03)[0]; /* troncs pleins de coutures : méthode plus franche */ if (I.length > idx.length * 0.75 && idx.length > 24000) I = O.simplifySloppy(idx, P, 3, null, Math.floor(idx.length / 9) * 3, 0.02)[0]; } if (I.length > idx.length * 0.75 || !I.length) return null;
   const tout = new (g.attributes.position.count > 65535 ? Uint32Array : Uint16Array)(idx.length + I.length); tout.set(idx); tout.set(I, idx.length); g.setIndex(new THREE.BufferAttribute(tout, 1)); g.userData.plages = { plein: [0, idx.length], leger: [idx.length, I.length] } satisfies Plages; g.setDrawRange(0, idx.length); return g;
 }
 /** Branche un maillage : `loin` (rangé dans userData) choisit la finesse à l'image, l'ombre est toujours légère. */
@@ -34,5 +34,5 @@ export class Finesses {
     racines.forEach(va); for (const [g, { f, L }] of file) { const n = await prepare(g, f); if (n) for (const e of L) { branche(e.m, n); this.L.push(e); } }
   }
   /** Quelques objets par image : lequel est loin ? */
-  update(cam: THREE.Vector3) { const L = this.L; for (let k = Math.min(L.length, 40); k > 0; k--) { this.i = (this.i + 1) % L.length; const { m, seuil } = L[this.i], im = m as THREE.InstancedMesh, b = im.isInstancedMesh ? im.boundingSphere! : m.geometry.boundingSphere!; const d = this.C.copy(b.center).applyMatrix4(m.matrixWorld).distanceTo(cam) - (im.isInstancedMesh ? b.radius : 0); m.userData.loin = d > seuil * (TACTILE ? 0.45 : 1) * (m.userData.loin ? 0.92 : 1); } }
+  update(cam: THREE.Vector3) { const L = this.L; for (let k = Math.min(L.length, 40); k > 0; k--) { this.i = (this.i + 1) % L.length; const { m, seuil } = L[this.i], im = m as THREE.InstancedMesh, b = im.isInstancedMesh ? im.boundingSphere! : m.geometry.boundingSphere!; const d = this.C.copy(b.center).applyMatrix4(m.matrixWorld).distanceTo(cam) - (im.isInstancedMesh ? b.radius : 0); m.userData.loin = d > seuil * (TACTILE ? 0.65 : 1) * (m.userData.loin ? 0.92 : 1); } }
 }

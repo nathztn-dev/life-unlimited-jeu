@@ -217,7 +217,7 @@ export class Street {
     for (const L of carres.values()) { const im = new THREE.InstancedMesh(geo, mat, L.length); L.forEach((b, k) => { im.setMatrixAt(k, b.M); im.setColorAt(k, b.c); }); im.receiveShadow = true; im.computeBoundingSphere(); im.userData.libre = true; this.t.scene.add(im); const c = im.boundingSphere!.center; this.grass.push({ im, n: L.length, x: c.x, z: c.z }); }
   }
 
-  setQuality(q: string) { this.dense = q === 'haute' ? 1 : q === 'moyenne' ? 0.6 : 0.2; }
+  setQuality(q: string) { this.dense = q === 'haute' ? 1 : q === 'moyenne' ? 0.7 : 0.35; }
 
   update(dt: number, hour: number) {
     this.wind.value += dt; const p = this.g.player.pos; for (const m of this.twigs) m.visible = m.boundingSphere!.center.distanceTo(p) < 48; const cam = this.g.view.camera.position; for (const h of this.grass) { const d = Math.hypot(h.x - cam.x, h.z - cam.z), k = Math.min(1, Math.max(0, (44 - d) / 26)); h.im.visible = k > 0.02; h.im.count = Math.floor(h.n * this.dense * k); }

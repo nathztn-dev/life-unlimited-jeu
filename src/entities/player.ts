@@ -169,12 +169,13 @@ export class Player {
     else if (this.held || this.cap !== null) this.facing += wrap((this.cap ?? this.cap0 + Math.PI) - this.facing) * (1 - Math.exp(-dt * 6));
     if (this.grounded && I.hit('Space')) { this.vel.y = 4.1 * Math.sqrt(load); this.grounded = false; this.air = 0.2; }
     this.vel.y -= 11.5 * dt; if (this.vel.y < -20) this.vel.y = -20;
-    const want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }; if (this.vel.y > 0) this.ctrl.disableSnapToGround(); else this.ctrl.enableSnapToGround(0.3);
-    this.ctrl.computeColliderMovement(this.col, want, undefined, groups(0xffff, G.STATIC | G.DOOR | G.NPC | G.PLAYER_WALL | G.ITEM), (c) => { const i = this.g.things.byCollider(c.handle); return !i || (i !== this.held && i.heavy); });
+    const x0 = this.pos.x, z0 = this.pos.z, want = { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }; if (this.vel.y > 0) this.ctrl.disableSnapToGround(); else this.ctrl.enableSnapToGround(0.3);
+    this.ctrl.computeColliderMovement(this.col, want, undefined, groups(0xffff, G.STATIC | G.DOOR | (this.traverse ? 0 : G.NPC) | G.PLAYER_WALL | G.ITEM), (c) => { const i = this.g.things.byCollider(c.handle); return !i || (i !== this.held && i.heavy && !(this.force > 1.1 && !i.fixed)); });
     const m = this.ctrl.computedMovement(), was = this.grounded; this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.01; if (this.grounded) { if (!was && this.vel.y < -3) { this.g.sound.step(this.surface(), true); this.shake = 0.03; } this.vel.y = -0.5; this.air = 0; } else this.air += dt;
     this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z });
     if (this.pos.y < -4) this.warp(this.g.loin ? this.g.loin.arrivee : new THREE.Vector3(6.4, 0.1, 8));
     if (moving && this.grounded && Math.hypot(m.x, m.z) < Math.hypot(want.x, want.z) * 0.6 && !this.climb()) this.slip(dt);
+    this.degage(dt, moving, moving ? (this.pos.x - x0) * Math.sin(a) + (this.pos.z - z0) * Math.cos(a) : 0, top);
     const real = Math.hypot(m.x, m.z) / Math.max(dt, 1e-4); if (moving && real < this.speed * 0.5) { const k = Math.max(real, 0.7) / Math.max(this.speed, 0.01); if (k < 1) { this.vel.x *= k; this.vel.z *= k; } } // garde un peu d'élan pour monter les marches
     // Personnage bousculé ?
     this.pushT -= dt; for (let i = 0; i < this.ctrl.numComputedCollisions() && this.pushT < 0; i++) { const c = this.ctrl.computedCollision(i)?.collider; const n = c && this.g.npcs.byCollider(c.handle); if (n) { this.pushT = 2.5; n.bumped(run); } }
@@ -187,6 +188,24 @@ export class Player {
     if (v > 0.25) this.idleT = 0;
     if (this.grounded && v > 0.5) { this.stepT -= dt * v; if (this.stepT < 0) { this.stepT = v > 2.6 ? 1.25 : 0.72; if (eau < 0.05) this.g.sound.step(this.surface(), v > 2.6); } }
   }
+
+  /** Depuis combien de temps on pousse sans avancer. */ private force = 0; /** On se faufile à travers quelqu'un qui bouche le passage. */ private traverse = false; private bon = new THREE.Vector3(0, -99, 0); private bonT = 0; private fait = new THREE.Vector3(); private faitT = 0;
+  /** Jamais bloqué : on se faufile entre les gens, on pousse les meubles déplacés, et en dernier recours on revient là où on passait. */
+  private degage(dt: number, moving: boolean, d: number, top: number) {
+    const P = this.pos, W = this.g.physics.world, H = groups; if (!moving) { this.force = Math.max(0, this.force - dt * 3); this.fait.copy(P); this.faitT = 0; } else if (d < top * dt * 0.25) this.force += dt; else this.force = Math.max(0, this.force - dt * 2.5);
+    // Quelqu'un dans le passage : après un court instant on passe à côté, jusqu'à l'avoir dépassé
+    if (this.force > 0.35 && !this.traverse) this.traverse = this.touche(G.NPC, 0.42); else if (this.traverse && this.force < 0.05 && !this.touche(G.NPC, 0.24)) this.traverse = false;
+    if (this.grounded && this.force < 0.05 && (this.bonT += dt) > 0.5 && !this.touche(G.STATIC | G.DOOR, 0.19, 0.6)) { this.bonT = 0; this.bon.copy(P); }
+    // On pousse dans plusieurs sens sans sortir d'un petit coin : vraiment coincé
+    if (!moving) return; if (Math.hypot(P.x - this.fait.x, P.z - this.fait.z) > 0.35) { this.fait.copy(P); this.faitT = 0; this.sens = 0; return; } this.faitT += dt; const a = Math.atan2(this.vel.x, this.vel.z), s = 1 << (Math.floor(((a + Math.PI) / 6.284) * 8) & 7); this.sens |= s; const n = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => this.sens & (1 << k)).length; if (this.faitT < 1.2 || n < 3 || this.force < 0.2) return;
+    const libre = (x: number, y: number, z: number) => !W.intersectionWithShape({ x, y: y + 0.97, z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.6, 0.21), undefined, H(0xffff, G.STATIC | G.DOOR | G.PLAYER_WALL));
+    for (let r = 0.3; r <= 1.2; r += 0.15) for (let k = 0; k < 12; k++) { const x = P.x + Math.cos(k * 0.524) * r, z = P.z + Math.sin(k * 0.524) * r, f = this.g.physics.floorAt(x, z, P.y + 0.6); if (!f || Math.abs(f.y - P.y) > 0.35 || !libre(x, f.y, z)) continue; const m = new THREE.Vector3(P.x - x, 0, P.z - z), l = m.length(), mur = this.g.physics.ray(new THREE.Vector3(x, f.y + 1.5, z), m.normalize(), l); if (mur !== null) continue; this.sors(new THREE.Vector3(x, f.y + 0.03, z)); return; }
+    if (this.bon.y > -50 && this.bon.distanceTo(P) < 6) this.sors(this.bon.clone());
+  }
+  private sens = 0;
+  private sors(p: THREE.Vector3) { const f = this.facing; this.warp(p, f); this.force = this.faitT = this.sens = 0; this.fait.copy(p); }
+  /** Est-ce que je touche quelque chose de cette sorte ? */
+  private touche(m: number, r: number, h = 0.62) { return !!this.g.physics.world.intersectionWithShape({ x: this.pos.x, y: this.pos.y + 0.97, z: this.pos.z }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(h, r), undefined, groups(0xffff, m), this.col); }
 
   /** Une marche (jusqu'à 48 cm) juste devant : on monte dessus tout seul, sans sauter. */
   private climb(): boolean {
@@ -204,9 +223,9 @@ export class Player {
   private slip(dt: number) {
     const P = this.g.physics, sp = this.speed; if (sp < 0.2) return; const dx = this.vel.x / sp, dz = this.vel.z / sp, y = this.pos.y + 0.95;
     const free = (px: number, pz: number) => !P.world.intersectionWithShape({ x: px, y, z: pz }, { x: 0, y: 0, z: 0, w: 1 }, new RAPIER.Capsule(0.6, 0.2), undefined, groups(0xffff, G.STATIC | G.DOOR | G.PLAYER_WALL));
-    for (const o of [0.08, 0.16, 0.24]) for (const s of [this.slid, -this.slid]) {
+    for (const o of [0.08, 0.16, 0.24, 0.34, 0.44]) for (const s of [this.slid, -this.slid]) {
       const sx = -dz * s, sz = dx * s; if (!free(this.pos.x + sx * o, this.pos.z + sz * o) || !free(this.pos.x + sx * o + dx * 0.3, this.pos.z + sz * o + dz * 0.3)) continue;
-      this.slid = s; const k = Math.min(o, dt * 1.2); this.pos.x += sx * k; this.pos.z += sz * k; this.body.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }, true); this.col.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); return;
+      this.slid = s; const k = Math.min(o, dt * 1.7); this.pos.x += sx * k; this.pos.z += sz * k; this.body.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }, true); this.col.setTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); return;
     }
   }
 

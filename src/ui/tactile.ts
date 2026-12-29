@@ -13,7 +13,7 @@ const ICONES = {
   pause: svg('<path d="M8 5v14M16 5v14"/>'), tel: svg('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>'), vue: svg('<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/>'),
   saut: svg('<path d="M12 20V5M5.5 11 12 4.5l6.5 6.5"/>'), main: svg('<path d="M8 13V5.500a1.500 1.500 0 0 1 3 0V11m0-6.500v-1a1.500 1.500 0 0 1 3 0V11m0-6a1.500 1.500 0 0 1 3 0v7m0-4a1.500 1.500 0 0 1 3 0v6c0 4-3 7-7 7-3 0-4.500-1.500-6-4l-2.500-4.500c-.8-1.600 1.300-2.800 2.500-1.300L8 13"/>'), gaz: svg('<path d="M12 20V5M5.5 11 12 4.5l6.5 6.5"/>'), frein: svg('<path d="M12 4v15M5.5 13l6.5 6.5 6.5-6.5"/>'),
 };
-type Doigt = { role: 'stick' | 'regard' | 'bouton'; x: number; y: number; x0: number; y0: number; t: number; loin: boolean; code?: string; b?: HTMLElement; tient?: boolean };
+type Doigt = { role: 'stick' | 'regard' | 'bouton'; x: number; y: number; x0: number; y0: number; t: number; /** Dernier signe du doigt. */ vu: number; loin: boolean; code?: string; b?: HTMLElement; tient?: boolean };
 type Vers = { p: THREE.Vector3; objet?: Interactable; n: number; k: number; avant: number; x: number; y: number; tenir?: number };
 
 export class Tactile {
@@ -26,6 +26,8 @@ export class Tactile {
     for (const e of ['touchstart', 'touchmove', 'touchend'] as const) d.addEventListener(e, (k) => { if (k.cancelable) k.preventDefault(); if (e === 'touchend' && (k.target as HTMLElement).closest?.('[data-c="Enter"]')) this.ecrit(); }, { passive: false });
     document.addEventListener('gesturestart', (e) => e.preventDefault()); addEventListener('contextmenu', (e) => e.preventDefault());
     d.addEventListener('pointerdown', (e) => this.pose(e)); d.addEventListener('pointermove', (e) => this.bouge(e)); d.addEventListener('pointerup', (e) => this.leve(e)); d.addEventListener('pointercancel', (e) => this.leve(e, true)); addEventListener('blur', () => this.lacheTout());
+    // Plus aucun doigt sur l'écran : tout est relâché, même si l'iPhone a oublié de le dire
+    for (const t of ['touchend', 'touchcancel'] as const) document.addEventListener(t, (e) => { if (!e.touches.length && this.doigts.size) setTimeout(() => this.lacheTout(), 0); }, { passive: true });
     this.tourne(); this.grandeCarte(); this.telephone();
   }
 
@@ -39,13 +41,15 @@ export class Tactile {
 
   // ---------- Les doigts ----------
   private pose(e: PointerEvent) {
-    const b = (e.target as HTMLElement).closest<HTMLElement>('button'), D: Doigt = { role: 'regard', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), loin: false }; try { this.el.setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ } this.vers = null;
+    // L'iPhone perd parfois un doigt (notification, geste système) sans prévenir : le premier doigt d'un nouvel appui efface les anciens
+    if (e.isPrimary && this.doigts.size) this.lacheTout(); const gauche = e.clientX < innerWidth * 0.45; if (gauche) for (const [id, k] of this.doigts) if (k.role === 'stick' && performance.now() - k.vu > 700) { this.doigts.delete(id); this.lacheStick(); }
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button'), D: Doigt = { role: 'regard', x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), vu: performance.now(), loin: false }; try { this.el.setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ } this.vers = null;
     if (b) { D.role = 'bouton'; D.b = b; b.classList.add('bas'); const c = b.dataset.c; if (c && c !== 'Enter') { D.code = c; this.g.input.enfonce(c); } else if (b.dataset.m) this.g.input.wheel += +b.dataset.m; }
-    else if (!DEVANT.includes(this.X) && this.X !== 'prise' && e.clientX < innerWidth * 0.42 && ![...this.doigts.values()].some((k) => k.role === 'stick')) { D.role = 'stick'; this.base.style.left = e.clientX + 'px'; this.base.style.top = e.clientY + 'px'; this.base.classList.add('on'); this.pouce.style.transform = ''; }
+    else if (!DEVANT.includes(this.X) && this.X !== 'prise' && gauche && ![...this.doigts.values()].some((k) => k.role === 'stick')) { D.role = 'stick'; const bx = Math.max(R * 0.7, e.clientX), by = Math.min(innerHeight - R * 0.7, e.clientY); /* jamais collé au bord : sinon on ne peut plus aller à gauche ni reculer */ D.x0 = bx; D.y0 = by; this.base.style.left = bx + 'px'; this.base.style.top = by + 'px'; this.base.classList.add('on'); this.pouce.style.transform = ''; }
     this.doigts.set(e.pointerId, D); this.pince = 0;
   }
   private bouge(e: PointerEvent) {
-    const D = this.doigts.get(e.pointerId); if (!D) return; const dx = e.clientX - D.x, dy = e.clientY - D.y; D.x = e.clientX; D.y = e.clientY; if (Math.hypot(D.x - D.x0, D.y - D.y0) > 9) D.loin = true;
+    const D = this.doigts.get(e.pointerId); if (!D) return; D.vu = performance.now(); const dx = e.clientX - D.x, dy = e.clientY - D.y; D.x = e.clientX; D.y = e.clientY; if (Math.hypot(D.x - D.x0, D.y - D.y0) > 9) D.loin = true;
     if (D.role === 'stick') { this.pousse(D); return; } if (D.role !== 'regard' || !D.loin) return;
     const V = [...this.doigts.values()].filter((k) => k.role === 'regard'); if (V.length === 2) { const l = Math.hypot(V[0].x - V[1].x, V[0].y - V[1].y); if (!this.pince) this.pince = l; else if (Math.abs(l - this.pince) > 22) { this.g.input.wheel += l > this.pince ? -1 : 1; this.pince = l; } return; }
     const I = this.g.input, k = DEVANT.includes(this.X) ? 1.5 : this.g.hud.vise ? 1.7 : 2.6; I.mouseX += dx * k; I.mouseY += dy * k * 0.85;
@@ -58,7 +62,7 @@ export class Tactile {
   private lacheStick() { const I = this.g.input; I.stick.x = I.stick.z = I.contre = 0; if (this.court) { this.court = false; I.relache('ShiftLeft'); } }
   private court = false;
   private pousse(D: Doigt) {
-    const I = this.g.input, X = this.X, dx = D.x - D.x0, dy = D.y - D.y0, l = Math.hypot(dx, dy), m = Math.min(l, R) / (l || 1); this.pouce.style.transform = `translate(${(dx * m).toFixed(1)}px, ${(dy * m).toFixed(1)}px)`; let x = (dx * m) / R, z = (dy * m) / R; if (Math.hypot(x, z) < 0.14) x = z = 0;
+    const I = this.g.input, X = this.X; { const u = D.x - D.x0, v = D.y - D.y0, k = Math.hypot(u, v), max = R * 1.6; if (k > max) { D.x0 += u * (1 - max / k); D.y0 += v * (1 - max / k); this.base.style.left = D.x0 + 'px'; this.base.style.top = D.y0 + 'px'; } } /* le joystick suit le pouce : demi-tour immédiat */ const dx = D.x - D.x0, dy = D.y - D.y0, l = Math.hypot(dx, dy), m = Math.min(l, R) / (l || 1); this.pouce.style.transform = `translate(${(dx * m).toFixed(1)}px, ${(dy * m).toFixed(1)}px)`; let x = (dx * m) / R, z = (dy * m) / R; if (Math.hypot(x, z) < 0.14) x = z = 0;
     const marche = MARCHE.includes(X), volant = VOLANT.includes(X); I.stick.x = volant ? Math.sign(x) * Math.abs(x) ** 1.4 : marche ? x : 0; I.stick.z = marche ? z : 0; I.contre = X === 'ligne' ? x : 0;
     const court = marche && l > R * 1.45; if (court !== this.court) { this.court = court; if (court) I.enfonce('ShiftLeft'); else I.relache('ShiftLeft'); this.base.classList.toggle('court', court); }
   }

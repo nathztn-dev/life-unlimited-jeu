@@ -60,6 +60,8 @@ import { Parole } from './entities/parole';
 import { Finesses } from './render/leger';
 import { paresseux, Tri } from './render/tri';
 import { Manette, type Contexte } from './core/manette';
+import { Flux } from './core/flux';
+import { Journal } from './core/journal';
 import { TACTILE } from './core/mobile';
 import { Tactile } from './ui/tactile';
 import { AVATARS, Menu, type Settings } from './ui/menu';
@@ -108,7 +110,7 @@ export class Game {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('life-unlimited-reglages') ?? '{}')); } catch { /* réglages par défaut */ }
     try { if (!localStorage.getItem('life-unlimited-douche-auto')) { localStorage.setItem('life-unlimited-douche-auto', '1'); this.settings.shower = 'automatique'; localStorage.setItem('life-unlimited-reglages', JSON.stringify(this.settings)); } } catch { /* pas de mémoire ici */ }
     let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) { const now: Record<string, string> = { Male_Adult_01: 'Male_Perso', Female_Adult_12: 'Female_Perso' }; this.look = save.look; this.look.avatar = now[this.look.avatar] ?? this.look.avatar; if (!AVATARS.includes(this.look.avatar)) this.look.avatar = AVATARS[0]; }
-    this.menu = new Menu({ play: () => { this.tactile.plein(); this.play(); }, tidy: () => { this.police.annule(); this.player.stand(); this.things.tidy(); this.braquage.rend(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); Telephone.oublie(); location.reload(); }, settings: (s) => this.applySettings(s), look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe(), carte: () => { this.play(); this.ouvreCarte(); }, voyage: (ou) => void this.voyage(ou), argent: () => { this.shops.pay(-500, 'Cadeau (essai)'); this.hud.toast('500 € de plus, pour essayer le jeu.'); this.play(); }, owns: (id) => this.shops?.owns(id) ?? true }, this.settings, { ...this.look });
+    this.menu = new Menu({ play: () => { this.tactile.plein(); this.play(); }, tidy: () => { this.police.annule(); this.player.stand(); this.things.tidy(); this.braquage.rend(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); Telephone.oublie(); location.reload(); }, settings: (s) => this.applySettings(s), journal: () => this.journal.texte, look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe(), carte: () => { this.play(); this.ouvreCarte(); }, voyage: (ou) => void this.voyage(ou), argent: () => { this.shops.pay(-500, 'Cadeau (essai)'); this.hud.toast('500 € de plus, pour essayer le jeu.'); this.play(); }, owns: (id) => this.shops?.owns(id) ?? true }, this.settings, { ...this.look });
     this.rappel(); this.assets.onProgress = (d, t) => this.menu.progress('La ville se réveille…', d / t);
     this.assets.anisotropy = Math.min(8, this.view.gl.capabilities.getMaxAnisotropy());
     const [phys] = await Promise.all([Physics.create(), this.assets.load(PROPS, [...new Set([...AVATARS, ...PEOPLE.map((p) => p.look.avatar)])])]);
@@ -128,7 +130,11 @@ export class Game {
     if (save?.voyage) { this.vol.data = { ...this.vol.data, ...save.voyage }; if (save.voyage.on) { this.menu.progress('L’aéroport se prépare…', 1); try { await this.vol.prepare(); this.decor('aero'); } catch (e) { console.warn('Aéroport indisponible', e); save.pos = null; this.vol.data.on = false; } } }
     if (save) this.load(save); else { this.shops.own(); this.wakeInBed(); } if (this.vol.on) this.vol.installe(false);
     { const sauf = new Set<THREE.Object3D>(this.groupesLoin); await this.finesses.ajoute(scene.children.filter((c) => !sauf.has(c))); } this.trafic.init(); this.police.init(); this.evenements.init(); this.mission.init(); this.tri = new Tri(scene, this.assets, () => [...this.groupesLoin, ...this.carte.objets, ...this.tel.objets]); for (const c of scene.children) { let n = 0; c.traverse(() => n++); if (n > 60 && c !== this.player.char.root) paresseux(c); } for (const h of this.homes.list) paresseux(h.deco); paresseux(this.house.deco); this.npcs.sync(); this.tick(0.016, true); this.view.render(0.016);
+    if (TACTILE) { const F = (this.flux = new Flux(this.view)); F.prudence = this.journal.recents ? 0.65 : 1; F.qualite(this.settings.quality); for (let k = 0, n = 0; k < 90 && n < 3; k++) { F.update(0.05, this.player.pos, true); await new Promise((r) => setTimeout(r, 30)); if (F.attente) n = 0; else n++; if (k % 8 === 7) this.view.render(0.016); } }
     this.menu.ready(!!save, this.view.gpuName + (TACTILE ? (this.light.secouru ? ' · lumière B' : ' · lumière A') : ''), this.when); this.last = performance.now(); this.view.gl.setAnimationLoop((t) => this.loop(t));
+    // La carte graphique a lâché : on sauvegarde, et on relance la page si l'image ne revient pas toute seule
+    this.view.canvas.addEventListener('webglcontextlost', () => { this.save(); this.journal.note('plantage', `Image perdue (${this.lieu}, ${this.hud.lieu})`); this.hud.toast('Petit souci d’affichage, ta partie est sauvegardée…'); const t = setTimeout(() => { this.save(); this.journal.calme(); location.reload(); }, 5000); this.view.canvas.addEventListener('webglcontextrestored', () => clearTimeout(t), { once: true }); });
+    if (this.journal.plante) setTimeout(() => this.hud.toast('Le jeu s’était fermé tout seul. Ta partie est là, et il est réglé plus léger.'), 1500);
     addEventListener('beforeunload', () => this.save()); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.save(); if (this.mode === 'play') this.pause(); } });
     this.input.onLockLost = () => { if (this.ecran) return; if (this.chat.ouvert) this.chat.ferme(); else if (this.mode === 'carte') this.fermeCarte(); else if (this.mode === 'play') this.pause(); };
   }
@@ -144,7 +150,7 @@ export class Game {
   private wakeInBed() { this.player.lie(this.house.bed.head.clone(), 0, this.house.bed.exit); this.player.camYaw = -0.62; this.player.camPitch = 0.3; }
 
   applySettings(s: Settings) {
-    this.settings = s; this.sound.setVolume(s.volume); this.input.sensitivity = s.sens;
+    this.settings = s; this.flux?.qualite(s.quality); this.sound.setVolume(s.volume); this.input.sensitivity = s.sens;
     if (this.sky && this.view.quality + '!' !== this.applied) { this.applied = s.quality + '!'; this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); this.trafic.setQuality(s.quality === 'basse'); }
     if (this.sky && s.quality !== this.view.quality) { this.view.setQuality(s.quality); this.sky.setQuality(s.quality); this.light.setQuality(s.quality); this.street.setQuality(s.quality); this.cars.setQuality(s.quality === 'basse'); this.trafic.setQuality(s.quality === 'basse'); }
     try { localStorage.setItem('life-unlimited-reglages', JSON.stringify(s)); } catch { /* rien */ }
@@ -184,17 +190,21 @@ export class Game {
     const S = this.view.scene, L = this.light; if (z === this.lieu) return; if (this.lieu === 'ville') { const garde = new Set<THREE.Object3D>([...this.groupesLoin, ...this.carte.objets, ...this.tel.objets, this.player.char.root, ...this.sky.objets, ...L.objets]); this.caches = S.children.filter((c) => c.visible && !garde.has(c)); this.caches.forEach((c) => (c.visible = false)); } if (z === 'ville') { this.caches.forEach((c) => (c.visible = true)); this.caches = []; }
     this.lieu = z; this.ile.montre(z === 'ile'); this.vol.montre(z === 'aero'); for (const [n, a] of Object.entries(this.autres)) a!.montre(z === n); (S.fog as THREE.FogExp2).density = { ville: 0.0036, ile: 0.00105, aero: 0.00042, mont: 0.00042, jungle: 0.0042 }[z]; this.view.camera.far = { ville: 420, ile: 1900, aero: 7000, mont: 3600, jungle: 900 }[z]; this.view.camera.updateProjectionMatrix(); this.allege(z);
   }
+  /** Plantages et erreurs, notés sur cet appareil. */ journal = new Journal();
+  /** Téléphone : images chargées à l'approche et vidées en partant. */ flux: Flux | null = null;
+  /** Attend que les images d'ici soient nettes (4 s au plus). */
+  private async nettes(max = 4000) { const F = this.flux; if (!F) return; const t0 = performance.now(); let n = 0; while (performance.now() - t0 < max) { await new Promise((r) => setTimeout(r, 60)); if (F.attente) n = 0; else if (++n > 3) break; } F.purge(); }
   /** Prépare l'affichage pendant l'écran noir, seulement pour ce qui est montré : sinon chaque trajet préparerait aussi les autres endroits, pour rien. */
   private precompile() { const S = this.view.scene, tout = S.children; S.children = tout.filter((c) => c.visible); let p: Promise<unknown>; try { p = this.view.gl.compileAsync(S, this.view.camera); } finally { S.children = tout; } return p.catch(() => null); }
   /** Rend à la carte graphique les images de l'île ou de l'aéroport qu'on vient de quitter ; elles reviennent toutes seules au prochain voyage. */
-  private allege(z: 'ville' | 'aero' | Loin) {
+  private allege(z: 'ville' | 'aero' | Loin) { if (this.flux) return; // au téléphone, c'est le travail de core/flux.ts
     const partis = new Set<THREE.Object3D>([...(z === 'ile' ? [] : this.ile.groupes), ...(z === 'aero' ? [] : this.vol.groupes), ...Object.entries(this.autres).flatMap(([n, a]) => (n === z ? [] : a!.groupes))]), lis = (L: THREE.Object3D[]) => { const T = new Set<THREE.Texture>(); for (const o of L) o.traverse((m) => { const M = (m as THREE.Mesh).material; if (M) for (const x of Array.isArray(M) ? M : [M]) for (const v of Object.values(x)) if ((v as THREE.Texture)?.isTexture && !(v as THREE.Texture).isRenderTargetTexture) T.add(v as THREE.Texture); }); return T; };
     const garde = lis(this.view.scene.children.filter((c) => !partis.has(c))); for (const t of lis([...partis])) if (!garde.has(t)) t.dispose();
   }
   /** Fondu au noir pendant qu'on change d'endroit. */
   async passe(texte: string, f: () => Promise<void> | void, mot = '') {
     this.mode = 'sleep'; this.input.enabled = false; this.input.down.clear(); this.hud.fade(true, texte); const t0 = performance.now(); await new Promise((r) => setTimeout(r, 500));
-    try { await f(); this.tick(0.016); await this.precompile(); } catch (e) { console.warn(e); mot = ''; this.hud.toast('Le voyage n’a pas marché. Vérifie ta connexion et réessaie.'); }
+    try { await f(); this.tick(0.016); await this.precompile(); await this.nettes(); } catch (e) { console.warn(e); mot = ''; this.hud.toast('Le voyage n’a pas marché. Vérifie ta connexion et réessaie.'); }
     await new Promise((r) => setTimeout(r, Math.max(0, 1600 - (performance.now() - t0)))); this.mode = 'play'; this.input.enabled = true; this.save(); this.hud.fade(false); if (mot) this.hud.toast(mot);
   }
   /** Arrive à la maison ou sur la plage. */
@@ -227,9 +237,10 @@ export class Game {
   // ---------- Boucle ----------
   private loop(t: number) {
     const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt); this.tactile.lit(); this.voix.update(); if (TACTILE) this.view.decale(this.mode === 'wardrobe' ? 0.29 : this.chat.ouvert ? 0.2 : 0);
+    if (this.mode !== 'title') this.journal.vit(raw, () => ({ lieu: { ville: 'La ville', ile: 'L’île', aero: 'L’aéroport', mont: 'La montagne', jungle: 'La jungle' }[this.lieu], ou: this.hud.lieu, images: this.flux?.etat.mo ?? 0, qualite: this.view.quality, quoi: this.mode === 'sleep' ? 'trajet' : this.ecran ? 'écran ouvert' : this.player.ride ? 'au volant' : this.mode === 'play' ? 'à pied' : this.mode }));
     if (this.mode === 'title') return; // l'accueil couvre tout : on laisse la carte graphique tranquille
     if (this.mode === 'carte') { this.carte.controls(dt); this.input.endFrame(); return; } // la grande carte cache tout : rien d'autre à dessiner
-    this.tick(dt); this.ecran?.maj?.(dt); if (!this.ecran?.opaque) this.view.render(dt); this.input.endFrame();
+    this.tick(dt); this.ecran?.maj?.(dt); if (!this.ecran?.opaque) { this.view.render(dt); this.flux?.update(dt, this.player.pos, this.mode === 'sleep'); } this.input.endFrame();
   }
   /** Si l'ordinateur peine, on propose de baisser la qualité (sans l'imposer). */
   private retard = 0;
@@ -252,7 +263,7 @@ export class Game {
     if (this.house.music.on && inside) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon'))) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' || p.state === 'lie') this.needs.add('energie', dt * 3);
     const md = p.pos.distanceTo(this.house.music.pos); this.sound.update(dt, this.clock.hour, inside, this.house.music.on ? Math.max(0, 1 - md / 11) : 0, this.sky.cloud);
     this.besoins.update(dt); this.defis.update(dt); if (live) { this.carriere.update(); this.ordi.update(dt); } if (this.input.hit('KeyJ')) this.defis.bascule(); this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
-    if (live && (this.saveT += dt) > 20) { this.saveT = 0; this.save(); }
+    if (live && (this.saveT += dt) > (this.journal.recents ? 8 : 20)) { this.saveT = 0; this.save(); }
     if (this.frame % 30 === 0) this.checkReturn();
   }
 

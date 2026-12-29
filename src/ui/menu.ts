@@ -4,7 +4,7 @@ import type { Quality } from '../render/renderer';
 import type { Look } from '../entities/character';
 import { enfile, garde, habit, valide, type Habit, type Slot } from '../entities/habits';
 import { Home } from './home';
-export const VERSION = '1.30.0';
+export const VERSION = '1.31.0';
 export type Settings = { /** Douche faite à la main ou toute seule. */ shower: 'manuelle' | 'automatique'; quality: Quality; volume: number; sens: number };
 export const AVATARS = ['Male_Perso', 'Female_Perso', 'Male_Adult_17', 'Male_Adult_10', 'Male_Adult_16', 'Male_Adult_04', 'Female_Adult_01', 'Female_Adult_17', 'Female_Adult_05'];
 const COLORS = ['#22262b', '#e8e6e0', '#7b8490', '#a3262e', '#c8662b', '#d9b13b', '#3f6b45', '#2b6f86', '#27407a', '#6b4a7f', '#c98ba0', '#7a5a3e'];
@@ -14,13 +14,13 @@ const seg = (k: string, list: string[]) => `<div class="seg">${list.map((q) => `
 
 export class Menu {
   private el: HTMLElement; private ward: HTMLElement; private sheet: HTMLElement; private home = new Home();
-  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; carte: () => void; /** Aller sur l'île ou en revenir. */ voyage: (ou?: Loin) => void; /** Bouton d'essai : de l'argent facile. */ argent: () => void; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
+  constructor(private cb: { play: () => void; tidy: () => void; reset: () => void; settings: (s: Settings) => void; look: (l: Look) => void; closeWardrobe: () => void; carte: () => void; /** Aller sur l'île ou en revenir. */ voyage: (ou?: Loin) => void; /** Bouton d'essai : de l'argent facile. */ argent: () => void; /** Plantages et erreurs notés. */ journal: () => string; /** Vêtement déjà acheté ? */ owns: (id: string) => boolean }, private s: Settings, private look: Look) {
     this.el = html(`<div class="menu"><div class="side"><h2 class="script">Pause</h2><nav><button data-play>Reprendre</button><button data-carte>Carte</button><button data-tidy>Tout ranger et réparer</button><button data-ile>Partir en voyage</button><button data-argent>Recevoir 500 € (essai)</button><button data-new>Nouvelle vie</button><button data-set>Réglages</button></nav></div><p class="when" data-when></p></div>`);
     this.sheet = html(`<div class="sheet" role="dialog" aria-label="Réglages"><div class="page"><header><h2 class="script">Réglages</h2><button data-back>Retour</button></header>
       <div class="set"><label>Qualité graphique</label>${seg('q', ['basse', 'moyenne', 'haute'])}<label>Douche</label>${seg('s', ['manuelle', 'automatique'])}
       <label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.05" value="${s.volume}"><label for="sens">Sensibilité (souris, stick)</label><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="${s.sens}"></div>
       <div class="help"><section><h3>À pied</h3><p><kbd>ZQSD</kbd>se déplacer</p><p><kbd>Maj</kbd>courir</p><p><kbd>Espace</kbd>sauter</p><p><kbd>Molette</kbd>zoom</p><p><kbd>M</kbd>carte et GPS</p><p><kbd>T</kbd>téléphone</p></section><section><h3>Les objets</h3><p><kbd>Clic</kbd>utiliser, prendre, poser</p><p><kbd>Clic long</kbd>soulever un meuble</p><p><kbd>Clic droit</kbd>lancer</p><p><kbd>R</kbd>tourner</p><p><kbd>F</kbd>manger, dormir</p></section><section><h3>En voiture</h3><p><kbd>Espace</kbd>frein à main</p><p><kbd>H</kbd>klaxon</p><p><kbd>F</kbd>phares</p><p><kbd>E</kbd>sortir</p></section><section class="large"><h3>Manette, comme dans GTA</h3><div data-pad></div></section></div>
-      <p class="gpu">Version ${VERSION}<span data-gpu></span></p></div></div>`);
+      <p class="gpu">Version ${VERSION}<span data-gpu></span></p><button class="journal" data-journal>Journal de plantage</button><pre class="journal-texte" data-jt hidden></pre></div></div>`);
     this.ward = html(`<div class="ward" role="dialog" aria-label="Armoire"><header><h2 class="script">Ton armoire</h2><div class="row"><button data-prev aria-label="Personnage précédent">‹</button><span data-n></span><button data-next aria-label="Personnage suivant">›</button></div></header>
       <div class="rail" data-rail></div>
       <div class="teintes"><h3>Haut</h3><div class="sw" data-k="top"></div><h3>Bas</h3><div class="sw" data-k="bottom"></div></div>
@@ -36,6 +36,7 @@ export class Menu {
     addEventListener('keydown', (e) => { if (e.code !== 'Escape') return; if (this.sheet.classList.contains('on')) this.settings(false); if (this.choix.classList.contains('on')) this.part(false); });
     this.sheet.querySelectorAll<HTMLElement>('[data-q]').forEach((b) => (b.onclick = () => { this.s.quality = b.dataset.q as Quality; this.marks(); cb.settings(this.s); }));
     this.sheet.querySelectorAll<HTMLElement>('[data-s]').forEach((b) => (b.onclick = () => { this.s.shower = b.dataset.s as Settings['shower']; this.marks(); cb.settings(this.s); }));
+    $('[data-journal]', this.sheet).onclick = () => { const p = $('[data-jt]', this.sheet); p.hidden = !p.hidden; p.textContent = cb.journal(); if (!p.hidden) p.scrollIntoView({ block: 'nearest' }); };
     ($('#vol', this.sheet) as HTMLInputElement).oninput = (e) => { this.s.volume = +(e.target as HTMLInputElement).value; cb.settings(this.s); }; ($('#sens', this.sheet) as HTMLInputElement).oninput = (e) => { this.s.sens = +(e.target as HTMLInputElement).value; cb.settings(this.s); };
     const W = this.ward; const step = (d: number) => { this.look.avatar = AVATARS[(AVATARS.indexOf(this.look.avatar) + d + AVATARS.length) % AVATARS.length]; this.change(); };
     $('[data-prev]', W).onclick = () => step(-1); $('[data-next]', W).onclick = () => step(1); $('[data-ok]', W).onclick = () => cb.closeWardrobe(); ($('#hgt', W) as HTMLInputElement).oninput = (e) => { this.look.height = +(e.target as HTMLInputElement).value; this.change(); };

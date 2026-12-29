@@ -1,6 +1,8 @@
 // Les vêtements des deux personnages principaux : catalogue, chargement à la demande, matériaux.
 import * as THREE from 'three';
 import type { Assets } from '../core/assets';
+import { texture } from '../core/flux';
+import { TACTILE } from '../core/mobile';
 import { chair } from './chair';
 
 export type Slot = 'haut' | 'veste' | 'bas' | 'pieds';
@@ -95,7 +97,7 @@ export function piece(assets: Assets, id: string) {
 /** Peau à la place de l'ancienne tenue (encolures, dos, bretelles). */
 export function peau(sexe: string) {
   let p = peaux.get(sexe);
-  if (!p) { p = new THREE.TextureLoader().loadAsync(`models/habits/${sexe}_peau.webp`).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; return t; }); peaux.set(sexe, p); p.catch(() => peaux.delete(sexe)); }
+  if (!p) { p = (TACTILE ? texture(`models/habits/${sexe}_peau.webp`) : new THREE.TextureLoader().loadAsync(`models/habits/${sexe}_peau.webp`)).then((t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; return t; }); peaux.set(sexe, p); p.catch(() => peaux.delete(sexe)); }
   return p;
 }
 

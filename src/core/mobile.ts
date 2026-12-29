@@ -27,7 +27,5 @@ export function prepareImages() {
   (window as { createImageBitmap?: unknown }).createImageBitmap = undefined;
   Object.defineProperty(THREE.Texture.prototype, 'isDataTexture', { configurable: true, get(this: THREE.Texture) { return !!(this.source?.data as Points | null)?.data; }, set() {} });
 }
-/** Réduit l'image d'un modèle 3D. */
-export function allegeTexture(t: { image: unknown }, max: number) { const b = t.image; if (b instanceof HTMLImageElement) t.image = points(b, max); }
 /** Image de la ville, réduite. */
-export const petiteImage = (url: string, max: number) => chacunSonTour(async () => { const i = new Image(); i.src = url; await i.decode(); const p = points(i, max); i.src = ''; return p; });
+export const petiteImage = (url: string, max: number, taille?: (w: number, h: number) => void) => chacunSonTour(async () => { const i = new Image(); i.src = url; await i.decode(); taille?.(i.naturalWidth, i.naturalHeight); const p = points(i, max); i.src = ''; return p; });

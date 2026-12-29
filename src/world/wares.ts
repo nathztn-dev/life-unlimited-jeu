@@ -1,4 +1,5 @@
 // Fabrique les objets qui sortent des magasins : articles, sac en papier, panier, vêtements sur cintre, assiettes.
+import { entiere } from '../core/flux';
 import { dessinable } from '../core/mobile';
 import * as THREE from 'three';
 import type { Assets } from '../core/assets';
@@ -39,8 +40,8 @@ export function panier(assets: Assets) {
 
 /** Vêtement tel qu'il tombe, sans personne dedans, accroché à un cintre (les chaussures sont posées). */
 /** En boutique, les chaussures ouvertes sont présentées sur un pied de vitrine blanc, pas sur de la peau. */
-function vitrine(map: THREE.Texture) {
-  const im = dessinable(map), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d')!; x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+async function vitrine(map: THREE.Texture) {
+  const im = dessinable(await entiere(map, 1024)), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d')!; x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
   for (let i = 0; i < a.length; i += 4) { const r = a[i], g = a[i + 1], b = a[i + 2], l = (r * 0.3 + g * 0.59 + b * 0.11) / 255, k = THREE.MathUtils.smoothstep(l, 0.2, 0.27) * (1 - THREE.MathUtils.smoothstep(l, 0.5, 0.56)) * THREE.MathUtils.smoothstep((r - b) / Math.max(1, r), 0.2, 0.34); if (k > 0) { const s = 0.72 + l * 0.45; a[i] += (232 * s - r) * k; a[i + 1] += (227 * s - g) * k; a[i + 2] += (217 * s - b) * k; } }
   x.putImageData(d, 0, 0); const t = map.clone(); t.source = new THREE.Source(c) as never; t.needsUpdate = true; return t;
 }
@@ -53,7 +54,7 @@ export async function cintre(assets: Assets, id: string, bind: (m: THREE.MeshSta
     const M = part.names.map((k, j) => new THREE.Matrix4().multiplyMatrices(ch!.bones[k].matrixWorld, part.inverses[j])), src = part.geo, P = src.attributes.position, N = src.attributes.normal, si = src.attributes.skinIndex, sw = src.attributes.skinWeight, p = new Float32Array(P.count * 3), q = new Float32Array(P.count * 3), t = new THREE.Vector3();
     for (let i = 0; i < P.count; i++) { t.set(0, 0, 0); n.set(0, 0, 0); for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (!w) continue; const m = M[si.getComponent(i, k)]; t.addScaledVector(v.fromBufferAttribute(P, i).applyMatrix4(m), w); n.addScaledVector(v.fromBufferAttribute(N, i).transformDirection(m), w); } n.normalize(); t.toArray(p, i * 3); n.toArray(q, i * 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q, 3)); g.setAttribute('uv', src.attributes.uv); g.setIndex(src.index);
-    if (h.ventre && src.index) { const [bas, haut] = h.ventre, I = src.index, L: number[] = []; for (let i = 0; i < I.count; i += 3) { const T = [I.getX(i), I.getX(i + 1), I.getX(i + 2)], y = (p[T[0] * 3 + 1] + p[T[1] * 3 + 1] + p[T[2] * 3 + 1]) / 3; if (y < bas || y > haut) L.push(...T); } g.setIndex(L); } const mat = part.mat.clone(); if (mat.map && /talons|sandales/.test(id)) mat.map = vitrine(mat.map); bind(mat); o.add(mesh(g, mat)); g.computeBoundingBox(); box.union(g.boundingBox!);
+    if (h.ventre && src.index) { const [bas, haut] = h.ventre, I = src.index, L: number[] = []; for (let i = 0; i < I.count; i += 3) { const T = [I.getX(i), I.getX(i + 1), I.getX(i + 2)], y = (p[T[0] * 3 + 1] + p[T[1] * 3 + 1] + p[T[2] * 3 + 1]) / 3; if (y < bas || y > haut) L.push(...T); } g.setIndex(L); } const mat = part.mat.clone(); if (mat.map && /talons|sandales/.test(id)) mat.map = await vitrine(mat.map); bind(mat); o.add(mesh(g, mat)); g.computeBoundingBox(); box.union(g.boundingBox!);
   }
   const c = box.getCenter(new THREE.Vector3()), shoes = h.slot === 'pieds'; o.children.forEach((k) => (k as THREE.Mesh).geometry.translate(-c.x, shoes ? -box.min.y : -box.max.y, -c.z));
   if (!shoes) { const iron = assets.plain('#6b7075', 0.35, 0.8, true), wood = assets.plain('#b98f5e', 0.55, 0, true), wd = h.slot === 'bas' ? 0.15 : 0.17; o.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, -0.03], [0, 0.03], [0.022, 0.05], [0, 0.072], [-0.02, 0.055]].map(([x, y]) => new THREE.Vector3(x, y, 0))), 16, 0.0025, 6), iron), mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3((h.slot === 'bas' ? [[-wd, -0.02], [0, -0.012], [wd, -0.02]] : [[-wd, -0.075], [-0.07, -0.03], [0, -0.012], [0.07, -0.03], [wd, -0.075]]).map(([x, y]) => new THREE.Vector3(x, y, 0))), 16, 0.007, 8), wood)); }

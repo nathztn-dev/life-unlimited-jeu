@@ -31,7 +31,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.24.0 | discussion et téléphone façon iPhone sombre (affichage seulement, réponses et IA inchangées) | remplacée par la 1.25.0 |
 | 1.25.0 | voix des habitants et micro mains libres (`src/systems/voix.ts`), missions du jour (`src/systems/defis.ts`), besoins 4 fois plus lents | remplacée par la 1.26.0 |
 | 1.26.0 | micro « Parler » à toucher, coupe la parole, voix seulement en conversation et coupable, plus de bonjours dans la rue | remplacée par la 1.27.0 |
-| 1.27.0 | temps deux fois plus lent, Maison de l'emploi et cabinet médical, ordinateur du jeu, métiers développeur web et monteur vidéo | **en ligne** (`main`) depuis le 29 décembre 2026 |
+| 1.27.0 | temps deux fois plus lent, Maison de l'emploi et cabinet médical, ordinateur du jeu, métiers développeur web et monteur vidéo | remplacée par la 1.28.0 |
+| 1.28.0 | trois métiers sur place : médecin au cabinet, cuisinier au Tilleul, artisan chez les habitants (8 pannes) | **en ligne** (`main`) depuis le 29 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -125,6 +126,8 @@ Publié avec la 1.19.0 : la suite de l'histoire à deux (`destins.ts`). Testé (
 
 Testé sur la 1.27.0 (navigateur sans écran, ordinateur et format iPhone) : choix du métier, ordinateur chez soi et à la Maison de l'emploi, trois carrières entières de développeur jouées par programme (34 projets, paiements, relances, dépannages), les 19 demandes possibles avec 10 clients, un montage vidéo accepté, annonces des commerces, taxi et GPS, vitesse du temps, cours. Pas vérifié : clavier d'un vrai iPhone dans l'éditeur, son du montage, manette dans l'ordinateur (il faut une souris ou le doigt), une journée entière des habitants avec le temps ralenti.
 
+Testé sur la 1.28.0 (navigateur sans écran, ordinateur et format iPhone) : médecin (23 cas, consultation entière, radio, 15, malaise, allergie, patient suivant, blouse rendue) ; cuisinier (les 8 recettes, un service entier jusqu'à la paie, couper et battre à la souris et au doigt) ; artisan (les 8 pannes réparées dans le bon ordre et ratées exprès, une panne entière avec de vrais gestes à la souris et au doigt, appel et GPS). Pas vérifié : vrai iPhone (toucher, fluidité), sons, manette (il faut une souris ou le doigt), niveaux 3 et 4 du cuisinier joués à la main avec trois tickets à la fois, viser les étiquettes « Examiner » au réticule.
+
 Pas vérifié : fluidité et son sur un vrai Mac, Safari.
 Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul objet volé est suivi à la fois (vu dans le code, non testé). Une main peut traverser la robe aux hanches. Une tournée complète du début à la fin au volant n'a pas été rejouée (chargement, départ et livraison testés séparément). Un ancien test n'arrivait pas à viser la bonde de la baignoire (l'action, elle, se propose bien).
 
@@ -169,6 +172,10 @@ Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul 
 ## Repères dans le code
 
 - **Métiers à choisir** : `src/data/metiers.ts` (`FICHES5`, `PRETS` : jouables, `SEUILS` : niveaux) ; `src/systems/carriere.ts` (`g.carriere` : expérience, gains `gagne()`, avis au joueur `notif()`) ; `src/ui/agence.ts` (fiches de la Maison de l'emploi).
+- **Médecin** : `src/data/cas.ts` (cas, questions, soins), `src/systems/docteur.ts` (`g.docteur`, `Dossier.bilan()` : la note), `src/ui/consultation.ts` (écran), `src/ui/examens.ts` (images). `Look.blouse` : blouse par-dessus les habits.
+- **Cuisinier** : `src/data/cuisine.ts` (recettes, cuissons), `src/world/aliments.ts` (aliments entiers, coupés, cuits), `src/systems/cuistot.ts` (`g.cuistot`, `juge()` : la note). Plan de travail : repères `chef` et `chef-debout` dans `places.ts`.
+- **Artisan** : `src/systems/artisan.ts` (`g.artisan`, `sonne('prise')` pour essayer une panne), `src/systems/banc.ts` (outils, gestes, eau, courant ; petite pièce fermée sous le logement), `src/systems/chantiers.ts` (les 8 pannes, une fonction chacune).
+- Ces métiers partagent un écran posé sur la 3D (`src/ui/metiers.css`, caméra par `p.view`). `vite()` dans `dom.ts` : bouton qui répond au lever du doigt.
 - **Ordinateur du jeu** : `src/ui/ordi.ts` (`g.ordi`, applications ; s'ouvre quand on s'assied sur une place dont le nom commence par `ordi`) et `src/ui/ordi.css`. `src/ordi/` : `affaires.ts` (annonces, clients, mails, imprévus, paiement), `clients.ts` (qui sont les clients), `besoins.ts` (ce qu'ils demandent et le code qui va avec), `studio.ts` et `editeur.ts` (éditeur de code et aperçu), `page.ts` et `banc.page.js` (le client essaie vraiment la page dans un cadre isolé), `pixel.ts` (l'assistant : des règles, **pas d'IA**), `montage.ts`, `video.ts`, `scenes.ts` (montage vidéo), `cours.ts`, `serpent.ts`. Tout est joué par des règles : le serveur et l'IA des habitants ne servent pas ici.
 - `game.montre(ecran)` : écran plein (ordinateur, agence) ; `opaque` = la 3D n'est plus dessinée derrière. Les touches tapées dans `[data-ecran]` ne vont pas au jeu.
 - `outils/ordi.html` : ordinateur et agence seuls, sans la 3D (`npm run dev`, puis `/outils/ordi.html` ; `passe(n)` avance de n minutes).

@@ -62,7 +62,7 @@ export class Docteur {
   private dessous() { const l = this.g.look, d = depart(l.avatar), b = habit(l.tenue?.bas); return { ...d, bas: b && !b.bain && l.tenue ? l.tenue.bas : d.bas }; }
   get niveau() { return this.g.carriere.niveau('medecin'); }
   start() {
-    const g = this.g; if (g.carriere.data.m !== 'medecin') { g.hud.toast('Choisis d’abord le métier de médecin à la Maison de l’emploi, juste à côté.'); return; } const non = g.besoins.refusTravail; if (non) { g.hud.toast(non); return; } if (g.jobs.on || g.focus || g.cuistot.on) { g.hud.toast('Termine d’abord ce que tu fais.'); return; } if (g.clock.hour < 7 || g.clock.hour >= 21) { g.hud.toast('Le cabinet est ouvert de 7 h à 21 h.'); return; }
+    const g = this.g; if (g.carriere.data.m !== 'medecin') { g.hud.toast('Choisis d’abord le métier de médecin à la Maison de l’emploi, juste à côté.'); return; } const non = g.besoins.refusTravail; if (non) { g.hud.toast(non); return; } if (g.jobs.on || g.focus || g.cuistot.on || g.artisan.on) { g.hud.toast('Termine d’abord ce que tu fais.'); return; } if (g.clock.hour < 7 || g.clock.hour >= 21) { g.hud.toast('Le cabinet est ouvert de 7 h à 21 h.'); return; }
     this.on = true; this.blouse.visible = false; g.player.char.setLook({ ...g.look, tenue: this.dessous(), blouse: '#f4f7f8' }); this.collier(true); g.sound.pick(); while (this.salle.length < 3) this.arrive(); g.hud.toast(g.carriere.xp('medecin') ? 'Trois personnes attendent. Appelle la suivante dans la salle d’attente.' : 'Va dans la salle d’attente et appelle un patient. Écoute-le bien : tout ce qu’il dit compte.');
   }
   stop(mot = true) {

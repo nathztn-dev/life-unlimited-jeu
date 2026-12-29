@@ -6,7 +6,7 @@ import type { Quality } from './renderer';
 import { TACTILE } from '../core/mobile';
 import { ambiance, eclaire } from './ambiance';
 
-export type Lamp = { id: string; pos: THREE.Vector3; color: string; power: number; on: boolean; auto?: 'night'; glow: THREE.MeshStandardMaterial[]; kind: 'room' | 'street' | 'small' };
+export type Lamp = { id: string; pos: THREE.Vector3; color: string; power: number; on: boolean; auto?: 'night'; glow: THREE.MeshStandardMaterial[]; kind: 'room' | 'street' | 'small'; /** Toujours éclairée en premier. */ force?: boolean };
 
 export class Lighting {
   lamps: Lamp[] = [];
@@ -65,7 +65,7 @@ export class Lighting {
     const night = hour < 6.6 || hour > 19.3;
     for (const l of this.lamps) if (l.auto === 'night') l.on = night;
     const k = 1 - Math.exp(-dt * 6), near = (l: Lamp) => l.pos.distanceToSquared(player);
-    const rooms = this.lamps.filter((l) => l.on && l.kind !== 'street' && near(l) < 170).sort((a, b) => near(a) - near(b));
+    const rooms = this.lamps.filter((l) => l.on && l.kind !== 'street' && near(l) < 170).sort((a, b) => +!!b.force - +!!a.force || near(a) - near(b));
     const max = this.spots.filter((s) => s.visible).length, want = rooms.slice(0, max);
     this.spots.forEach((s, i) => { // libère les lampes qui ne servent plus
       const cur = this.spotLamp[i];

@@ -33,7 +33,7 @@ export class Jobs {
   useHeld(i: Item) { return this.courier.read(i); }
 
   private label(m: 'boulanger' | 'caisse') {
-    if (this.g.player.held || !this.g.player.free) return null; if (this.on === m) { const e = this.gain(m); return e > 0 ? `Rendre le tablier et toucher ${eur(e)}` : 'Rendre le tablier'; } if (this.on) return null;
+    if (this.g.player.held || !this.g.player.free) return null; if (this.on === m) { const e = this.gain(m); return e > 0 ? `Rendre le tablier et toucher ${eur(e)}` : 'Rendre le tablier'; } if (this.on || this.g.docteur.on || this.g.cuistot.on || this.g.artisan.on) return null;
     if (this.fait(m)) return 'Tu as déjà travaillé ici aujourd’hui'; return this.patron(m) ? `Mettre le tablier et travailler (${m === 'caisse' ? 'caisse' : 'fournil'})` : null;
   }
   private use(m: 'boulanger' | 'caisse') {

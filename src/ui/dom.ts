@@ -8,3 +8,7 @@ export function h<K extends HTMLElement = HTMLElement>(def: string, o: Record<st
 }
 /** Un écran posé par-dessus le jeu : il prend le clavier et les doigts, le monde continue derrière. */
 export type Ecran = { ferme(): void; maj?(dt: number): void; /** Il cache tout : inutile de dessiner le monde. */ opaque?: boolean };
+/** Bouton qui répond dès que le doigt se lève : juste après un grand geste, le navigateur avale parfois le premier clic. */
+export function vite<K extends HTMLElement = HTMLButtonElement>(def: string, fait: () => void, ...dans: Enfant[]): K {
+  const b = h<K>(def, { onclick: (e: MouseEvent) => { if (!e.detail) fait(); } }, ...dans); let d: [number, number] | null = null; b.addEventListener('pointerdown', (e) => { d = [e.clientX, e.clientY]; }); b.addEventListener('pointerup', (e) => { if (d && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 14 && !(b as unknown as HTMLButtonElement).disabled) fait(); d = null; }); b.addEventListener('pointercancel', () => { d = null; }); return b;
+}

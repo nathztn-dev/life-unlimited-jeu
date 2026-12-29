@@ -141,6 +141,13 @@ export class Sound {
   private averse: GainNode | null = null;
   /** Bruit de la pluie, étouffé à l'intérieur. */
   pluie(v: number) { if (!this.ctx) return; if (!this.averse) { if (!v) return; [this.averse] = this.loop('highpass', 1400, 0); } this.averse.gain.setTargetAtTime(v * 0.09, this.ctx.currentTime, 0.6); }
+  private foret?: { chute: GainNode; cigale: GainNode; t: number; g: number };
+  /** La jungle : cigales, oiseaux siffleurs, grenouilles la nuit, et la cascade selon la distance (0 à 1). v = 0 : on s'en va. */
+  jungle(v: number, chute: number, nuit: number, dt: number) {
+    if (!this.ctx) return; const c = this.ctx.currentTime; if (!this.foret) { if (!v) return; const [a] = this.loop('lowpass', 780, 0), [b, f] = this.loop('bandpass', 4700, 0); f.Q.value = 16; this.foret = { chute: a, cigale: b, t: 3, g: 1 }; } const F = this.foret; F.chute.gain.setTargetAtTime(chute * 0.2, c, 0.4); F.cigale.gain.setTargetAtTime(v * (0.02 + 0.016 * Math.sin(c * 0.7) + 0.012 * Math.sin(c * 9)) * (nuit > 0.5 ? 1.4 : 1), c, 0.12); if (!v) return;
+    if ((F.t -= dt) < 0) { F.t = 4 + Math.random() * 9; const k = Math.random(), a = 0.012 + Math.random() * 0.016; if (nuit > 0.5) { const f = 210 + Math.random() * 90; for (let i = 0; i < 3; i++) this.tone(f, 0.5, a, 'sine', f * 0.8, i * 0.75); } else if (k < 0.4) { this.tone(1500, 0.55, a, 'sine', 2300); this.tone(2300, 0.4, a, 'sine', 1700, 0.6); } else if (k < 0.7) for (let i = 0; i < 6; i++) this.tone(1250 - i * 60, 0.13, a, 'triangle', 1500 - i * 60, i * 0.19); else { this.tone(880, 0.9, a, 'sine', 890); this.tone(1320, 1, a, 'sine', 1310, 1.05); } }
+    if (nuit > 0.5 && (F.g -= dt) < 0) { F.g = 0.35 + Math.random() * 1.1; this.tone(2900 + Math.random() * 500, 0.05, 0.012, 'sine', 3400); }
+  }
   tonnerre(v: number) { this.burst(90, 0.5, 2.6, 0.7 * v, 'lowpass'); this.burst(220, 0.7, 1.1, 0.35 * v, 'lowpass', 0.25); }
   /** Ambiance : vent, oiseaux le jour, grillons la nuit, étouffés à l'intérieur. music = volume du poste (0 à 1). */
   update(dt: number, hour: number, inside: boolean, music: number, cloud: number) {

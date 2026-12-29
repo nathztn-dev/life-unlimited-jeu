@@ -9,6 +9,7 @@ const smooth = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp;
 export class Sky {
   sun = new THREE.DirectionalLight('#fff', 3);
   sunDir = new THREE.Vector3();
+  /** Force du clair de lune : 1 en ville (il y a les lampadaires), plus loin de tout. */ lune = 1;
   /** 0 = nuit, 1 = plein jour */
   day = 1;
   cloud = 0.35; /** Couverture imposée par la météo (null = ciel libre). */ temps: number | null = null;
@@ -103,7 +104,7 @@ export class Sky {
     const moon = e < -0.02, L = this.sunDir.clone();
     if (moon) L.set(-0.45, 0.8, 0.5).normalize();
     this.sun.color.set(moon ? '#8fa9e0' : '#fff1dc').lerp(new THREE.Color('#ff9a4d'), moon ? 0 : golden * 0.8);
-    this.sun.intensity = moon ? 0.16 * smooth(-e, 0.02, 0.2) : 6.4 * smooth(e, -0.02, 0.22) * lerp(1, 0.72, smooth(this.cloud, 0.4, 0.66)) * lerp(1, 0.42, gris);
+    this.sun.intensity = moon ? 0.16 * this.lune * smooth(-e, 0.02, 0.2) : 6.4 * smooth(e, -0.02, 0.22) * lerp(1, 0.72, smooth(this.cloud, 0.4, 0.66)) * lerp(1, 0.42, gris);
     if (L.y < 0.06) L.y = 0.06;
     // On cale l'ombre sur une grille pour éviter qu'elle scintille quand on marche.
     const step = 1.5;
@@ -120,7 +121,7 @@ export class Sky {
     }
     this.regle(golden);
   }
-  private regle(golden: number) { this.scene.environmentIntensity = lerp(0.95, 0.8, golden); }
+  private regle(golden: number) { this.scene.environmentIntensity = lerp(0.95, 0.8, golden) * (1 + (this.lune - 1) * 1.7 * this.u.night.value); }
   private envT: THREE.CubeTexture | null = null;
   /** Couleur du ciel dans une direction (le même calcul que l'image du ciel, nuages en moyenne) : lumière ambiante des téléphones. */
   private teinte(d: THREE.Vector3, o: number[]) {

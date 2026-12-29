@@ -12,7 +12,7 @@ export class Player {
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); facing = 0; camYaw = Math.PI; camPitch = 0.12;
   state: State = 'free'; seatId = ''; held: Item | null = null; char: Character;
   private body: RAPIER.RigidBody; private col: RAPIER.Collider; private ctrl: RAPIER.KinematicCharacterController;
-  private grounded = true; private air = 0; private stepT = 0; zoom = 1; private camDist = 2; private pivot = new THREE.Vector3(); private exit = new THREE.Vector3();
+  grounded = true; private air = 0; private stepT = 0; zoom = 1; private camDist = 2; private pivot = new THREE.Vector3(); private exit = new THREE.Vector3();
   private busyT = 0; private busyDone: (() => void) | null = null; private idleT = 0; private pushT = 0; orbit = false; private y = 0; private shake = 0; private side = 0.4; private wait = 0; private near = false; private seen = 0; private slid = 1;
   private lieYaw = 0;
   /** Point de vue fixe (douche) : on regarde de l'extérieur, le personnage n'est pas dessiné (seulement son ombre). */
@@ -132,8 +132,8 @@ export class Player {
     if (this.state === 'busy') { this.busyT -= dt; if (this.busyT <= 0) { const d = this.busyDone; this.busyDone = null; this.state = 'free'; d?.(); this.col.setEnabled(true); if (this.state === 'free') this.char.play('idle_breathe_01', 0.25); } }
     const wantMove = I.marche.k > 0.5;
     if ((this.state === 'sit' && this.char.playing === 'sit_chair_idle_neutral_01' || this.state === 'lie') && wantMove && !this.g.focus) this.getUp();
-    const W = this.state === 'free' ? this.g.ile.eau(this.pos.x, this.pos.z) : null, H = this.char.look.height; // l'eau, s'il y en a ici
-    if (this.nage) { if (!W || W.calme - W.fond < 1.1 * H || this.pos.y > W.y + 0.1) this.nage = false; } else if (W && W.y - this.pos.y > 1.22 * H && W.calme - W.fond > 1.16 * H) { this.nage = true; if (this.held) this.drop(); if (this.vel.y < -2.2) this.g.ile.eclabousse(-this.vel.y); }
+    const W = this.state === 'free' ? this.g.eau(this.pos.x, this.pos.z) : null, H = this.char.look.height; // l'eau, s'il y en a ici
+    if (this.nage) { if (!W || W.calme - W.fond < 1.1 * H || this.pos.y > W.y + 0.1) this.nage = false; } else if (W && W.y - this.pos.y > 1.22 * H && W.calme - W.fond > 1.16 * H) { this.nage = true; if (this.held) this.drop(); if (this.vel.y < -2.2) this.g.eclabousse(-this.vel.y); }
     if (this.state === 'free') { if (this.nage && W) this.swim(dt, W); else this.walk(dt, W ? Math.max(0, W.y - this.pos.y) : 0); }
     // Position lissée en hauteur (marches)
     this.y += (this.pos.y - this.y) * (this.state === 'free' && this.grounded ? 1 - Math.exp(-dt * 16) : 1);
@@ -155,7 +155,7 @@ export class Player {
     // La poussée de l'eau : on remonte à la surface comme un bouchon, après un plongeon aussi
     const but = Math.max(W.y - 1.4 * H, W.fond + 0.03); this.vel.y += ((but - this.pos.y) * 16 - this.vel.y * 5) * dt; this.vel.y = THREE.MathUtils.clamp(this.vel.y, -9, 3); this.ctrl.disableSnapToGround();
     this.ctrl.computeColliderMovement(this.col, { x: this.vel.x * dt, y: this.vel.y * dt, z: this.vel.z * dt }, undefined, groups(0xffff, G.STATIC | G.NPC | G.PLAYER_WALL)); const m = this.ctrl.computedMovement(); this.pos.x += m.x; this.pos.y += m.y; this.pos.z += m.z; this.sous = Math.max(0, W.y - 1.4 * H - this.pos.y - 0.12);
-    const loin = this.g.ile.dehors(this.pos.x, this.pos.z); if (loin > 0 && this.g.ile.dehors(this.pos.x - this.vel.x * 0.2, this.pos.z - this.vel.z * 0.2) < loin) { this.pos.x -= this.vel.x * dt * Math.min(1, loin * 2); this.pos.z -= this.vel.z * dt * Math.min(1, loin * 2); this.vel.x *= 0.9; this.vel.z *= 0.9; this.g.hud.hint('Les bouées marquent la limite de baignade.'); }
+    const loin = this.g.la ? -1 : this.g.ile.dehors(this.pos.x, this.pos.z); if (loin > 0 && this.g.ile.dehors(this.pos.x - this.vel.x * 0.2, this.pos.z - this.vel.z * 0.2) < loin) { this.pos.x -= this.vel.x * dt * Math.min(1, loin * 2); this.pos.z -= this.vel.z * dt * Math.min(1, loin * 2); this.vel.x *= 0.9; this.vel.z *= 0.9; this.g.hud.hint('Les bouées marquent la limite de baignade.'); }
     this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.pos.y + 0.88, z: this.pos.z }); this.grounded = false; this.air = 0; this.char.play('idle_breathe_01', 0.3); this.crie -= dt * (0.4 + this.speed); if (this.crie < 0 && moving) { this.crie = 1; this.g.sound.splash(); }
   }
 

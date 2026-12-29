@@ -2,6 +2,7 @@
 import { Island } from './world/island';
 import { Voyage } from './systems/voyage';
 import { Montagne } from './world/montagne';
+import { Jungle } from './world/jungle';
 import type { Ailleurs, Sol } from './world/ailleurs';
 import { DESTINATIONS, type Loin } from './data/destinations';
 import { Flocons } from './render/neige';
@@ -80,8 +81,8 @@ export class Game {
   school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
   /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; evenements!: Evenements; braquage!: Braquage; mission!: Mission; rencontre = new Rencontre(this); couple = new Couple(this); figurants!: Figurants; besoins!: Besoins; voix!: Voix; defis!: Defis; /** Métier choisi, projets et clients. */ carriere!: Carriere; docteur!: Docteur; cuistot!: Cuistot; artisan!: Artisan; ordi!: Ordi; agence!: Agence; /** Écran posé par-dessus le jeu (ordinateur, agence…). */ ecran: Ecran | null = null; destins = new Destins(this); parole = new Parole(this); finesses = new Finesses(); private tri!: Tri;
   /** L'île des vacances, construite au premier voyage. */ ile!: Island; /** Aéroports et avion, construits au premier départ. */ vol!: Voyage;
-  /** La montagne, construite au premier voyage. */ mont!: Montagne; private flocons!: Flocons;
-  /** Destinations simples (montagne, jungle) : le nom sert aussi dans la sauvegarde. */ get autres(): Partial<Record<Loin, Ailleurs>> { return { mont: this.mont }; }
+  /** La montagne, construite au premier voyage. */ mont!: Montagne; /** La jungle, construite au premier voyage. */ jungle!: Jungle; private flocons!: Flocons;
+  /** Destinations simples (montagne, jungle) : le nom sert aussi dans la sauvegarde. */ get autres(): Partial<Record<Loin, Ailleurs>> { return { mont: this.mont, jungle: this.jungle }; }
   /** Celle où l'on est, s'il y en a une. */ get la(): Ailleurs | null { return Object.values(this.autres).find((a) => a?.on) ?? null; }
   private get groupesLoin() { return [...this.ile.groupes, ...this.vol.groupes, ...Object.values(this.autres).flatMap((a) => a!.groupes), this.flocons.objet]; }
   needs = new Needs((t) => this.hud.toast(t));
@@ -114,7 +115,7 @@ export class Game {
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.besoins = new Besoins(this); this.voix = new Voix(this); this.defis = new Defis(this); this.carriere = new Carriere(this); this.ordi = new Ordi(this); this.agence = new Agence(this); this.docteur = new Docteur(this); this.cuistot = new Cuistot(this); this.artisan = new Artisan(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.mont = new Montagne(this); this.flocons = new Flocons(scene); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
+    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.besoins = new Besoins(this); this.voix = new Voix(this); this.defis = new Defis(this); this.carriere = new Carriere(this); this.ordi = new Ordi(this); this.agence = new Agence(this); this.docteur = new Docteur(this); this.cuistot = new Cuistot(this); this.artisan = new Artisan(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.mont = new Montagne(this); this.jungle = new Jungle(this); this.flocons = new Flocons(scene); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -176,6 +177,7 @@ export class Game {
 
   /** Hors de la ville : l'île, ou la zone de l'aéroport et de l'avion. */
   get loin(): { update(dt: number, live: boolean): void; lieu(p: THREE.Vector3): string; surface(p: THREE.Vector3): Sol; plancher(x: number, z: number): number; arrivee: THREE.Vector3 } | null { return this.vol?.on ? this.vol : this.ile.on ? this.ile : this.la; }
+  /** L'eau sous un point, là où l'on est. */ eau(x: number, z: number) { return this.la ? this.la.eau(x, z) : this.ile.eau(x, z); } eclabousse(v: number) { if (this.la) this.la.eclabousse(v); else this.ile.eclabousse(v); }
   private lieu: 'ville' | 'aero' | Loin = 'ville'; private caches: THREE.Object3D[] = [];
   /** Montre un seul endroit : la ville, l'île, ou l'aéroport et l'avion. */
   decor(z: 'ville' | 'aero' | Loin) { if (z !== 'ville') { this.police?.annule(); this.evenements?.arrete(); }
@@ -255,7 +257,7 @@ export class Game {
   }
 
   private temps(dt: number, inside: boolean) {
-    const d = this.clock.day, h = this.clock.hour, ile: Climat = this.mont.on ? 'mont' : !!this.loin, M = this.meteo, avion = this.loin === this.vol; this.mouille = avion ? 0 : M.pluie(d, h, ile); this.sky.temps = avion ? null : M.ciel(d, h, ile);
+    const d = this.clock.day, h = this.clock.hour, ile: Climat = this.mont.on ? 'mont' : this.jungle.on ? 'jungle' : !!this.loin, M = this.meteo, avion = this.loin === this.vol; this.mouille = avion ? 0 : M.pluie(d, h, ile); this.sky.temps = avion ? null : M.ciel(d, h, ile);
     this.hud.temps = avion ? '' : `${M.degres(d, h, ile)} °C  ·  ${M.nom(M.maintenant(d, h, ile), ile)}`; const neige = this.mont.on; this.pluie.update(dt, this.view.camera.position, neige || inside || this.ile.engins?.sousMarin ? 0 : this.mouille); this.flocons.update(dt, this.view.camera, this.view.gl.domElement.height, neige && !inside ? this.mouille : 0, 0.18 + Math.min(1, this.sky.sun.intensity / 3) * 0.75); if (neige) (this.view.scene.fog as THREE.FogExp2).density = 0.00042 + this.mouille * 0.0026; this.sound.pluie(neige ? 0 : this.mouille * (inside ? 0.3 : 1));
     if (this.mouille > 0.5 && M.jour(d, ile).temps === 'orage' && (this.eclair -= dt) < 0) { this.eclair = 9 + Math.random() * 18; this.sound.tonnerre(inside ? 0.35 : 0.9); }
   }

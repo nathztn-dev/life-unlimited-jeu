@@ -7,7 +7,7 @@ import { longueur, NOEUDS, type P2, RUES, surRue, trajet } from '../data/routes'
 import { BUREAUX, SHOPS } from '../world/town';
 import { auSud, ILE, rivage } from '../world/relief';
 
-export type Icone = 'maison' | 'ecole' | 'panier' | 'pain' | 'haut' | 'couverts' | 'avion' | 'voiture' | 'colis' | 'arbre' | 'lit' | 'verre' | 'poisson' | 'jet' | 'sousmarin' | 'gens' | 'point' | 'police' | 'piscine' | 'sac' | 'croix' | 'ski' | 'telesiege' | 'montagne';
+export type Icone = 'maison' | 'ecole' | 'panier' | 'pain' | 'haut' | 'couverts' | 'avion' | 'voiture' | 'colis' | 'arbre' | 'lit' | 'verre' | 'poisson' | 'jet' | 'sousmarin' | 'gens' | 'point' | 'police' | 'piscine' | 'sac' | 'croix' | 'ski' | 'telesiege' | 'montagne' | 'pont' | 'temple' | 'tyro';
 export type Repere = { id: string; nom: string; x: number; z: number; icone: Icone; teinte: string; /** Toujours montré au bord de la mini-carte. */ bord?: boolean };
 type But = { x: number; z: number; nom: string; id?: string };
 type Lieu = 'ville' | Loin;
@@ -15,6 +15,7 @@ type Lieu = 'ville' | Loin;
 const GPS = '#c58bff', JAUNE = '#ffd34d', CLAIR = '#f3f1ea';
 /** Dessins des repères, dans une case de 24 × 24 : [plein, trait]. */
 const DESSINS: Record<Icone, [string, string]> = {
+  pont: ['', 'M3.6 5v14.400M20.400 5v14.400M3.600 7c5 7 11.800 7 16.800 0M3.600 15.600h16.800M8 11.200v4.400M12 12.400v3.200M16 11.200v4.400'], temple: ['M9.600 3.600h4.800v3.800h3v4.200h2.800v4.200H22v4.600H2v-4.600h1.800v-4.200h2.800V7.400h3zM10.800 12.600v7.800h2.400v-7.800z', ''], tyro: ['M12 10.400a2.300 2.300 0 1 0 .02 0zM8.800 21.400l1-5.600h4.400l1 5.600z', 'M2.400 4 21.600 8.800M12 6.600v4'],
   maison: ['M3 12.2 12 4l9 8.2-1.4 1.4L12 6.9l-7.6 6.7zM6 13.4 12 8.2l6 5.2V20h-4.4v-4.6h-3.2V20H6z', ''], ecole: ['M1.8 9.6 12 5l10.2 4.6L12 14.2zM6 13v3.8c3 2.5 9 2.5 12 0V13l-6 2.8z', 'M21 10v5.5'],
   panier: ['M6.3 7.6h14.4l-2 8H8.2zM9.6 17.4a1.7 1.7 0 1 0 .02 0zM16.8 17.4a1.7 1.7 0 1 0 .02 0z', 'M2.6 4.6h2.8l2.6 11'], pain: ['M4.3 19.7c-1.8-1.8-.8-4.6 1.4-6.8l7.2-7.2c2.2-2.2 5-3.2 6.8-1.4s.8 4.6-1.4 6.8l-7.2 7.2c-2.2 2.2-5 3.2-6.8 1.4z', ''],
   haut: ['M8.4 4.4 3.2 7.6l2 4.4 2-1V20h9.6v-9l2 1 2-4.4-5.2-3.2c-1 2.4-6.2 2.4-7.2 0z', ''], couverts: ['', 'M8 20.4V11M5.4 3.8v5.2a2.6 2.6 0 0 0 5.2 0V3.8M8 3.8v6M16.2 20.4V3.8c3.4 2 3.4 8 0 9.6'],

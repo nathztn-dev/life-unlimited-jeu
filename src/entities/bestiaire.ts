@@ -1,0 +1,35 @@
+// Lit les animaux fabriqués par outils/animaux.mjs : maillage lisse, couleurs, os, et un pelage dessiné par la carte graphique.
+import * as THREE from 'three';
+
+export type Espece = 'capybara' | 'caiman' | 'singe' | 'paresseux' | 'jaguar' | 'grenouille' | 'ara' | 'ara_vol' | 'toucan' | 'toucan_vol' | 'boa';
+type Os = [string, number, number, number, number]; type Modele = { geo: THREE.BufferGeometry; os: Os[]; mat: THREE.Material };
+const TOUT = new Map<Espece, Promise<Modele>>();
+/** Motif : poils (échelle, force), et dessin propre à l'espèce. */
+const PEAU: Record<Espece, { poil: number; force: number; rug: number; motif?: string; frange?: number }> = {
+  capybara: { poil: 95, force: 0.42, rug: 0.95, frange: 0.3 }, singe: { poil: 150, force: 0.42, rug: 0.95, frange: 0.35 }, paresseux: { poil: 120, force: 0.55, rug: 1, frange: 0.4 }, ara: { poil: 0, force: 0, rug: 0.6 }, ara_vol: { poil: 0, force: 0, rug: 0.6 }, toucan: { poil: 0, force: 0, rug: 0.5 }, toucan_vol: { poil: 0, force: 0, rug: 0.5 }, boa: { poil: 0, force: 0, rug: 0.42, motif: 'float e = ecaille(vec2(vUvA.x, vUvA.y)); diffuseColor.rgb *= .8 + .28*e;' },
+  caiman: { poil: 0, force: 0, rug: 0.55, motif: 'vec3 q = vRest*vec3(30.,26.,24.); vec3 c = abs(fract(q)-.5); float e = max(max(c.x,c.y),c.z); diffuseColor.rgb *= 1. - .42*smoothstep(.36,.5,e);' },
+  grenouille: { poil: 0, force: 0, rug: 0.22, motif: 'float t = tache(vRest*105.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012,.014,.03), smoothstep(.36,.27,t) * smoothstep(.008,.02,vRest.y));' },
+  jaguar: { poil: 170, force: 0.2, rug: 0.85, frange: 0.2, motif: 'float clair = smoothstep(.5,.72, diffuseColor.b/max(.001,diffuseColor.r)); if (diffuseColor.r > .2) { float pt = max(smoothstep(.48,.54,vRest.z), smoothstep(.4,.33,vRest.y)); vec3 q = vRest*13.; q.z *= .82; float d = tache(q), dd = tache(vRest*31.); float coeur = smoothstep(.2,.26,d)*smoothstep(.46,.39,d) * step(.3, bruit3(q*2.3)*1.15); coeur = mix(coeur, smoothstep(.4,.3,dd), step(.5,pt)); float mil = smoothstep(.3,.2,d)*.35*(1.-step(.5,pt)); diffuseColor.rgb = mix(diffuseColor.rgb*(1.-mil*(1.-clair)), vec3(.022,.014,.01), coeur*(1.-clair*.25)*.94); }' },
+};
+const OUTILS = `
+  vec3 hac(vec3 p){ p = vec3(dot(p,vec3(127.1,311.7,74.7)), dot(p,vec3(269.5,183.3,246.1)), dot(p,vec3(113.5,271.9,124.6))); return fract(sin(p)*43758.5453); }
+  float tache(vec3 p){ vec3 i = floor(p), f = fract(p); float m = 9.; for (int x=-1;x<=1;x++) for (int y=-1;y<=1;y++) for (int z=-1;z<=1;z++) { vec3 g = vec3(x,y,z), o = .5 + (hac(i+g)-.5)*.62; m = min(m, length(g+o-f)); } return m; }
+  float bruit3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); float n = 0.; for (int x=0;x<=1;x++) for (int y=0;y<=1;y++) for (int z=0;z<=1;z++) { vec3 g = vec3(x,y,z); vec3 w = mix(1.-f, f, g); n += w.x*w.y*w.z*hac(i+g).x; } return n; }`;
+function peau(e: Espece, bind: (m: THREE.Material) => void) {
+  const P = PEAU[e], m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: P.rug }), avant = m.onBeforeCompile; bind(m); const lie = m.onBeforeCompile === avant ? null : m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => { lie?.call(m, s, r); s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;'); const motif = (P.motif ?? '').replace('float e = ecaille(vec2(vUvA.x, vUvA.y));', 'vec3 q = vRest*vec3(150.,150.,150.); vec3 c = abs(fract(q)-.5); float e = 1.-smoothstep(.3,.5,max(max(c.x,c.y),c.z));');
+    s.fragmentShader = 'varying vec3 vRest;\n' + s.fragmentShader.replace('void main() {', OUTILS + '\nvoid main() {').replace('#include <color_fragment>', `#include <color_fragment>\n { float pres = 1. - smoothstep(6., 22., length(vViewPosition)); ${motif} ${P.poil ? `if (diffuseColor.r + diffuseColor.g > .05) { float b = bruit3(vRest*vec3(${P.poil * 2}.,${P.poil * 2}.,${(P.poil * 0.5).toFixed(1)})) * .6 + bruit3(vRest.yzx*vec3(${P.poil}.,${(P.poil * 0.35).toFixed(1)},${P.poil}.)) * .4 - .5, g = bruit3(vRest*14.) - .5; diffuseColor.rgb *= 1. + b*${(P.force * 2).toFixed(2)}*pres + g*.3; }` : ''} }`).replace('#include <opaque_fragment>', `${P.frange ? `{ float fr = pow(1. - saturate(dot(normal, normalize(vViewPosition))), 2.6); outgoingLight += diffuseColor.rgb * fr * ${P.frange} * (reflectedLight.indirectDiffuse.g + reflectedLight.directDiffuse.g + .1); }` : ''}\n#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'bete-' + e; return m;
+}
+export function charge(e: Espece, bind: (m: THREE.Material) => void = () => {}, base = '') {
+  let p = TOUT.get(e); if (p) return p; p = fetch(`${base}models/jungle/${e}.bin`).then((r) => { if (!r.ok) throw new Error(e); return r.arrayBuffer(); }).then((b) => {
+    const l = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, l))) as { n: number; t: number; ech: number; os: Os[] }; let o = 4 + l; const pos = new Int16Array(b, o, h.n * 3); o += h.n * 6; const ind = new Uint16Array(b, o, h.t); o += h.t * 2; const r = new Uint8Array(b, o, h.n * 9), P = new Float32Array(h.n * 3), N = new Float32Array(h.n * 3), C = new Float32Array(h.n * 3), I = new Uint8Array(h.n * 4), W = new Float32Array(h.n * 4), c = new THREE.Color();
+    for (let i = 0; i < h.n; i++) { for (let k = 0; k < 3; k++) { P[i * 3 + k] = pos[i * 3 + k] * h.ech; N[i * 3 + k] = ((r[i * 9 + k] << 24) >> 24) / 127; } c.setRGB(r[i * 9 + 3] / 255, r[i * 9 + 4] / 255, r[i * 9 + 5] / 255, THREE.SRGBColorSpace); C.set([c.r, c.g, c.b], i * 3); I[i * 4] = r[i * 9 + 6]; I[i * 4 + 1] = r[i * 9 + 7]; const w = r[i * 9 + 8] / 255; W[i * 4] = 1 - w; W[i * 4 + 1] = w; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); g.setIndex(new THREE.BufferAttribute(ind.slice(), 1)); g.computeBoundingSphere(); return { geo: g, os: h.os, mat: peau(e, bind) };
+  }); TOUT.set(e, p); p.catch(() => TOUT.delete(e)); return p;
+}
+/** Un animal prêt à bouger : une racine, et ses os par nom. */
+export class Corps {
+  root = new THREE.Group(); mesh: THREE.SkinnedMesh; os: Record<string, THREE.Bone> = {}; base: Record<string, THREE.Vector3> = {};
+  constructor(M: Modele) { const L = M.os.map(([n]) => { const b = new THREE.Bone(); b.name = n; this.os[n] = b; return b; }); M.os.forEach(([n, p, x, y, z], i) => { const q = p >= 0 ? M.os[p] : null; L[i].position.set(x - (q ? q[2] : 0), y - (q ? q[3] : 0), z - (q ? q[4] : 0)); this.base[n] = L[i].position.clone(); if (p >= 0) L[p].add(L[i]); }); this.mesh = new THREE.SkinnedMesh(M.geo, M.mat); this.mesh.add(L[0]); this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(L)); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.root.add(this.mesh); }
+}

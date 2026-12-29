@@ -64,6 +64,9 @@ export abstract class Ailleurs {
   protected abstract build(): Promise<void>;
   abstract lieu(p: THREE.Vector3): string; abstract surface(p: THREE.Vector3): Sol; abstract get arrivee(): THREE.Vector3; abstract update(dt: number, live: boolean): void;
   /** Ce qui bouge avant le personnage (engins, télésiège). */ avant(_dt: number) {}
+  /** L'eau à cet endroit (coordonnées du monde), s'il y en a. */ eau(_x: number, _z: number): { y: number; calme: number; fond: number; d: number } | null { return null; }
+  /** On vient de tomber dans l'eau. */ eclabousse(_v: number) {}
+  /** Une photo vient d'être prise (pas un selfie). */ photo(_cam: THREE.PerspectiveCamera, _image: string) {}
   /** Bouton « passer ». */ saute() {}
   /** Aides au clavier propres au lieu, et touches. */ get aides(): [string, string][] { return []; } touche(): boolean { return false; }
   get groupes() { return [this.group, this.monde]; }

@@ -41,6 +41,8 @@ export class Telephone {
   get nonLus() { return this.data.msgs.filter((m) => !m.lu).length; }
 
   // ---------- Ouvrir, fermer, choisir ----------
+  /** Ouvre directement l'appareil photo ; le fermer range le téléphone. */
+  appareil() { this.ouvre(); if (!this.ouvert) return; this.va('photo'); this.pile = []; }
   bascule() { if (this.ouvert) this.ferme(); else this.ouvre(); }
   ouvre() { const g = this.g, p = g.player; if (this.ouvert || p.view || g.house.bath.on || p.state === 'lie') return; this.ouvert = true; g.input.fleches = false; this.ecran = 'accueil'; this.arg = ''; this.sel = this.nonLus ? 0 : this.sel % APPLIS.length; this.pile = []; this.cle = ''; this.el.classList.add('on'); g.sound.tone(620, 0.05, 0.03, 'sine', 900); }
   ferme() { if (!this.ouvert) return; if (this.vise) this.quittePhoto(); this.ouvert = false; this.g.input.fleches = true; this.appel = null; this.el.classList.remove('on'); this.g.sound.tone(900, 0.05, 0.03, 'sine', 600); this.range(); }
@@ -154,7 +156,7 @@ export class Telephone {
     g.hud.setAim(false); g.hud.setKeys([['Clic', 'Photo'], ['Molette', 'Zoom'], ['R', this.selfie ? 'Vue normale' : 'Selfie'], ['Clic droit', 'Fermer']]);
   }
   private prend() {
-    const g = this.g, src = g.view.canvas; g.player.updateCamera(0.016); g.view.render(0.016); const c = document.createElement('canvas'), W = 640, H = 360; c.width = W; c.height = H; const k = Math.max(W / src.width, H / src.height), w = src.width * k, h = src.height * k; c.getContext('2d')!.drawImage(src, (W - w) / 2, (H - h) / 2, w, h); this.photos.unshift(c.toDataURL('image/jpeg', 0.76)); this.photos.length = Math.min(MAX, this.photos.length); this.gardePhotos(); this.flash = 0.45; g.sound.declic(); if (!this.selfie && !g.loin) { const n = g.npcs.list.filter((k) => !k.hidden && k.char.root.visible && k.pos.distanceTo(g.player.pos) < 7 && k.greet <= 0 && k.sees(g.player.pos, 7)).sort((x, y) => x.pos.distanceTo(g.player.pos) - y.pos.distanceTo(g.player.pos))[0]; if (n) setTimeout(() => { if (!n.hidden) n.dis([g.parole.dit(n, 'photo')], 3); }, 700); } g.input.vibre(0.1, 0.5, 90); g.needs.add('plaisir', 1); g.defis.note('photo'); g.hud.hint('Photo rangée dans la galerie du téléphone.');
+    const g = this.g, src = g.view.canvas; g.player.updateCamera(0.016); g.view.render(0.016); const c = document.createElement('canvas'), W = 640, H = 360; c.width = W; c.height = H; const k = Math.max(W / src.width, H / src.height), w = src.width * k, h = src.height * k; c.getContext('2d')!.drawImage(src, (W - w) / 2, (H - h) / 2, w, h); this.photos.unshift(c.toDataURL('image/jpeg', 0.76)); this.photos.length = Math.min(MAX, this.photos.length); this.gardePhotos(); this.flash = 0.45; g.sound.declic(); if (!this.selfie) g.la?.photo(g.view.camera, this.photos[0]); if (!this.selfie && !g.loin) { const n = g.npcs.list.filter((k) => !k.hidden && k.char.root.visible && k.pos.distanceTo(g.player.pos) < 7 && k.greet <= 0 && k.sees(g.player.pos, 7)).sort((x, y) => x.pos.distanceTo(g.player.pos) - y.pos.distanceTo(g.player.pos))[0]; if (n) setTimeout(() => { if (!n.hidden) n.dis([g.parole.dit(n, 'photo')], 3); }, 700); } g.input.vibre(0.1, 0.5, 90); g.needs.add('plaisir', 1); g.defis.note('photo'); g.hud.hint('Photo rangée dans la galerie du téléphone.');
   }
   /** Garde dans la galerie ce qu'on voit à l'écran. */
   garde() { this.selfie = false; this.prend(); }

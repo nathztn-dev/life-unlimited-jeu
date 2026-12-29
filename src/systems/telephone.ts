@@ -11,11 +11,12 @@ import { type P2, surRue } from '../data/routes';
 import { METIERS } from './jobs';
 
 export type Message = { /** Habitant (id) ou nom du service. */ de: string; /** Minute de jeu. */ t: number; txt: string; lu?: boolean; /** Repère de la carte (voir carte.ts). */ but?: string };
-type Ecran = 'accueil' | 'messages' | 'fil' | 'contacts' | 'contact' | 'appel' | 'photo' | 'galerie' | 'image' | 'taxi' | 'voyages' | 'banque' | 'meteo' | 'agenda';
+type Ecran = 'accueil' | 'messages' | 'fil' | 'contacts' | 'contact' | 'appel' | 'photo' | 'galerie' | 'image' | 'taxi' | 'voyages' | 'banque' | 'meteo' | 'agenda' | 'missions';
 type Ligne = { h: string; cls?: string; fait?: () => void };
 const V = THREE.Vector3, PHOTOS = 'life-unlimited-photos', MAX = 12, pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const APPLIS: [Ecran | 'carte', string, string, string][] = [
+  ['missions', 'Missions', '#e0861e', 'M12 3a9 9 0 1 0 .02 0zM12 7a5 5 0 1 1-.02 0zM12 10.500a1.500 1.500 0 1 0 .02 0z'],
   ['messages', 'Messages', '#35b35a', 'M12 4c5 0 9 3.100 9 7s-4 7-9 7c-1 0-2-.1-2.900-.4L4.500 20l1-3.500C3.900 15.200 3 13.200 3 11c0-3.900 4-7 9-7z'], ['contacts', 'Contacts', '#7d8790', 'M12 4a4 4 0 1 0 .02 0zM4.500 20c0-4.400 3-6.800 7.500-6.800s7.500 2.400 7.500 6.800z'], ['photo', 'Photo', '#3a4148', 'M8.500 5 7.200 7H4.500C3.700 7 3 7.700 3 8.500v9c0 .8.7 1.500 1.500 1.500h15c.8 0 1.500-.7 1.500-1.500v-9c0-.8-.7-1.500-1.500-1.500h-2.700L15.500 5zM12 9a4 4 0 1 1-.02 0z'],
   ['galerie', 'Galerie', '#c9577f', 'M4 5h16v14H4zm2 11.500h12l-4-5.500-3 3.800-2-2.300zM8 7.500a1.500 1.500 0 1 0 .02 0z'], ['carte', 'Carte', '#4a8fd0', 'M12 2.500a6.800 6.800 0 0 0-6.800 6.800c0 5 6.800 12.200 6.800 12.200s6.800-7.200 6.800-12.200A6.800 6.800 0 0 0 12 2.500zm0 4.200a2.600 2.600 0 1 1-.02 0z'], ['taxi', 'Taxi', '#e0a81e', 'M9.500 3h5v2h2c.8 0 1.400.4 1.700 1.200L20 11c.6.400 1 1 1 1.800V18h-3v-1.600H6V18H3v-5.200c0-.8.4-1.400 1-1.800l1.800-4.800C6.100 5.400 6.700 5 7.500 5h2zM6.600 10.200h10.800l-1.200-3H7.800z'],
   ['voyages', 'Voyages', '#1f8fb0', 'M3 9.500C3 6 7 3.500 12 3.500S21 6 21 9.500H3zM11 10.500h2V18c0 1.700 2.500 1.700 2.500 0h2c0 4.300-6.500 4.300-6.500 0zM5 20.500c2-1 4-1 6 0v1H5z'], ['banque', 'Banque', '#2b8f86', 'M12 3 3 7.800V10h18V7.800zM5 11.500h2.600V17H5zm5.700 0h2.600V17h-2.600zm5.700 0H19V17h-2.600zM3 18.500h18V21H3z'], ['meteo', 'Météo', '#3f7fd6', 'M8 4.500a4 4 0 0 1 3.900 3.200A5.500 5.500 0 0 0 7 12.500a4 4 0 0 1 1-8zM9 20a4 4 0 0 1-.3-8 4.800 4.800 0 0 1 9.200 1.300A3.400 3.400 0 0 1 17.500 20z'], ['agenda', 'Agenda', '#d0573f', 'M7 3h2v2h6V3h2v2h3v15H4V5h3zM6 10v8h12v-8z'],
@@ -44,6 +45,7 @@ export class Telephone {
   /** Ouvre directement l'appareil photo ; le fermer range le téléphone. */
   appareil() { this.ouvre(); if (!this.ouvert) return; this.va('photo'); this.pile = []; }
   bascule() { if (this.ouvert) this.ferme(); else this.ouvre(); }
+  /** Ouvre directement les missions (touche J). */ missions() { this.ouvre(); if (this.ouvert) this.va('missions'); }
   ouvre() { const g = this.g, p = g.player; if (this.ouvert || p.view || g.house.bath.on || p.state === 'lie') return; this.ouvert = true; g.input.fleches = false; this.ecran = 'accueil'; this.arg = ''; this.sel = this.nonLus ? 0 : this.sel % APPLIS.length; this.pile = []; this.cle = ''; this.el.classList.add('on'); g.sound.tone(620, 0.05, 0.03, 'sine', 900); }
   ferme() { if (!this.ouvert) return; if (this.vise) this.quittePhoto(); this.ouvert = false; this.g.input.fleches = true; this.appel = null; this.el.classList.remove('on'); this.g.sound.tone(900, 0.05, 0.03, 'sine', 600); this.range(); }
   private va(e: Ecran, arg = '') { this.pile.push([this.ecran, this.arg, this.sel]); this.ecran = e; this.arg = arg; this.sel = 0; this.cle = ''; if (e === 'photo') this.entrePhoto(); }
@@ -102,6 +104,7 @@ export class Telephone {
       case 'banque': { const D = Object.entries(g.shops.data.ardoise).filter(([, e]) => e > 0); return ['Banque', [{ h: `<small>Sur ton compte</small><b>${eur(g.money)}</b>`, cls: 'solde' }, ...D.map(([s, e]) => ({ h: `Régler ${eur(e)}, ${esc(DETTES[s] ?? s)}`, cls: 'bouton', fait: () => this.regle(s, e) })), ...(this.data.ops.length ? this.data.ops.slice(-14).reverse().map((o) => ({ h: li('', `<b>${esc(o.txt)}</b><small>${this.quand(o.t)}</small>`, `<strong class="${o.e > 0 ? 'plus' : ''}">${o.e > 0 ? '+' : '−'} ${eur(Math.abs(o.e))}</strong>`) })) : [vide('Aucune opération pour l’instant.')])]]; }
       case 'meteo': return [g.la ? 'Météo : ' + DESTINATIONS[g.carte.lieu as Loin]!.nom : g.loin ? 'Air Lagon : l’île' : 'Météo', this.meteo()];
       case 'agenda': return ['Agenda', this.agenda()];
+      case 'missions': return ['Missions du jour', [...g.defis.liste().map((d) => ({ h: li('', `<b>${d.fait ? '✅ ' : ''}${esc(d.nom)}</b><small>${d.prix}</small>`, d.bouton ?? ''), ...(d.bouton ? { fait: () => { this.ferme(); d.va(); } } : {}) })), vide(`Les 3 faites : ${g.defis.prime} de plus.`)]];
       default: return ['', []];
     }
   }

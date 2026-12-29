@@ -107,7 +107,7 @@ export class Cars implements Pilote {
   /** Toutes les voitures, celles de la circulation comprises (voir trafic.ts). */ tous: Masse[] = [];
   /** Halo d'un phare. */ halo = (o: THREE.Object3D, x: number, y: number, z: number, c: string, size: number) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: dot(), color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); m.position.set(x, y, z); m.scale.setScalar(size); m.visible = false; o.add(m); return m; };
   /** Lumière des phares sur la route. */ nappe() { const m = new THREE.Mesh(this.pool.geometry, (this.nappeM ??= Object.assign((this.pool.material as THREE.MeshBasicMaterial).clone(), { opacity: 0.075 }))); m.visible = false; return m; } private nappeM?: THREE.MeshBasicMaterial;
-  touches: [string, string][] = [['Espace', 'Frein à main'], ['H', 'Klaxon'], ['F', 'Phares'], ['E', 'Sortir']];
+  /** Rien à afficher en roulant ; arrêté, on peut sortir. (Phares automatiques la nuit.) */ get touches(): [string, string][] { return Math.abs(this.mine?.v ?? 0) < 1.5 ? [['E', 'Sortir']] : []; }
   list: Car[]; mine: Car | null = null; jolt = 0; private beam = new THREE.SpotLight('#ffeccb', 0, 38, 0.55, 0.7, 1.3); /** Qualité basse : simple tache de lumière sur la route. */ private pool!: THREE.Mesh; private low = false; private rest = 0; private last = 0; private inside = false; private dist = 5; private shout = 0;
   constructor(private g: Game) {
     this.list = SPECS.map((s) => new Car(g, s)); g.view.scene.add(this.beam, this.beam.target);

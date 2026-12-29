@@ -36,7 +36,8 @@ Dépôt **public** : ne jamais y mettre d'infos personnelles ni les planches d'o
 | 1.29.0 | voyage à la montagne : ski, luge, télésiège, école de ski, village, départ par le menu, le téléphone ou l'arrêt de bus | remplacée par la 1.30.0 |
 | 1.30.0 | voyage dans la jungle : cascade, canoë, pont suspendu, tyroliennes, dix animaux à photographier, temple à énigme ; quatre maillots manquants mis en rayon | remplacée par la 1.31.0 |
 | 1.31.0 | jeu léger : rien n'est dessiné derrière la caméra ni derrière les murs, images à la demande au téléphone, marche sans blocage, journal de plantage, textures plus fines | remplacée par la 1.32.0 |
-| 1.32.0 | mode vol façon super-héros, grande carte du monde entier avec « Y aller », ski et luge bien plus rapides | **en ligne** (`main`) depuis le 29 décembre 2026 |
+| 1.32.0 | mode vol façon super-héros, grande carte du monde entier avec « Y aller », ski et luge bien plus rapides | remplacée par la 1.33.0 |
+| 1.33.0 | écran épuré (bouton d'action sans phrase, voiture simplifiée, missions dans le téléphone, besoins visibles seulement quand ils baissent), Maison de l'emploi en cinq grandes cartes | **en ligne** (`main`) depuis le 29 décembre 2026 |
 
 La 1.7 est en ligne depuis le 26 décembre 2026, avec l'accord du responsable du projet. Pour revenir à la 1.6 : repartir du commit 2aa9ffc.
 
@@ -227,6 +228,7 @@ Défauts connus : oreilles et ombres sur les joues vues de très près. Un seul 
 - `src/render/regard.ts` : chaque image, rien n'est dessiné hors du champ de la caméra (copies d'InstancedMesh comprises ; `userData.libre` pour s'en passer). `src/render/murs.ts` et `tri.ts` : ni ce qui est derrière un bâtiment ; un objet immense ou qui suit la caméra doit avoir `frustumCulled = false`.
 - `src/core/journal.ts` (`g.journal`) : plantages et erreurs, notés sur l'appareil seulement, à lire dans Réglages. Marche : `degage()` dans `player.ts` (personne ne reste coincé).
 - `src/ui/carte.ts` : la grande carte montre le monde entier (`monde` : un rectangle par endroit ; un nouvel endroit s'y ajoute) ; toucher puis « Y aller » appelle `g.aller()`. `reperes()` et `plan()` doivent marcher même si le lieu n'est pas encore construit. Vol : réglage `superman`, `player.envol()` (touche G, bouton `.d-vol`).
+- **Écran épuré (voulu par Nathan)** : le gros bouton d'action ne montre qu'une image (texte seulement pour un prix), pas de bouton en double d'un geste, barres des besoins visibles seulement quand elles baissent, missions dans le téléphone. Ne pas rajouter de texte ni de bouton à l'écran sans raison.
 - `src/core/manette.ts` : manette. `TOUCHES` : boutons selon le `contexte` (getter dans `src/game.ts`), traduits en touches du clavier ; `touche()` et `mots()` : aides et messages à l'écran. Tout nouvel ordre au clavier doit y avoir son bouton. `src/core/input.ts` : `marche`, `gaz`, `volant` (progressifs), `vibre()`.
 - Sur l'île, ajouter tout nouvel objet à `ile.gensParent`, sinon il est caché avec la ville.
 - `src/systems/voyage.ts` : le voyage (`g.vol`) : étapes (`ETAPES`), guide, agents, valise, textes de Salomé, `data` sauvegardée (`cote` : aéroport de la ville ou de l'île). `src/systems/vol.ts` : le vol (`pose(t)` : trajectoire, `EVENTS` : annonces, `saute()` : passer).

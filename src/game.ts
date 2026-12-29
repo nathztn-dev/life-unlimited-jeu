@@ -283,7 +283,7 @@ export class Game {
     this.temps(dt, inside); this.sky.dedans = inside; this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.loin) this.loin.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
     if (this.house.music.on && inside) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon'))) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' || p.state === 'lie') this.needs.add('energie', dt * 3);
     const md = p.pos.distanceTo(this.house.music.pos); this.sound.update(dt, this.clock.hour, inside, this.house.music.on ? Math.max(0, 1 - md / 11) : 0, this.sky.cloud);
-    this.besoins.update(dt); this.defis.update(dt); if (live) { this.carriere.update(); this.ordi.update(dt); } if (this.input.hit('KeyJ')) this.defis.bascule(); this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
+    this.besoins.update(dt); this.defis.update(dt); if (live) { this.carriere.update(); this.ordi.update(dt); } if (this.input.hit('KeyJ')) this.tel.missions(); this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
     if (live && (this.saveT += dt) > (this.journal.recents ? 8 : 20)) { this.saveT = 0; this.save(); }
     if (this.frame % 30 === 0) this.checkReturn();
   }

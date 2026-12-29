@@ -20,10 +20,9 @@ const PRIME = 30, VOISINS = ['jeanne', 'david', 'aicha', 'louis'];
 
 export class Defis {
   data: Missions = { jour: 0, liste: [], vus: [] };
-  private puce = document.createElement('button'); private panneau = document.createElement('div'); private chrono = 0; private dernier = new THREE.Vector3(); private objet: THREE.Mesh;
+  private puce = document.createElement('div'); private chrono = 0; private dernier = new THREE.Vector3(); private objet: THREE.Mesh;
   constructor(private g: Game) {
-    this.puce.className = 'puce-defis'; this.panneau.className = 'defis'; this.panneau.hidden = true; g.hud.root.append(this.puce, this.panneau);
-    this.puce.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.bascule(); });
+    this.puce.className = 'puce-defis'; this.puce.hidden = true; g.hud.root.append(this.puce); // seulement le chrono de la course
     this.objet = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.24), new THREE.MeshBasicMaterial({ color: '#ffc433', toneMapped: false })); this.objet.visible = false; g.view.scene.add(this.objet);
   }
   private nouveau() {
@@ -39,34 +38,29 @@ export class Defis {
   parle(id: string) { if (VOISINS.includes(id)) this.note('voisin'); if (!this.data.vus.includes(id)) { this.data.vus.push(id); this.note('parler'); } }
   private reussi(d: Defi) {
     d.fait = true; const g = this.g, e = TYPES[d.k].prix, tout = this.data.liste.every((x) => x.fait);
-    g.shops.pay(-(e + (tout ? PRIME : 0)), 'Mission du jour'); g.hud.toast(tout ? `Les 3 missions sont faites ! +${eur(e + PRIME)} avec la prime.` : `Mission réussie : +${eur(e)}.`); g.needs.add('plaisir', tout ? 40 : 15); this.cle = ''; g.save();
+    g.shops.pay(-(e + (tout ? PRIME : 0)), 'Mission du jour'); g.hud.toast(tout ? `Les 3 missions sont faites ! +${eur(e + PRIME)} avec la prime.` : `Mission réussie : +${eur(e)}.`); g.needs.add('plaisir', tout ? 40 : 15); g.save();
   }
-  bascule() { this.panneau.hidden = !this.panneau.hidden; this.cle = ''; }
-  private cle = '';
-  private dessine() {
-    const P = this.panneau; P.replaceChildren(); const el = (t: string, txt: string, c = '') => { const e = document.createElement(t); e.textContent = txt; e.className = c; P.append(e); return e; };
-    el('b', 'Missions du jour');
-    for (const d of this.data.liste) {
-      const T = TYPES[d.k]; el('p', `${d.fait ? '✅' : '⬜'} ${T.nom(d)}${T.but > 1 && !d.fait ? ` (${Math.floor(d.n)}/${T.but})` : ''} · ${eur(T.prix)}`, d.fait ? 'fait' : '');
-      if (d.fait || (d.k !== 'course' && d.k !== 'portefeuille') || this.g.loin) continue;
-      const [, x, z] = LIEUX[d.ou!], nom = d.k === 'course' ? 'Arrivée' : 'Zone de recherche';
-      el('button', d.k === 'course' ? 'Partir !' : 'Y aller').addEventListener('click', () => { this.g.carte.vers({ x, z, nom }); P.hidden = true; if (d.k === 'course') this.depart(x, z); });
-    }
-    el('small', `Prime si les 3 sont faites : ${eur(PRIME)}. Nouvelles missions demain.`); el('button', 'Fermer', 'ferme').addEventListener('click', () => (P.hidden = true));
+  /** Pour l'application « Missions » du téléphone. */
+  liste() {
+    return this.data.liste.map((d) => {
+      const T = TYPES[d.k], ou = !d.fait && (d.k === 'course' || d.k === 'portefeuille') && !this.g.loin ? LIEUX[d.ou!] : null;
+      return { fait: d.fait, nom: T.nom(d) + (T.but > 1 && !d.fait ? ` (${Math.floor(d.n)}/${T.but})` : ''), prix: eur(T.prix), bouton: ou ? (d.k === 'course' ? 'Partir !' : 'Y aller') : null,
+        va: () => { if (!ou) return; const [, x, z] = ou; this.g.carte.vers({ x, z, nom: d.k === 'course' ? 'Arrivée' : 'Zone de recherche' }); if (d.k === 'course') this.depart(x, z); } };
+    });
   }
+  get prime() { return eur(PRIME); }
   private depart(x: number, z: number) { const p = this.g.player.pos, d = Math.hypot(x - p.x, z - p.z); if (d < 25) { this.g.hud.toast('Trop près : éloigne-toi d’au moins 25 mètres pour partir.'); return; } this.chrono = Math.round(d / 3.4 + 6); this.dernier.copy(p); this.g.hud.toast(`C’est parti : ${this.chrono} secondes, à pied !`); }
 
   update(dt: number) {
     const g = this.g, p = g.player; if (this.data.jour !== g.clock.day) this.nouveau();
     const o = this.defi('portefeuille'), ville = !g.loin; this.objet.visible = !!o && ville;
     if (o && ville) { const [, x, z] = LIEUX[o.ou!], j = this.data.jour, ox = x + ((j * 37) % 5) - 2, oz = z + ((j * 53) % 3) - 1, y = g.physics.groundY(ox, oz, 1.2) ?? -0.15; this.objet.position.set(ox, y + 0.35 + Math.sin(performance.now() / 300) * 0.06, oz); this.objet.rotation.y += dt * 1.6; if (g.mode === 'play' && !p.ride && Math.hypot(p.pos.x - ox, p.pos.z - oz) < 1.3) this.note('portefeuille'); }
-    if (g.mode !== 'play') return;
+    if (g.mode !== 'play') { this.puce.hidden = true; return; }
     if (g.cars.mine) this.note('conduire', Math.abs(g.cars.mine.v) * dt);
     const c = this.defi('course');
     if (this.chrono > 0) { this.chrono -= dt; const saut = p.pos.distanceTo(this.dernier) > 8; this.dernier.copy(p.pos); const [, x, z] = LIEUX[c?.ou ?? 'maison'];
-      if (!c || p.ride || saut || g.loin) { this.chrono = 0; g.hud.toast('Course annulée : à pied seulement.'); } else if (Math.hypot(p.pos.x - x, p.pos.z - z) < 4) { this.chrono = 0; this.note('course'); } else if (this.chrono <= 0) g.hud.toast('Trop tard ! Recommence depuis les missions.'); }
-    const faits = this.data.liste.filter((d) => d.fait).length, t = this.chrono > 0 ? `⏱ ${Math.ceil(this.chrono)} s` : `🎯 Missions ${faits}/3`; if (this.puce.textContent !== t) this.puce.textContent = t;
-    const cle = this.data.liste.map((d) => `${d.fait}${Math.floor(d.n / (d.k === 'conduire' ? 25 : 1))}`).join(); if (!this.panneau.hidden && cle !== this.cle) { this.cle = cle; this.dessine(); }
+      if (!c || p.ride || saut || g.loin) { this.chrono = 0; g.hud.toast('Course annulée : à pied seulement.'); } else if (Math.hypot(p.pos.x - x, p.pos.z - z) < 4) { this.chrono = 0; this.note('course'); } else if (this.chrono <= 0) g.hud.toast('Trop tard ! Recommence depuis ton téléphone.'); }
+    this.puce.hidden = !(this.chrono > 0); if (this.chrono > 0) { const t = `⏱ ${Math.ceil(this.chrono)} s`; if (this.puce.textContent !== t) this.puce.textContent = t; }
   }
   load(d?: Missions) { if (d?.liste) this.data = d; }
 }

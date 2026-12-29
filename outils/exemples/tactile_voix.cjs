@@ -14,6 +14,6 @@ module.exports = async ({ p, J, ok, photo, dort, sur }) => {
   await J(() => { window.dites.length = 0; jeu.voix.avec(voisin.p.id); voisin.say('Une. Deux. Trois. Quatre.'); }); await dort(400); ok('deux phrases au plus', (await dites()).join('') === 'Une. Deux.', (await dites()).join(''));
   await sur('.son'); await J(() => { window.dites.length = 0; jeu.voix.avec(voisin.p.id); voisin.say('Coucou.'); }); await dort(400); ok('voix coupées', !(await dites()).length, await p.textContent('.son')); await sur('.son');
   await J(() => jeu.player.warp(jeu.player.pos.clone().set(6.4, 0.1, 12), 0)); await dort(1000); ok('boutons cachés loin de tout le monde', !(await p.isVisible('.micro')));
-  await sur('.puce-defis'); await dort(1200); await photo('missions'); ok('3 missions', (await p.locator('.defis p').count()) === 3, (await p.locator('.defis p').allTextContents()).join(' | ')); await sur('.defis .ferme'); await dort(400);
+  await J(() => jeu.tel.missions()); await dort(1200); await photo('missions'); ok('3 missions', (await p.locator('.tel .corps.missions .li').count()) === 3); await J(() => jeu.tel.ferme()); await dort(400);
   const m = await J(() => jeu.money); await J(() => { jeu.defis.data.liste[1] = { k: 'photo', n: 0, fait: false }; jeu.defis.note('photo'); }); ok('mission payée', (await J(() => jeu.money)) === m + 10);
 };

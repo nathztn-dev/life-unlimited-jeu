@@ -46,7 +46,7 @@ export class Telephone {
   appareil() { this.ouvre(); if (!this.ouvert) return; this.va('photo'); this.pile = []; }
   bascule() { if (this.ouvert) this.ferme(); else this.ouvre(); }
   /** Ouvre directement les missions (touche J). */ missions() { this.ouvre(); if (this.ouvert) this.va('missions'); }
-  ouvre() { const g = this.g, p = g.player; if (this.ouvert || p.view || g.house.bath.on || p.state === 'lie') return; this.ouvert = true; g.input.fleches = false; this.ecran = 'accueil'; this.arg = ''; this.sel = this.nonLus ? 0 : this.sel % APPLIS.length; this.pile = []; this.cle = ''; this.el.classList.add('on'); g.sound.tone(620, 0.05, 0.03, 'sine', 900); }
+  ouvre() { const g = this.g, p = g.player; if (this.ouvert || p.view || g.house.bath.on || p.state === 'lie' || g.partie.enManche) return; this.ouvert = true; g.input.fleches = false; this.ecran = 'accueil'; this.arg = ''; this.sel = this.nonLus ? 0 : this.sel % APPLIS.length; this.pile = []; this.cle = ''; this.el.classList.add('on'); g.sound.tone(620, 0.05, 0.03, 'sine', 900); }
   ferme() { if (!this.ouvert) return; if (this.vise) this.quittePhoto(); this.ouvert = false; this.g.input.fleches = true; this.appel = null; this.el.classList.remove('on'); this.g.sound.tone(900, 0.05, 0.03, 'sine', 600); this.range(); }
   private va(e: Ecran, arg = '') { this.pile.push([this.ecran, this.arg, this.sel]); this.ecran = e; this.arg = arg; this.sel = 0; this.cle = ''; if (e === 'photo') this.entrePhoto(); }
   private retour() { this.g.sound.tone(700, 0.03, 0.02); if (this.vise) this.quittePhoto(); this.appel = null; const k = this.pile.pop(); if (!k) { this.ferme(); return; } [this.ecran, this.arg, this.sel] = k; this.cle = ''; }

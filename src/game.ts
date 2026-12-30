@@ -1,5 +1,6 @@
 // Chef d'orchestre : crée le monde, relie tous les systèmes et fait tourner la boucle du jeu.
 import { Cachettes } from './systems/cachettes';
+import { Partie } from './systems/partie';
 import { Island } from './world/island';
 import { Voyage } from './systems/voyage';
 import { Montagne } from './world/montagne';
@@ -83,7 +84,7 @@ export class Game {
   assets = new Assets(); clock = new Clock(); sound = new Sound(); hud = new Hud();
   view: View; input: Input; physics!: Physics; sky!: Sky; light!: Lighting; things!: Things; house!: House; street!: Street; homes!: Homes; town!: Town; player!: Player; npcs!: Npcs; cars!: Cars; menu!: Menu;
   readonly chat: Chat = new Chat(this); meteo = new Meteo(); private pluie!: Pluie; private eclair = 8; /** Pluie qui tombe en ce moment, de 0 à 1. */ mouille = 0;
-  school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Les cachettes secrètes. */ cachettes!: Cachettes; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
+  school!: School; shops!: Shops; resto!: Resto; jobs!: Jobs; agenda!: Agenda; /** Les cachettes secrètes. */ cachettes!: Cachettes; /** Jouer à plusieurs. */ partie!: Partie; /** Activité qui prend les commandes (cours, travail, carnet) ; null = jeu normal. */ focus: { controls(): void } | null = null;
   radio!: Radio;
   /** Ceux à qui parler en plus des habitants (s'inscrivent tout seuls). */ causeurs: Causeur[] = [];
   /** Mini-carte, grande carte et GPS. */ carte!: Carte; tel!: Telephone; trafic!: Trafic; police!: Police; evenements!: Evenements; braquage!: Braquage; mission!: Mission; rencontre = new Rencontre(this); couple = new Couple(this); figurants!: Figurants; besoins!: Besoins; voix!: Voix; defis!: Defis; /** Métier choisi, projets et clients. */ carriere!: Carriere; docteur!: Docteur; cuistot!: Cuistot; artisan!: Artisan; ordi!: Ordi; agence!: Agence; /** Écran posé par-dessus le jeu (ordinateur, agence…). */ ecran: Ecran | null = null; destins = new Destins(this); parole = new Parole(this); finesses = new Finesses(); private tri!: Tri;
@@ -115,14 +116,14 @@ export class Game {
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem('life-unlimited-reglages') ?? '{}')); } catch { /* réglages par défaut */ }
     try { if (!localStorage.getItem('life-unlimited-douche-auto')) { localStorage.setItem('life-unlimited-douche-auto', '1'); this.settings.shower = 'automatique'; localStorage.setItem('life-unlimited-reglages', JSON.stringify(this.settings)); } } catch { /* pas de mémoire ici */ }
     let save = Save.read(); if (!save?.look?.avatar || !save.items) save = null; if (save) { const now: Record<string, string> = { Male_Adult_01: 'Male_Perso', Female_Adult_12: 'Female_Perso' }; this.look = save.look; this.look.avatar = now[this.look.avatar] ?? this.look.avatar; if (!AVATARS.includes(this.look.avatar)) this.look.avatar = AVATARS[0]; }
-    this.menu = new Menu({ play: () => { this.tactile.plein(); this.play(); }, tidy: () => { this.police.annule(); this.player.stand(); this.things.tidy(); this.braquage.rend(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); Telephone.oublie(); location.reload(); }, settings: (s) => this.applySettings(s), journal: () => this.journal.texte, look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe(), carte: () => { this.play(); this.ouvreCarte(); }, voyage: (ou) => void this.voyage(ou), argent: () => { this.shops.pay(-500, 'Cadeau (essai)'); this.hud.toast('500 € de plus, pour essayer le jeu.'); this.play(); }, owns: (id) => this.shops?.owns(id) ?? true }, this.settings, { ...this.look });
+    this.menu = new Menu({ cache: () => { this.tactile.plein(); this.play(); this.partie.ui.ouvre(); }, quitte: () => this.partie.quitte(), play: () => { this.tactile.plein(); this.play(); }, tidy: () => { this.police.annule(); this.player.stand(); this.things.tidy(); this.braquage.rend(); this.cars.tidy(); this.hud.toast('Tout est rangé et réparé.'); this.play(); }, reset: () => { this.noSave = true; Save.clear(); Telephone.oublie(); location.reload(); }, settings: (s) => this.applySettings(s), journal: () => this.journal.texte, look: (l) => { this.look = { ...l }; this.player.char.setLook(this.look); this.bindChar(this.player.char.mats, this.inside); }, closeWardrobe: () => this.closeWardrobe(), carte: () => { this.play(); this.ouvreCarte(); }, voyage: (ou) => void this.voyage(ou), argent: () => { this.shops.pay(-500, 'Cadeau (essai)'); this.hud.toast('500 € de plus, pour essayer le jeu.'); this.play(); }, owns: (id) => this.shops?.owns(id) ?? true }, this.settings, { ...this.look });
     this.rappel(); this.assets.onProgress = (d, t) => this.menu.progress('La ville se réveille…', d / t);
     this.assets.anisotropy = Math.min(8, this.view.gl.capabilities.getMaxAnisotropy());
     const [phys] = await Promise.all([Physics.create(), this.assets.load(PROPS, [...new Set([...AVATARS, ...PEOPLE.map((p) => p.look.avatar)])])]);
     this.physics = phys; const scene = this.view.scene;
     this.sky = new Sky(scene, this.view.gl); this.light = new Lighting(scene, this.view.gl, this.assets, this.sky); this.things = new Things(scene, this.assets, phys, this.sound);
     this.house = new House(this, this.things, this.light); this.street = new Street(this, this.things, this.light); this.homes = new Homes(this, this.things, this.light, this.house); this.town = new Town(this, this.things, this.light, this.house); phys.step(1 / 60);
-    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.cachettes = new Cachettes(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.besoins = new Besoins(this); this.voix = new Voix(this); this.radio = new Radio(this); this.defis = new Defis(this); this.carriere = new Carriere(this); this.ordi = new Ordi(this); this.agence = new Agence(this); this.docteur = new Docteur(this); this.cuistot = new Cuistot(this); this.artisan = new Artisan(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.mont = new Montagne(this); this.jungle = new Jungle(this); this.flocons = new Flocons(scene); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
+    this.pluie = new Pluie(scene); this.ile = new Island(this); this.player = new Player(this); this.cachettes = new Cachettes(this); this.partie = new Partie(this); this.school = new School(this); this.npcs = new Npcs(this); this.figurants = new Figurants(this); this.besoins = new Besoins(this); this.voix = new Voix(this); this.radio = new Radio(this); this.defis = new Defis(this); this.carriere = new Carriere(this); this.ordi = new Ordi(this); this.agence = new Agence(this); this.docteur = new Docteur(this); this.cuistot = new Cuistot(this); this.artisan = new Artisan(this); this.cars = new Cars(this); this.trafic = new Trafic(this); this.police = new Police(this); this.evenements = new Evenements(this); this.braquage = new Braquage(this); this.mission = new Mission(this); this.shops = new Shops(this); this.resto = new Resto(this); this.jobs = new Jobs(this); this.agenda = new Agenda(this); this.vol = new Voyage(this); this.mont = new Montagne(this); this.jungle = new Jungle(this); this.flocons = new Flocons(scene); this.carte = new Carte(this); scene.add(...this.carte.objets); this.tel = new Telephone(this);
     const far = new THREE.Vector3(0, 999, 0); // loin : pas de bruit de chute pendant la mise en place
     for (let k = 0; k < 220; k++) { phys.step(1 / 50); this.things.update(1 / 50, far); }
     for (const i of this.things.items) i.rest();
@@ -147,11 +148,13 @@ export class Game {
   prise(i: Item) { this.things.add({ id: 'objet-' + i.id, pos: i.aim, reach: 1.75, label: () => (i.eaten || i.held || !this.player.free || this.player.held || this.shops.counting(i) || this.jobs?.locked(i) ? null : 'Prendre ' + i.kind.label), use: () => this.player.take(i) }); }
   /** Change les vêtements portés. */
   dress(t: Tenue | null) { this.look.tenue = t; this.player.char.setLook({ ...this.player.char.look, tenue: t }); }
-  private noSave = false;
+  /** Plus rien n'est enregistré (nouvelle vie, ou partie à plusieurs). */ noSave = false;
   private inRobe = false;
   /** Peignoir (après la douche) ou vêtements normaux. */
   robe(on: boolean) { this.inRobe = on; this.player.char.setLook({ ...this.player.char.look, robe: on ? '#dfe3e2' : null }); }
   private bindChar(mats: THREE.MeshStandardMaterial[], inside: boolean) { mats.forEach((m) => this.light.bindInside(m, inside)); }
+  /** Éclairage d'un autre personnage joueur (dedans ou dehors). */ eclaire(mats: THREE.MeshStandardMaterial[], dedans: boolean) { this.bindChar(mats, dedans); }
+  /** Joue-t-on à plusieurs ? La vie (heures, besoins, histoires, police) est alors en pause. */ private get aPlusieurs() { return !!this.partie?.on; }
   private wakeInBed() { this.player.lie(this.house.bed.head.clone(), 0, this.house.bed.exit); this.player.camYaw = -0.62; this.player.camPitch = 0.3; }
 
   /** La brume de l'endroit ; en qualité haute on voit un peu plus loin. */
@@ -170,9 +173,9 @@ export class Game {
   /** « Mardi, 21:00 » */
   get when() { const m = Math.floor(this.clock.minutes); return `${this.clock.dayName}, ${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
   play() { const first = this.mode === 'title'; this.mode = 'play'; this.menu.show(false); this.hud.show(true); this.sound.start(); this.input.enabled = true; if (!this.manette.marque) this.input.lock(); else setTimeout(() => { if (this.sound.muet) this.hud.toast('Clique une fois dans la page pour avoir le son.'); }, 1500); this.view.canvas.focus(); if (first && this.player.state === 'lie') this.hud.toast('Bonjour ! Avance pour sortir du lit.'); }
-  pause() { this.mode = 'pause'; this.silence(); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.surIle(!!this.loin); this.menu.show(true, true, this.when); this.hud.show(false); this.save(); }
+  pause() { this.mode = 'pause'; this.silence(); this.input.enabled = false; this.input.down.clear(); this.input.unlock(); this.menu.surIle(!!this.loin); this.menu.aPlusieurs(this.partie.on); this.menu.show(true, true, this.when); this.hud.show(false); this.save(); }
   /** La grande carte : le jeu attend pendant qu'on la regarde. */
-  ouvreCarte() { if (this.mode !== 'play' || !this.carte.ouvre()) return; this.mode = 'carte'; this.silence(); this.hud.show(false); this.input.stick.gaz = 0; }
+  ouvreCarte() { if (this.partie.enManche) { this.hud.toast('Pas pendant la manche.'); return; } if (this.mode !== 'play' || !this.carte.ouvre()) return; this.mode = 'carte'; this.silence(); this.hud.show(false); this.input.stick.gaz = 0; }
   fermeCarte() { if (this.mode !== 'carte') return; this.carte.ferme(); this.mode = 'play'; this.hud.show(true); }
   /** Pose un écran par-dessus le jeu (ou l'enlève) : le monde continue, mais n'écoute plus le clavier. */
   montre(e: Ecran | null) { this.ecran = e; const I = this.input; document.body.classList.toggle('ecran-plein', !!e); if (e) { this.silence(); I.enabled = false; I.down.clear(); I.unlock(); this.press = null; } else if (this.mode === 'play') { I.enabled = true; if (!this.manette.marque) I.lock(); } }
@@ -221,15 +224,16 @@ export class Game {
   chez(z: 'ville' | Loin) { const p = this.player; p.stand(); this.robe(false); this.decor(z); if (z === 'ville') { this.parole.retour = this.clock.minutes; p.warp(new THREE.Vector3(7.2, 0.05, 13), 0); this.school.conge(); this.npcs.sync(); this.restock(); } else p.warp((this.autres[z] ?? this.ile).arrivee, this.la?.cap ?? 0); p.camYaw = (this.la?.cap ?? 0) + Math.PI; p.camPitch = 0.08; p.zoom = 1; p.char.play('idle_breathe_01', 0); }
   /** Ce qui empêche de partir maintenant, ou null. */ private retenu() { return this.jobs.on ? 'Termine ton service avant de partir.' : this.focus ? 'Termine ce que tu fais avant de partir.' : null; }
   /** Départ payé, depuis l'arrêt de bus ou le téléphone. */
-  async pars(ou: Loin) { const D = DESTINATIONS[ou]!, non = this.loin ? 'Rentre d’abord en ville.' : this.retenu(); if (non) { this.hud.toast(non); return; } if (this.money < D.prix) { this.hud.toast(`Il te manque ${D.prix - Math.floor(this.money)} €.`); return; } if (this.cars.mine) this.cars.leave(true); await this.passe(D.route, async () => { await (this.autres[ou] ?? this.ile).prepare(); this.shops.pay(D.prix, 'Voyage : ' + D.nom); this.skip(90); this.chez(ou); }, D.accueil); }
+  async pars(ou: Loin) { const D = DESTINATIONS[ou]!, non = this.loin ? 'Rentre d’abord en ville.' : this.partie.enManche ? 'Pas pendant la manche.' : this.retenu(); if (non) { this.hud.toast(non); return; } if (this.money < D.prix) { this.hud.toast(`Il te manque ${D.prix - Math.floor(this.money)} €.`); return; } if (this.cars.mine) this.cars.leave(true); await this.passe(D.route, async () => { await (this.autres[ou] ?? this.ile).prepare(); this.shops.pay(D.prix, 'Voyage : ' + D.nom); this.skip(90); this.chez(ou); }, D.accueil); }
   /** Raccourci du menu pause, pour les essais : une destination tout de suite, ou la maison. */
   async voyage(ou: Loin = 'ile') { const D = DESTINATIONS[ou]!;
-    const dehors = !!this.loin; this.play(); if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
+    const dehors = !!this.loin; this.play(); if (this.partie.enManche) { this.hud.toast('Pas pendant la manche.'); return; } if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
     await this.passe(dehors ? 'Retour à la maison…' : D.route, async () => { if (!dehors) await (this.autres[ou] ?? this.ile).prepare(); if (dehors && (this.ile.on || this.vol.data.cote === 'ile')) this.vol.data.billet = false; if (this.vol.on) this.vol.ferme(); this.chez(dehors ? 'ville' : ou); }, dehors ? '' : D.accueil);
   }
 
   /** Depuis la grande carte : on y est tout de suite (gratuit, pour se balader et essayer). */
   async aller(z: 'ville' | Loin, x: number, z2: number, nom: string) {
+    if (this.partie.enManche) { this.hud.toast('Pas pendant la manche.'); return; }
     if (this.jobs.on || this.focus) { this.hud.toast(this.jobs.on ? 'Termine ton service avant de partir.' : 'Termine ce que tu fais avant de partir.'); return; }
     this.fermeCarte(); this.chat.ferme(); this.tel.ferme(); const p = this.player, vole = p.vole, ici = this.vol.on ? null : this.ile.on ? 'ile' : ((Object.entries(this.autres).find(([, a]) => a!.on)?.[0] as Loin | undefined) ?? 'ville');
     p.stand(); if (this.cars.mine) this.cars.leave(true);
@@ -268,6 +272,7 @@ export class Game {
   private loop(t: number) {
     const raw = (t - this.last) / 1000; this.last = t; const dt = Math.min(0.05, Math.max(0.0001, raw)); this.watchSpeed(raw); this.manette.lit(dt); this.tactile.lit(); this.voix.update(); if (TACTILE) this.view.decale(this.mode === 'wardrobe' ? 0.29 : this.chat.ouvert ? 0.2 : 0);
     if (this.mode !== 'title') this.journal.vit(raw, () => ({ lieu: { ville: 'La ville', ile: 'L’île', aero: 'L’aéroport', mont: 'La montagne', jungle: 'La jungle' }[this.lieu], ou: this.hud.lieu, images: this.flux?.etat.mo ?? 0, qualite: this.view.quality, quoi: this.mode === 'sleep' ? 'trajet' : this.ecran ? 'écran ouvert' : this.player.ride ? 'au volant' : this.mode === 'play' ? 'à pied' : this.mode }));
+    this.partie?.update(dt);
     if (this.mode === 'title') return; // l'accueil couvre tout : on laisse la carte graphique tranquille
     if (this.mode === 'carte') { this.carte.controls(dt); this.input.endFrame(); return; } // la grande carte cache tout : rien d'autre à dessiner
     this.tick(dt); this.ecran?.maj?.(dt); if (!this.ecran?.opaque) { this.view.render(dt); this.flux?.update(dt, this.player.pos, this.mode === 'sleep'); } this.input.endFrame();
@@ -282,9 +287,9 @@ export class Game {
 
   tick(dt: number, force = false) {
     this.frame++; const live = this.mode === 'play' || force, p = this.player;
-    if (live) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, { ...(p.running ? { energie: 3 } : {}), ...(this.loin ? { faim: 0, vessie: 0, hygiene: 0 } : {}) }); this.restock(); if (this.loin) { this.school.conge(); if (this.ile.on || this.la) this.hud.money('', false); } else { this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.agenda.update(dt); } this.controls(); }
+    if (live) { if (!this.aPlusieurs) { this.clock.update(dt); this.needs.update(dt * this.clock.speed, { ...(p.running ? { energie: 3 } : {}), ...(this.loin ? { faim: 0, vessie: 0, hygiene: 0 } : {}) }); this.restock(); } if (this.loin) { this.school.conge(); if (this.ile.on || this.la) this.hud.money('', false); } else { this.school.update(dt); this.shops.update(dt); this.resto.update(dt); this.jobs.update(dt); this.agenda.update(dt); } this.controls(); }
     if (this.mode === 'title') { this.yaw += dt; }
-    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin; if (ville) { this.cars.update(dt); this.figurants.update(dt); this.docteur.update(dt); this.cuistot.update(dt); this.artisan.update(dt); this.trafic.update(dt); this.police.update(dt); this.evenements.update(dt); this.braquage.update(dt); } else if (live && this.ile.on) this.ile.engins?.update(dt); else if (live) this.la?.avant(dt); p.update(dt); if (ville) { this.jobs.drape(); this.cuistot.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } if (this.calme(dt)) this.things.update(dt, p.pos); if (live) { this.mission.update(dt); this.rencontre.update(dt); this.couple.update(dt); this.destins.update(dt); } }
+    if (live || this.mode === 'wardrobe') { const ville = live && !this.loin, seul = !this.aPlusieurs; if (ville) { this.cars.update(dt); this.figurants.update(dt); this.docteur.update(dt); this.cuistot.update(dt); this.artisan.update(dt); this.trafic.update(dt); if (seul) { this.police.update(dt); this.evenements.update(dt); this.braquage.update(dt); } } else if (live && this.ile.on) this.ile.engins?.update(dt); else if (live) this.la?.avant(dt); p.update(dt); if (ville) { this.jobs.drape(); this.cuistot.drape(); for (const d of this.things.doors) d.update(dt); this.npcs.update(dt); } if (this.calme(dt)) this.things.update(dt, p.pos); if (live && seul) { this.mission.update(dt); this.rencontre.update(dt); this.couple.update(dt); this.destins.update(dt); } }
     this.cachettes.update(dt); p.updateCamera(dt); this.room = roomAt(p.pos.x, p.pos.z, this.house.bath.on ? 0.09 : p.pos.y);
     if (this.inRobe && !this.room) { this.robe(false); this.hud.toast('Tu te rhabilles avant de sortir.'); }
     if (this.tri && !this.loin) { this.tri.update(dt, this.view.camera, !this.room); this.finesses.update(this.view.camera.position); }
@@ -292,7 +297,7 @@ export class Game {
     this.temps(dt, inside); this.sky.dedans = inside; this.sky.update(this.clock.hour, this.clock.minutes, dt, p.pos); this.light.update(dt, this.view.camera.position, inside, this.clock.hour); if (this.loin) this.loin.update(dt, live); else { this.house.update(dt); this.house.detail(p.pos); this.homes.update(dt); this.town.update(dt); this.street.update(dt, this.clock.hour); }
     if (this.house.music.on && inside) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' && ((this.house.tv.on && this.room?.name === 'Salon'))) this.needs.add('plaisir', dt * 10); if (p.state === 'sit' || p.state === 'lie') this.needs.add('energie', dt * 3);
     const md = p.pos.distanceTo(this.house.music.pos); this.radio.update(dt); if (this.input.hit('KeyB') && this.cars.mine) this.radio.bascule(); this.sound.update(dt, this.clock.hour, inside, Math.max(this.radio.musique, this.house.music.on ? Math.max(0, 1 - md / 11) : 0), this.sky.cloud);
-    this.besoins.update(dt); this.defis.update(dt); if (live) { this.carriere.update(); this.ordi.update(dt); } if (this.input.hit('KeyJ')) this.tel.missions(); this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
+    if (!this.aPlusieurs) { this.besoins.update(dt); this.defis.update(dt); if (live) this.carriere.update(); } if (live) this.ordi.update(dt); if (this.input.hit('KeyJ')) this.tel.missions(); this.hud.setPlace(this.room?.name ?? this.loin?.lieu(p.pos) ?? placeName(p.pos.x, p.pos.z)); this.hud.update(dt, this.clock, this.needs, this.view.camera, p.pos); if (live) { this.carte.update(dt); this.tel.update(dt); }
     if (live && (this.saveT += dt) > (this.journal.recents ? 8 : 20)) { this.saveT = 0; this.save(); }
     if (this.frame % 30 === 0) this.checkReturn();
   }
@@ -307,12 +312,14 @@ export class Game {
     const I = this.input, p = this.player; if (this.ecran) { this.target = null; this.press = null; return; } if (this.house.bath.on) { this.target = null; this.press = null; this.house.bath.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
     this.hud.root.classList.toggle('calme', !!this.focus); if (this.focus) { this.target = null; this.press = null; this.focus.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
     if (this.chat.ouvert) { this.target = null; this.press = null; this.chat.controls(); return; }
+    // Celui qui compte attend, les yeux fermés
+    if (this.partie.chercheur && this.partie.E.phase === 'cache') { this.target = null; this.press = null; this.hud.setAim(false); this.hud.setKeys([]); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
     // Caché : un seul geste, sortir
     if (this.cachettes.dedans) { this.target = this.cachettes.bouton(null); this.press = null; this.hud.setAim(false); this.hud.setKeys(this.tactile.on ? [] : [['E', 'Sortir']]); if (I.hit('Mouse0') || I.hit('KeyE')) this.cachettes.sors(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; }
     if (I.hit('Enter') || I.hit('NumpadEnter')) { const n = this.chat.proche; if (n && !this.tel.ouvert && !p.ride) { this.chat.ouvre(n); return; } }
     if (I.hit('KeyM') && !this.tel.vise) { this.tel.ferme(); this.ouvreCarte(); return; }
     if (this.tel.ouvert) { this.target = null; this.press = null; this.hud.setAim(false); this.hud.setKeys([]); this.tel.controls(); if (I.hitRaw('Escape') && this.mode === 'play') this.pause(); return; } if (I.hit('KeyT')) { this.tel.ouvre(); return; }
-    this.target = p.ride ? null : this.cachettes.bouton(this.findTarget());
+    this.target = p.ride ? null : this.partie.bouton(this.cachettes.bouton(this.findTarget()));
     const heavy = p.held || !p.free ? null : this.aimFurniture(); this.hud.setAim(!!this.target || !!heavy);
     if (!this.tipped && p.free && (heavy || this.target?.on)) { this.tipped = true; this.hud.toast('Garde le clic appuyé sur un meuble pour le soulever.'); }
     // Clic : on agit sur ce que vise le point. Objet en main : clic = poser, clic droit = lancer. E reste possible.
@@ -328,11 +335,11 @@ export class Game {
     else if ((I.hit('Mouse0') || I.hit('KeyE')) && !this.target && heavy) p.take(heavy);
     else if (I.hit('Mouse0') || I.hit('KeyE')) { if (p.held) { if (this.target && !this.target.id.startsWith('objet-')) this.target.use(); else p.drop(); } else if (this.target) this.target.use(); else if (I.hit('KeyE') && (p.state === 'sit' || p.state === 'lie')) p.getUp(); }
     if (I.hit('KeyR')) p.rotateHeld();
-    if (I.hit('KeyG') && this.settings.superman === 'oui' && !this.jobs.on) p.envol();
+    if (I.hit('KeyG') && this.settings.superman === 'oui' && !this.jobs.on && !this.partie.enManche) p.envol();
     if (I.hit('KeyF')) { if (p.state === 'lie') this.sleep(); else if (p.held || !this.la?.touche()) this.useHeld(); }
     if (I.hitRaw('Escape') && this.mode === 'play') this.pause();
     const k: [string, string][] = []; const h = p.held;
-    if (this.settings.superman === 'oui' && !this.tactile.on) k.push(['G', p.vole ? 'Atterrir' : 'Voler']);
+    if (this.settings.superman === 'oui' && !this.tactile.on && !this.partie.enManche) k.push(['G', p.vole ? 'Atterrir' : 'Voler']);
     if (p.state === 'lie') k.push(['F', 'Dormir'], ['E', 'Se lever']); else if (p.state === 'sit') { if (!p.retenu) k.push(['E', 'Se lever']); } else if (p.ride) k.push(...(p.pilote?.touches ?? []));
     else if (this.house.washing) k.push(['E', 'Sortir de la douche']);
     else if (!h && this.la?.aides.length) k.push(...this.la.aides);

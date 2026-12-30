@@ -1,0 +1,12 @@
+# Serveur pour jouer à plusieurs (voir LISEZ-MOI.md)
+name = "life-unlimited-multi"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+[[durable_objects.bindings]]
+name = "SALLES"
+class_name = "Salle"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Salle"]

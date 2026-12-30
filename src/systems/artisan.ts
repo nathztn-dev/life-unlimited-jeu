@@ -20,6 +20,7 @@ export class Artisan {
   get niveau() { return this.g.carriere.niveau('artisan'); }
   private get chez() { return !!this.appel && this.g.homes.of(this.appel.home)?.inside(this.g.player.pos); }
   start() {
+    if (this.g.partie.on) { this.g.hud.toast('Pas de travail ni de cours quand on joue à plusieurs.'); return; }
     const g = this.g; if (g.carriere.data.m !== 'artisan') { g.hud.toast('Choisis d’abord le métier d’artisan au comptoir.'); return; } const non = g.besoins.refusTravail; if (non) { g.hud.toast(non); return; } if (g.jobs.on || g.focus || g.docteur.on || g.cuistot.on) { g.hud.toast('Termine d’abord ce que tu fais.'); return; }
     this.on = true; this.attente = 6; g.sound.thud(2); g.hud.toast(g.clock.hour >= 8 && g.clock.hour < 20 ? 'Caisse en main. Un appel ne va pas tarder.' : 'Caisse en main. Les gens appellent entre 8 h et 20 h.');
   }

@@ -1,0 +1,12 @@
+{
+  "name": "life-unlimited-multi",
+  "private": true,
+  "description": "Serveur pour jouer à plusieurs à Life Unlimited",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

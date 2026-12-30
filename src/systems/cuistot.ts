@@ -27,6 +27,7 @@ export class Cuistot implements Ecran {
   }
   get niveau() { return this.g.carriere.niveau('cuisinier'); }
   start() {
+    if (this.g.partie.on) { this.g.hud.toast('Pas de travail ni de cours quand on joue à plusieurs.'); return; }
     const g = this.g; if (g.carriere.data.m !== 'cuisinier') { g.hud.toast('Choisis d’abord le métier de cuisinier à la Maison de l’emploi.'); return; } const non = g.besoins.refusTravail; if (non) { g.hud.toast(non); return; } if (g.jobs.on || g.focus || g.docteur.on || g.artisan.on) { g.hud.toast('Termine d’abord ce que tu fais.'); return; } if (g.clock.hour < 9 || g.clock.hour >= 23) { g.hud.toast('La cuisine ouvre à 9 h et ferme à 23 h.'); return; }
     this.on = true; this.pendu.getObjectByName('tissu')!.visible = false; this.tab ??= new Tablier(g.assets, g.view.scene, '#f1f2ef'); this.fitKey = ''; g.sound.brush(1.4); g.hud.toast('La veste te va bien. Va au plan de travail, sous la hotte.');
   }

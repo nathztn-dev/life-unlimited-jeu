@@ -37,7 +37,7 @@ export class Jobs {
     if (this.fait(m)) return 'Tu as déjà travaillé ici aujourd’hui'; return this.patron(m) ? `Mettre le tablier et travailler (${m === 'caisse' ? 'caisse' : 'fournil'})` : null;
   }
   private use(m: 'boulanger' | 'caisse') {
-    if (this.on === m) { this.stop(); return; } if (this.fait(m)) return; const non = this.g.besoins.refusTravail; if (non) { this.g.hud.toast(non); return; } const n = this.patron(m); if (!n) return; if (n.mem.stole.length || n.mem.relation < -30) { n.say('Te confier ma boutique ? Règle d’abord ce que tu me dois.'); return; }
+    if (this.on === m) { this.stop(); return; } if (this.g.partie.on) { this.g.hud.toast('Pas de travail ni de cours quand on joue à plusieurs.'); return; } if (this.fait(m)) return; const non = this.g.besoins.refusTravail; if (non) { this.g.hud.toast(non); return; } const n = this.patron(m); if (!n) return; if (n.mem.stole.length || n.mem.relation < -30) { n.say('Te confier ma boutique ? Règle d’abord ce que tu me dois.'); return; }
     this.on = m; this.hung[m].visible = false; this.fitKey = ''; this.g.sound.brush(1.4); if (m === 'boulanger') this.baker.start(n); else this.cashier.start(n);
   }
   gain(m: Metier) { return Math.max(0, Math.round((m === 'boulanger' ? this.baker.gain : m === 'caisse' ? this.cashier.gain : this.courier.gain) * 10) / 10); }

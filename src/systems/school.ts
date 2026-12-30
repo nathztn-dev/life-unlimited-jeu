@@ -79,7 +79,7 @@ export class School {
     if (!c) return; const b = this.board(c), n = this.prof(c), near = G.player.pos.distanceTo(n.pos) < 14, live = this.phase !== 'libre';
     if (b.busy && near) { b.update(dt); if (b.tick - this.tickN > 5) { this.tickN = b.tick; G.sound.chalk(); } } else b.update(dt);
     const here = n.act === 'work' && n.place.startsWith('poste'); if (!here) { this.wait += dt; if (this.wait > 14 && !live && (G.player.state === 'sit' && this.seated(c))) { n.go(n.slot(), true); } if (!live) return; }
-    if (!live && this.seated(c) && this.data.fait !== c.cle && h >= c.debut - 0.12) this.begin(c);
+    if (!live && !this.g.partie.on && this.seated(c) && this.data.fait !== c.cle && h >= c.debut - 0.12) this.begin(c);
     if (this.phase === 'copie' || this.phase === 'rendu') { if (this.phase === 'copie') { this.left -= dt; G.hud.dial(`${Math.floor(Math.max(0, this.left) / 60)}:${String(Math.floor(Math.max(0, this.left) % 60)).padStart(2, '0')}`); if (this.left <= 0) { G.hud.toast('C’est l’heure ! La copie est ramassée.'); this.mark(); } } this.walk(c, n, dt); return; }
     this.lesson(c, n, dt);
   }

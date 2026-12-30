@@ -17,7 +17,7 @@ const PLAN: Record<Zone, [Genre, number, number, number?][]> = {
   jungle: [['dalle', -86, -56], ['tronc', 48, 56], ['lianes', -76, -52], ['feuilles', 24, 68], ['trappe', 4, 20]],
 };
 
-type Une = { id: string; genre: Genre; zone: Zone; pos: THREE.Vector3; yaw: number; root: THREE.Group; ouvre: (k: number) => void; k: number; vers: number; maison: THREE.Vector3; yaw0: number };
+type Une = { id: string; genre: Genre; zone: Zone; pos: THREE.Vector3; yaw: number; root: THREE.Group; ouvre: (k: number) => void; k: number; vers: number; maison: THREE.Vector3; yaw0: number; /** Secondes pendant lesquelles on la fouille. */ fouille?: number; /** Buisson porté par un autre joueur. */ pris?: boolean };
 
 const FENTES: Record<Fente, string> = {
   fente: 'M22 38h156a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6V44a6 6 0 0 1 6-6Z',
@@ -42,13 +42,25 @@ export class Cachettes {
   /** Le bouton à proposer : sortir, ou enlever le buisson quand il n'y a rien d'autre à faire. */
   bouton(vise: Interactable | null) { if (this.dans) return this.sortieBouton; if (!this.porte || vise) return vise; this.sortieBouton.pos.copy(this.g.player.pos); return this.sortieBouton; }
 
+  // ---------- À plusieurs ----------
+  /** La cachette où je suis, et le buisson que je porte. */ get occupee() { return this.dans?.id ?? null; } get portee() { return this.porte?.id ?? null; }
+  private une(id: string) { for (const L of this.zones.values()) for (const c of L) if (c.id === id) return c; return null; }
+  /** Quelqu'un fouille cette cachette : elle s'ouvre un instant et remue. */ secoue(id: string) { const c = this.une(id); if (c && c !== this.dans && c !== this.porte) c.fouille = 0.8; }
+  /** Le buisson d'un autre joueur se promène avec lui. */
+  porte_par(id: string, p: THREE.Vector3) { const c = this.une(id); if (!c || c === this.porte) return; c.pris = true; c.root.position.copy(p); }
+  /** Il l'enlève là (ou il retourne à sa place). */
+  pose(id: string, p: THREE.Vector3 | null) { const c = this.une(id); if (!c || c === this.porte) return; c.pris = false; c.pos.copy(p ?? c.maison); c.root.position.copy(c.pos); this.devant(c); }
+
   private zone(): Zone | null { const g = this.g; if (g.vol.on) return g.vol.data.cote === 'ville' || g.vol.data.cote === 'ile' ? 'aero' : null; return g.ile.on ? 'ile' : g.autres.mont?.on ? 'mont' : g.autres.jungle?.on ? 'jungle' : 'ville'; }
 
   update(dt: number) {
     const g = this.g, p = g.player, z = this.zone();
     for (const [n, L] of this.zones) for (const c of L) c.root.visible = n === z && c !== this.dans;
     if (z && !this.zones.has(z) && g.mode === 'play' && ++this.attente > 20) { this.attente = 0; this.construit(z); }
-    for (const c of z ? (this.zones.get(z) ?? []) : []) if (c.k !== c.vers) { c.k = c.vers > c.k ? Math.min(c.vers, c.k + dt * 2.6) : Math.max(c.vers, c.k - dt * 2.6); c.ouvre(c.k); }
+    for (const c of z ? (this.zones.get(z) ?? []) : []) {
+      if (c.fouille !== undefined) { c.fouille -= dt; c.vers = c.fouille > 0.3 ? 1 : 0; c.root.rotation.z = c.fouille > 0 ? Math.sin(c.fouille * 34) * 0.05 : 0; if (c.fouille <= 0) delete c.fouille; }
+      if (c.k !== c.vers) { c.k = c.vers > c.k ? Math.min(c.vers, c.k + dt * 2.6) : Math.max(c.vers, c.k - dt * 2.6); c.ouvre(c.k); }
+    }
     const c = this.dans;
     if (c) {
       // Parti ailleurs (voyage, carte, arrestation) : on range tout
@@ -153,7 +165,7 @@ export class Cachettes {
       const { root, ouvre } = modele(genre, n + 1), pos = new THREE.Vector3(s.x, s.y, s.z); root.position.copy(pos); root.rotation.y = s.yaw; g.view.scene.add(root); root.traverse((m) => m.layers.enable(0));
       const c: Une = { id: `cachette-${zone}-${n}`, genre, zone, pos, yaw: s.yaw, root, ouvre, k: 0, vers: 0, maison: pos.clone(), yaw0: s.yaw }; L.push(c);
       if (F.dur) P.staticBox(s.x, s.y + Math.min(F.h, 2) / 2, s.z, F.w * 0.92, Math.min(F.h, 2), F.d * 0.92, s.yaw);
-      const i: Interactable = { id: c.id, pos: new THREE.Vector3(), reach: F.w > 2 ? 2.2 : 1.8, sight: false, label: () => (c.zone === this.zone() && g.player.free && !this.porte ? F.entrer : null), use: () => this.entre(c) }; this.inter.set(c, i); this.devant(c); g.things.add(i);
+      const i: Interactable = { id: c.id, pos: new THREE.Vector3(), reach: F.w > 2 ? 2.2 : 1.8, sight: false, label: () => (c.zone !== this.zone() || !g.player.free || this.porte || c.pris ? null : g.partie.cherche ? 'Fouiller' : g.partie.peutSeCacher ? F.entrer : null), use: () => (g.partie.cherche ? g.partie.fouille(c.id) : this.entre(c)) }; this.inter.set(c, i); this.devant(c); g.things.add(i);
     });
     P.o = o;
   }
